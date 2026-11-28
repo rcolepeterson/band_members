@@ -910,7 +910,12 @@
           }).join("  ");
           lines.push(rowTxt);
         });
-        lines.push("", "sixdegreesofrock.com/rawkle");
+        /* The score rides in the link (as Daily's share text does), so a
+           copy-pasted share previews the result card, not the generic
+           one. Practice/preview rounds have no code and keep the plain
+           link. */
+        var code = rawkleShareCode();
+        lines.push("", code ? "sixdegreesofrock.com/rawkle?s=1&r=" + code : "sixdegreesofrock.com/rawkle");
         return lines.join("\n");
       }
       /* ---------- challenge-share landing ----------
