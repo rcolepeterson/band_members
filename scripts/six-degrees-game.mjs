@@ -1785,6 +1785,34 @@ function initGameUI() {
     return dailyShareLink({ date: run.chain_date, picks, won });
   }
 
+  // Preload the result-card image (Cards' cure, 2026-10-30; Daily added
+  // 2026-11-29 under the all-games rule). Facebook was always the first
+  // fetcher of a fresh result code, so its scraper hit the cold, heavy
+  // card render and timed out; the failure was then cached as a
+  // text-only preview. Warming the image the moment results open primes
+  // the CDN cache (public, s-maxage=604800), so Facebook's later scrape
+  // gets the cached image instantly. Fire-and-forget only: never
+  // awaited, never gated on, failures swallowed silently — it changes
+  // nothing about the game.
+  const preloadedDailyCards = new Set();
+  function preloadDailyResultCard(code) {
+    try {
+      if (!code) return;
+      const url = '/api/daily-card?r=' + encodeURIComponent(code);
+      if (preloadedDailyCards.has(url)) return;
+      preloadedDailyCards.add(url);
+      let retried = false;
+      const attempt = () => {
+        fetch(url).then((res) => {
+          if ((!res || !res.ok) && !retried) { retried = true; setTimeout(attempt, 3000); }
+        }).catch(() => {
+          if (!retried) { retried = true; setTimeout(attempt, 3000); }
+        });
+      };
+      attempt();
+    } catch {}
+  }
+
   // --- Player stats, Wordle-style (2026-10-08) -------------------------------
   const STAT_ROWS = [['beat', 'Beat it'], ['par', 'Matched'], ['plus1', '+1'], ['plus2', '+2'], ['plus3', '+3']];
   function statBucketOf(moves, par) {
@@ -1847,6 +1875,9 @@ function initGameUI() {
     const run = dailyRun;
     if (!run) return;
     const picks = completed.picks && completed.picks.length ? completed.picks : (run.picks || []);
+    // Warm the share-card image before anyone can share (see
+    // preloadDailyResultCard). Same code the share link carries.
+    preloadDailyResultCard(dailyResultCode({ date: run.chain_date, picks, won }));
     const hops = completed.hops_used != null ? completed.hops_used : run.hops_used; // moves spent
     const counts = dailyChainCounts(picks);
     const par = completed.beat_tree ? completed.old_par : run.par;
