@@ -174,6 +174,9 @@ test('giveup marks the run given_up with no credit payout', () => {
   assert.ok(body.includes("status = 'given_up'"));
   // Reveals the shortest path (preferring a famous route when one is as short).
   assert.ok(body.includes('bfsPath(adj, chain.band_a, chain.band_b'));
+  // Wins carry the reveal too, so a long-way-round win can show the
+  // shortest chain (Aaron, 2026-11-29).
+  assert.ok(body.includes("if (run.status === 'given_up' || run.status === 'complete')"), 'reveal computed on wins too');
   // The giveup block must not award credits.
   const giveupBlock = body.slice(body.indexOf("action === 'giveup'"));
   const nextAction = giveupBlock.indexOf("return badRequest('unknown action')");

@@ -36,9 +36,9 @@ test('finished boards get a See-your-chain chip that reopens the modal', () => {
 });
 
 test('end pills and results card shrink a little more', () => {
-  assert.ok(src.includes('min-height:40px;font-size:.9rem;'), 'pills 44px -> 40px');
-  assert.ok(src.includes('.sd-modal-card--results{padding:18px 14px 12px}'), 'card padding tightens');
-  assert.ok(src.includes('.sd-modal-card--results h2{font-size:1.25rem}'), 'title tightens');
+  assert.ok(src.includes('min-height:38px;font-size:.9rem;'), 'pills 40px -> 38px (2026-11-25 no-scroll pass)');
+  assert.ok(src.includes('.sd-modal-card--results{padding:10px 12px 8px}'), 'card padding tightens (2026-11-25 no-scroll pass)');
+  assert.ok(src.includes('.sd-modal-card--results h2{font-size:1.15rem;margin-bottom:4px}'), 'title tightens (2026-11-25 no-scroll pass)');
   assert.ok(src.includes('.sd-end-actions{display:flex;gap:8px;'), 'row gap tightens');
   assert.ok(src.includes('Share result'), 'Share keeps its label');
   assert.ok(src.includes('Create a free account'), 'Create keeps its label');
