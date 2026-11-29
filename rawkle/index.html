@@ -824,6 +824,33 @@
         5: "Five tries. Still counts.",
         6: "Last try. A win is a win."
       };
+      /* Preload the result-card image (Cards' cure, 2026-10-30; Rawkle
+         added 2026-11-29 under the all-games rule). Facebook was always
+         the first fetcher of a fresh result code, so its scraper hit the
+         cold, heavy card render and timed out; the failure was then
+         cached as a text-only preview. Warming the image the moment the
+         round ends primes the CDN cache (public, s-maxage=604800), so
+         Facebook's later scrape gets the cached image instantly.
+         Fire-and-forget only: never awaited, never gated on, failures
+         swallowed silently — it changes nothing about the game. */
+      var preloadedRawkleCards = {};
+      function preloadResultCard(code) {
+        try {
+          if (!code) return;
+          var url = "/api/rawkle-card?r=" + encodeURIComponent(code);
+          if (preloadedRawkleCards[url]) return;
+          preloadedRawkleCards[url] = true;
+          var retried = false;
+          function attempt() {
+            fetch(url).then(function (res) {
+              if ((!res || !res.ok) && !retried) { retried = true; setTimeout(attempt, 3000); }
+            }).catch(function () {
+              if (!retried) { retried = true; setTimeout(attempt, 3000); }
+            });
+          }
+          attempt();
+        } catch (e) {}
+      }
       function finishRound() {
         rawkleEvent("game_completed", { result: status === "won" ? "win" : "loss", moves_count: guesses.length });
         rawkleGa("game_completed", { game: "rawkle", mode: mode, result: status === "won" ? "win" : "loss", moves_count: guesses.length }, mode === "daily" ? "rawkle-completed-" + dateKey : null);
@@ -864,6 +891,7 @@
           }
         }
         endEl.classList.add("show");
+        preloadResultCard(rawkleShareCode());
         syncResultPill();
         message("");
       }
