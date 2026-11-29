@@ -650,6 +650,34 @@ async function initFantasyPage() {
     renderBandCard(picks, d);
   }
 
+  // Preload the result-card image (Cards' cure, 2026-10-30; Fantasy
+  // added 2026-11-29 under the all-games rule). Facebook was always the
+  // first fetcher of a fresh result code, so its scraper hit the cold,
+  // heavy card render and timed out; the failure was then cached as a
+  // text-only preview. Warming the image when the settled result
+  // renders primes the CDN cache (public, s-maxage=604800), so
+  // Facebook's later scrape gets the cached image instantly.
+  // Fire-and-forget only: never awaited, never gated on, failures
+  // swallowed silently — it changes nothing about the game.
+  const preloadedFantasyCards = new Set();
+  function preloadFantasyResultCard(code) {
+    try {
+      if (!code) return;
+      const url = '/api/fantasy-card?r=' + encodeURIComponent(code);
+      if (preloadedFantasyCards.has(url)) return;
+      preloadedFantasyCards.add(url);
+      let retried = false;
+      const attempt = () => {
+        fetch(url).then((res) => {
+          if ((!res || !res.ok) && !retried) { retried = true; setTimeout(attempt, 3000); }
+        }).catch(() => {
+          if (!retried) { retried = true; setTimeout(attempt, 3000); }
+        });
+      };
+      attempt();
+    } catch {}
+  }
+
   // Settled only: "Share results" button under the result body, next to
   // the existing band-card UI. Built once, re-wired on every render; the
   // encoder returns null on bad input, in which case no button shows.
@@ -664,6 +692,7 @@ async function initFantasyPage() {
       picks: picks.map((p) => p.member_id),
     });
     if (!code) { if (old) old.remove(); return; }
+    preloadFantasyResultCard(code);
     const text = fantasyResultsShareText({
       date: today, picks, finalScore: f.final, win: isWin(f.final), handle: myHandle(),
     });
