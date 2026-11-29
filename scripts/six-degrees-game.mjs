@@ -907,8 +907,8 @@ function initGameUI() {
       .game-daily-current{font-size:.9rem;color:#bbb;margin:8px 0 6px}
       .game-daily-current strong{color:#fff}
       .game-player-line{font-size:.78rem;color:#8a8a8a;margin:0 0 2px}
-      .game-chain-pills{display:flex;gap:6px;align-items:center;margin:10px 0;flex-wrap:wrap}
-      .game-chain-pill{padding:6px 12px;border-radius:999px;font-size:.82rem;font-weight:600;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+      .game-chain-pills{display:flex;gap:3px;align-items:center;margin:10px 0;flex-wrap:wrap}
+      .game-chain-pill{padding:3px 8px;border-radius:999px;font-size:.68rem;font-weight:600;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
       .game-chain-anchor{border:1px solid rgba(82,174,182,.7);background:rgba(82,174,182,.16);color:#fff}
       .game-chain-filled{border:1px solid rgba(82,174,182,.45);background:rgba(82,174,182,.08);color:#fff}
       .game-chain-deadend{border:1px solid #151515;background:#151515;color:#fff;text-decoration:line-through;text-decoration-thickness:1px}
@@ -958,46 +958,35 @@ function initGameUI() {
       .sd-goal .game-daily-arrow{color:var(--accent);margin:0 .3em}
       .sd-goal-meta{font-size:.9rem;color:var(--color-text-muted);margin:0}
       .sd-goal-meta strong{color:var(--color-text)}
-      .sd-board .game-chain-pills{position:relative;flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;padding:6px 6px 8px;margin:10px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-      .sd-board .game-chain-pills::-webkit-scrollbar{display:none}
-      .sd-board .game-chain-pill{flex:none;max-width:150px}
+      /* The chain row wraps (Aaron, 2026-11-25): the whole chain stays
+         visible, flowing to a second line when long — no sideways scroll. */
+      .sd-board .game-chain-pills{justify-content:center;padding:4px 2px 6px;margin:8px 0 2px}
+      .sd-board .game-chain-pill{flex:none;max-width:132px}
       /* Full band names, never "The Flowers of Ro…" (Cole, 2026-10-08):
          long names wrap to a second line inside the pill. */
-      .sd-board .game-chain-pill,.sd-modal .game-chain-pill{white-space:normal;overflow:visible;text-overflow:clip;text-align:center;line-height:1.25;border-radius:14px; corner-shape: squircle;overflow-wrap:break-word}
+      .sd-board .game-chain-pill,.sd-modal .game-chain-pill{white-space:normal;overflow:visible;text-overflow:clip;text-align:center;line-height:1.25;border-radius:14px; corner-shape: squircle;overflow-wrap:break-word;max-width:132px}
       .sd-countdown{text-align:center;font-size:.85rem;color:var(--color-text-muted);margin:8px 0 0}
       .sd-countdown strong{color:var(--color-text);font-variant-numeric:tabular-nums;letter-spacing:.04em}
       .sd-remind-link{margin-top:4px}.sd-remind-link[hidden]{display:none}
       .sd-remind-form{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:8px}.sd-remind-form input{flex:1 1 180px;max-width:240px;min-height:40px;padding:6px 10px;border-radius:8px; corner-shape: squircle;border:1px solid var(--color-border,#3a352c);background:transparent;color:inherit;font:inherit}.sd-remind-form button{min-height:40px}
-      .sd-link{flex:none;color:var(--color-text-faint);font-size:.8rem}
-      .sd-via{display:inline-flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;max-width:110px;text-align:center}
+      .sd-link{flex:none;color:var(--color-text-faint);font-size:.75rem}
+      .sd-via{display:inline-flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;max-width:84px;text-align:center}
       .sd-ico{width:1.05em;height:1.05em;flex:none;vertical-align:-0.18em}
       .sd-ico-text{display:inline-flex;align-items:center;gap:.4em}
       .sd-modal h2 .sd-ico-text,.sd-gameover-title .sd-ico-text{gap:.35em}
-      .sd-result-pick{width:18px;height:21px;vertical-align:-4px;margin:0 2px}
+      .sd-result-pick{width:15px;height:18px;vertical-align:-3px;margin:0 1px}
       .tool-chip .sd-ico{margin-right:4px}
-      /* Chain timeline: a 2px rail through the dot centers (dot 12px wide,
-         so its center is 6px in), band pills 14px right of the dots, and
-         "via" lines indented to the same 26px so everything lines up. */
-      .sd-chain-list{position:relative;list-style:none;margin:8px auto 10px;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:fit-content;max-width:100%;text-align:left}
-      .sd-chain-list::before{content:'';position:absolute;left:5px;top:16px;bottom:16px;width:2px;border-radius:2px;background:rgba(143,232,246,.22)}
-      .sd-chain-node{display:flex;align-items:center;gap:14px;position:relative}
-      .sd-chain-dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--color-bg);border:2px solid var(--sd-good);position:relative;z-index:1}
-      .sd-chain-node.is-good .sd-chain-dot{border-color:var(--sd-good);background:var(--sd-good)}
-      .sd-chain-node.is-ok .sd-chain-dot{border-color:var(--sd-ok);background:var(--sd-ok)}
-      .sd-chain-node.is-bad .sd-chain-dot{border-color:var(--sd-dead);background:var(--sd-dead)}
-      .sd-chain-node.is-anchor .sd-chain-dot{border-color:var(--color-primary);background:var(--color-primary)}
-      .sd-chain-list .game-chain-pill{max-width:none;margin:0}
-      .sd-chain-via{flex:1 1 110px;min-width:0;font-size:.78rem;line-height:1.25}
-      .sd-chain-via-label{color:var(--color-text-faint);font-weight:500}
-      .sd-chain-via-names{color:var(--color-text);font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      /* Results chains draw as pill rows (chainRowEl) — the same format as
+         the board, one format everywhere (Aaron, 2026-11-25: the vertical
+         timeline made the results card scroll on phones). */
       .sd-stat strong{display:flex;align-items:center;justify-content:center;gap:.2em;min-height:1.15em}
       .sd-stat strong .sd-ico{width:.7em;height:.7em}
       .sd-modal-close:focus:not(:focus-visible){outline:none;box-shadow:none}
       .sd-modal-close:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
       .sd-map-link{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px auto 0;width:fit-content;max-width:100%;font-size:.9rem;font-weight:600;color:var(--color-primary);text-decoration:none;text-align:center}
       .sd-map-link:hover span{text-decoration:underline;text-underline-offset:3px}
-      .sd-map-link--modal{margin-top:14px}
-      .sd-feedback{text-align:center;font-size:.82rem;color:var(--color-text-muted);margin:10px 0 0}
+      .sd-map-link--modal{margin-top:6px}
+      .sd-feedback{text-align:center;font-size:.82rem;color:var(--color-text-muted);margin:5px 0 0}
       .sd-icons{display:flex;gap:8px}
       .sd-icon .sd-ico{width:18px;height:18px}
       /* The tap target is the button, never the drawn icon inside it (Cole's
@@ -1005,15 +994,15 @@ function initGameUI() {
       .sd-icon svg,.sd-icon svg *{pointer-events:none}
       .sd-icon{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
       .sd-stats-grid .sd-stat > span{letter-spacing:.08em;font-size:.62rem;white-space:nowrap}
-      .sd-stats-block{margin:4px 0 10px}
-      .sd-stats-block .sd-reveal-label{margin-top:4px}
-      .sd-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px;text-align:center}
-      .sd-stats-grid .sd-stat strong{font-size:1.35rem}
-      .sd-dist{display:flex;flex-direction:column;gap:3px;margin:4px 0}
+      .sd-stats-block{margin:2px 0 6px}
+      .sd-stats-block .sd-reveal-label{margin-top:2px}
+      .sd-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 6px;text-align:center}
+      .sd-stats-grid .sd-stat strong{font-size:1rem}
+      .sd-dist{display:flex;flex-direction:column;gap:2px;margin:2px 0}
       .sd-dist-row{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px}
-      .sd-dist-label{font-size:.78rem;color:var(--color-text-muted);text-align:right}
+      .sd-dist-label{font-size:.75rem;color:var(--color-text-muted);text-align:right}
       .sd-dist-track{display:block}
-      .sd-dist-bar{display:block;min-width:22px;padding:1px 8px;border-radius:6px;background:rgba(143,232,246,.16);color:var(--color-text);font-size:.78rem;font-weight:700;text-align:right;line-height:1.35}
+      .sd-dist-bar{display:block;min-width:22px;padding:0 7px;border-radius:6px;background:rgba(143,232,246,.16);color:var(--color-text);font-size:.72rem;font-weight:700;text-align:right;line-height:1.25}
       .sd-dist-row.is-today .sd-dist-bar{background:var(--sd-good);color:#fff}
       .sd-stats-loading{text-align:center;font-size:.85rem;color:var(--color-text-muted);margin:8px 0}
       /* Practice looks different at a glance: amber instead of teal. */
@@ -1029,10 +1018,10 @@ function initGameUI() {
       .sd-practice-cta:hover{background:var(--color-primary-hover)}
       .sd-practice-foot{text-align:center;margin:14px 0 0}
       .sd-practice-foot p{font-size:.8rem;color:var(--color-text-muted);margin:6px 0 0}
-      .sd-home-screen{text-align:center;font-size:.85rem;color:var(--color-text-muted);margin:12px 0 0}
+      .sd-home-screen{text-align:center;font-size:.85rem;color:var(--color-text-muted);margin:8px 0 0}
       .sd-home-screen strong{color:var(--color-text);font-weight:600}
-      .sd-misses{text-align:center;font-size:.82rem;color:#f0b8b2;margin:-4px 0 8px}
-      .sd-via-name{font-size:.68rem;font-style:italic;color:var(--color-text-muted);white-space:normal}
+      .sd-misses{text-align:center;font-size:.82rem;color:#f0b8b2;margin:0 0 6px}
+      .sd-via-name{font-size:.68rem;font-style:italic;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:84px}
       .game-chain-good{border-color:var(--sd-good);background:var(--sd-good);color:#fff}
       .game-chain-ok{border-color:var(--sd-ok);background:var(--sd-ok);color:#16130a}
       .sd-board .game-chain-deadend,.sd-modal .game-chain-deadend{border-color:var(--sd-dead);background:var(--sd-dead);color:#fff;text-decoration:line-through;text-decoration-thickness:1px}
@@ -1069,8 +1058,9 @@ function initGameUI() {
       .sd-modal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:16px}
       .sd-modal-backdrop{position:absolute;inset:0;background:rgba(2,5,9,.74);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
       .sd-modal-card{position:relative;width:100%;max-width:420px;max-height:calc(100dvh - 32px);overflow:auto;background:#0b131c;border:1px solid var(--color-border);border-radius:var(--radius-xl); corner-shape: squircle;padding:28px 20px 20px;box-shadow:var(--shadow-lg);animation:sd-rise .22s ease-out;color:var(--color-text)}
-      .sd-modal-card--results{padding:18px 14px 12px}
-      .sd-modal-card--results h2{font-size:1.25rem}
+      .sd-modal-card--results{padding:10px 12px 8px}
+      .sd-modal-card--results h2{font-size:1.15rem;margin-bottom:4px}
+      .sd-modal-card--results p{margin:3px 0;line-height:1.4}
       .sd-modal-close{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:999px;border:none;background:transparent;color:var(--color-text-muted);font-size:1.3rem;cursor:pointer}
       .sd-modal-close:hover{color:var(--color-text)}
       .sd-modal h2{font-family:var(--font-display);font-size:1.55rem;line-height:1.2;margin:0 32px 6px 0}
@@ -1082,21 +1072,21 @@ function initGameUI() {
       .sd-howto-ex p{margin:0;font-size:.9rem;color:var(--color-text-muted)}
       .sd-noshow{display:flex;align-items:center;gap:8px;margin-top:14px;color:var(--color-text-muted);font-size:.82rem;cursor:pointer}
       .sd-noshow input{width:15px;height:15px;margin:0;accent-color:var(--sd-good);cursor:pointer}
-      .sd-result-chain{text-align:center;font-size:1rem;line-height:1.6;margin:10px 0 4px;word-break:break-word}
-      .sd-result-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px;margin:10px 0 12px}
+      .sd-result-chain{text-align:center;font-size:.95rem;line-height:1.45;margin:6px 0 2px;word-break:break-word}
+      .sd-result-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px;margin:5px 0 6px}
       .sd-stat{text-align:center}
-      .sd-stat strong{display:block;font-size:1.55rem;line-height:1.1}
+      .sd-stat strong{display:block;font-size:1.15rem;line-height:1.1}
       .sd-stat > span{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted)}
       .sd-reveal{font-size:.9rem;color:var(--color-text-muted);text-align:center}
       .sd-reveal strong{color:var(--color-text)}
       .sd-primary{display:block;width:100%;min-height:52px;border-radius:999px;border:none;background:var(--color-primary);color:var(--color-text-inverse);font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer}
       .sd-primary:hover{background:var(--color-primary-hover)}
-      .sd-end-actions{display:flex;gap:8px;margin-top:14px}
-      .sd-end-actions .sd-primary,.sd-end-actions .sd-guest-btn{flex:1 1 0;min-width:0;min-height:40px;font-size:.9rem;line-height:1.2;padding:6px 8px}
+      .sd-end-actions{display:flex;gap:8px;margin-top:8px}
+      .sd-end-actions .sd-primary,.sd-end-actions .sd-guest-btn{flex:1 1 0;min-width:0;min-height:38px;font-size:.9rem;line-height:1.2;padding:6px 8px}
       .sd-guest-btn{display:block;border-radius:999px;border:none;background:#e0a63a;color:#000;font:inherit;font-weight:700;cursor:pointer}
-      .sd-end-caption{text-align:center;font-size:.8rem;color:var(--color-text-muted);margin:4px 0 0}
+      .sd-end-caption{text-align:center;font-size:.8rem;color:var(--color-text-muted);margin:3px 0 0}
       .sd-secondary{display:block;width:100%;min-height:46px;margin-top:10px;border-radius:999px;border:1px solid var(--color-border);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
-      .sd-guest{margin-top:16px;text-align:center;font-size:.88rem;color:var(--color-text-muted)}
+      .sd-guest{margin-top:10px;text-align:center;font-size:.88rem;color:var(--color-text-muted)}
       .sd-linkbtn{background:none;border:none;padding:0;font:inherit;color:var(--color-primary);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
       .sd-board .game-daily-options.is-asking .game-daily-option{border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary);animation:sd-glow 1.1s ease-in-out infinite alternate}
       @keyframes sd-glow{from{background:rgba(143,232,246,.06)}to{background:rgba(143,232,246,.16)}}
@@ -1110,8 +1100,8 @@ function initGameUI() {
       .sd-board.is-over .sd-prompt:empty,.sd-board.is-over .game-daily-options:empty,.sd-board.is-over .game-daily-note:empty{display:none}
       .sd-gameover-title{font-family:var(--font-display);font-size:clamp(1.5rem,1.1rem + 1.6vw,2rem);font-weight:700;letter-spacing:.02em;margin:0;line-height:1.15}
       .sd-gameover-sub{color:var(--color-text-muted);font-size:1rem;margin:4px 0 0}
-      .sd-reveal-label{text-align:center;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--color-text-muted);margin:8px 0 3px}
-      .sd-reveal-chain{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:0 0 10px}
+      .sd-reveal-label{text-align:center;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--color-text-muted);margin:5px 0 2px}
+      .sd-reveal-chain{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;margin:0 0 6px}
       .sd-mode-list{display:grid;gap:8px;margin-top:14px}
       .sd-mode{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--color-border);border-radius:14px; corner-shape: squircle;background:transparent;color:inherit;font:inherit;cursor:pointer}
       .sd-mode strong{font-size:1rem}
@@ -1122,6 +1112,15 @@ function initGameUI() {
       @keyframes sd-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
       @keyframes sd-pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
       @keyframes sd-rise{0%{transform:translateY(12px);opacity:0}100%{transform:none;opacity:1}}
+      /* Short phones: hand the card back the modal's outer padding so
+         the longest chains still fit without scrolling (2026-11-25). */
+      @media (max-height:760px){
+        .sd-modal{padding:8px}
+        .sd-modal-card{max-height:calc(100dvh - 16px)}
+        .sd-modal-card--results{padding:8px 10px 6px}
+        .sd-dist{gap:1px}
+        .sd-dist-bar{line-height:1.15}
+      }
       @media (prefers-reduced-motion:reduce){
         .sd-pop,.game-daily-option.is-bad,.sd-modal-card,.sd-board .game-daily-options.is-asking .game-daily-option{animation:none}
         .sd-toast{transition:none}
@@ -1880,16 +1879,19 @@ function initGameUI() {
       if (won && mine.length) mine[mine.length - 1].anchor = true; // the last pick is the target
       if (mine.length || won) {
         c.appendChild(el(`<p class="sd-reveal-label">${won ? 'Your chain' : 'Your attempt'}</p>`));
-        c.appendChild(chainListEl([start, ...mine], run.connections || {}));
+        c.appendChild(chainRowEl([start, ...mine], run.connections || {}));
       }
       if (misses.length) {
         const m = el('<p class="sd-misses"></p>');
         m.textContent = `✗ Dead end${misses.length === 1 ? '' : 's'}: ${misses.join(', ')}`;
         c.appendChild(m);
       }
-      if (!won && run.reveal_path && run.reveal_path.length) {
+      // The shortest chain: always after a loss, and after a win that
+      // went long way round (Aaron, 2026-11-29) — a par-matched win's
+      // own chain already is a shortest chain.
+      if (run.reveal_path && run.reveal_path.length && (!won || counts.hops > par)) {
         c.appendChild(el('<p class="sd-reveal-label">The shortest chain</p>'));
-        c.appendChild(chainListEl(run.reveal_path.map((b, i, a) => ({
+        c.appendChild(chainRowEl(run.reveal_path.map((b, i, a) => ({
           id: b.id, name: b.name, kind: 'optimal', anchor: i === 0 || i === a.length - 1,
         })), run.connections || {}));
       }
@@ -2149,6 +2151,9 @@ function initGameUI() {
   // A chain drawn as pills: [start] → link → link → [target]. Links are
   // colored by kind; dead ends are crossed out but kept, so your own chain
   // shows where you went wrong. Connectors name the shared musicians.
+  // The one chain format everywhere — board and results card alike
+  // (Aaron, 2026-11-25: played chain on top, reveal below, same format;
+  // the old vertical timeline made the results card scroll on phones).
   function chainRowEl(nodes, connections = {}) {
     const row = el('<div class="sd-reveal-chain"></div>');
     let prevId = null;
@@ -2191,40 +2196,6 @@ function initGameUI() {
     tick();
     timer = setInterval(tick, 1000);
     return p;
-  }
-
-  // The chain as a top-to-bottom list for the results modal (Cole,
-  // 2026-10-08: the wrapping rows snaked right-to-left). Each step says who
-  // links it, in a readable pill rather than tiny italics over an arrow:
-  //   [Rage Against the Machine]
-  //     └ Brad Wilk, Tim Commerford and Tom Morello → [Audioslave]
-  function chainListEl(nodes, connections = {}) {
-    // A timeline: one rail, a dot per band, names on the same left edge,
-    // "via <musicians>" inline after the band it leads to (Aaron,
-    // 2026-11-06: separate via lines made the results card scroll on
-    // phones). Pills stay left-aligned; via takes the rest, max 2 lines.
-    const list = el('<ol class="sd-chain-list"></ol>');
-    nodes.forEach((n, i) => {
-      let via = null;
-      if (i) {
-        const names = connections[`${nodes[i - 1].id}|${n.id}`];
-        if (names && names.length) {
-          via = el('<span class="sd-chain-via"><span class="sd-chain-via-label">via</span> <span class="sd-chain-via-names"></span></span>');
-          via.querySelector('.sd-chain-via-names').textContent = fmtMembersLong(names);
-        }
-      }
-      const dotKind = n.anchor ? 'is-anchor' : n.kind === 'deadend' ? 'is-bad' : n.kind === 'optimal' ? 'is-good' : 'is-ok';
-      const li = el(`<li class="sd-chain-node ${dotKind}"><span class="sd-chain-dot" aria-hidden="true"></span></li>`);
-      const cls = n.anchor ? 'game-chain-anchor'
-        : n.kind === 'deadend' ? 'game-chain-filled game-chain-deadend'
-        : n.kind === 'optimal' ? 'game-chain-filled game-chain-good' : 'game-chain-filled game-chain-ok';
-      const pill = el(`<span class="game-chain-pill ${cls}"></span>`);
-      pill.textContent = n.name;
-      li.appendChild(pill);
-      if (via) li.appendChild(via);
-      list.appendChild(li);
-    });
-    return list;
   }
 
   // After a game: the hook into the main site (Cole, 2026-10-08). The
@@ -2362,8 +2333,8 @@ function initGameUI() {
       box.appendChild(mkPill(run.target.name, 'game-chain-anchor', 'Target band'));
     }
     // Wordle-simple board: connectors between links (naming the musician
-    // who links them), a ring on where you are, and the row scrolled so that
-    // ring is in view on a phone.
+    // who links them) and a ring on where you are. The row wraps, so the
+    // ring is always in view (Aaron, 2026-11-25: no sideways scroll).
     if (card.classList.contains('sd-board')) {
       // A name only sits on a connector whose left-hand pill is the band
       // you came from; after a crossed-out dead end it would read as if the
@@ -2379,9 +2350,6 @@ function initGameUI() {
       if (active) {
         currentPill.classList.add('game-chain-current');
         currentPill.setAttribute('aria-current', 'step');
-        requestAnimationFrame(() => {
-          box.scrollLeft = currentPill.offsetLeft - box.clientWidth / 2 + currentPill.offsetWidth / 2;
-        });
       }
     }
   }
@@ -2948,7 +2916,7 @@ function initGameUI() {
     // The answer, drawn the way the game draws chains: green links in a row.
     if (run.reveal_path && run.reveal_path.length) {
       finish.appendChild(el('<p class="sd-reveal-label">The shortest chain</p>'));
-      finish.appendChild(chainListEl(run.reveal_path.map((b, i, a) => ({
+      finish.appendChild(chainRowEl(run.reveal_path.map((b, i, a) => ({
         id: b.id, name: b.name, kind: 'optimal', anchor: i === 0 || i === a.length - 1,
       })), run.connections || {}));
     }
