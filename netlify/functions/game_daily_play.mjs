@@ -86,9 +86,11 @@ async function runState(sql, run, chain, me) {
     select coalesce(min(hops_used), null) as best,
            count(*) filter (where status = 'complete') as done
       from daily_runs where user_id = ${me.id} and chain_date = ${run.chain_date}`;
-  // After a give-up the tree's answer is recomputed live — no stored copy.
+  // After a give-up (or a win) the tree's answer is recomputed live — no
+  // stored copy. Wins carry it too so the results card can show the
+  // shortest chain after a long-way-round win (Aaron, 2026-11-29).
   let reveal_path = null;
-  if (run.status === 'given_up') {
+  if (run.status === 'given_up' || run.status === 'complete') {
     const ids = bfsPath(adj, chain.band_a, chain.band_b, famous) || [];
     reveal_path = ids.map((id) => ({ id, name: (meta.get(id) || {}).name || 'Band' }));
   }
