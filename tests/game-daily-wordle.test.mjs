@@ -171,7 +171,7 @@ test('hops count links, moves count taps: dead ends cost a move but are not a ho
 
 test('results show your chain band by band; share text stays spoiler-free', () => {
   assert.ok(src.includes("${won ? 'Your chain' : 'Your attempt'}"));
-  assert.ok(src.includes('c.appendChild(chainListEl([start, ...mine], run.connections || {}));'));
+  assert.ok(src.includes('c.appendChild(chainRowEl([start, ...mine], run.connections || {}));'));
 });
 
 test('Check a band (formerly Ask the tree) is obvious: drawer closes, choices glow, cancellable, answer on the board', () => {
@@ -251,25 +251,25 @@ test('rawk, not Wordle: guitar picks on screen, line icons instead of emoji', ()
   assert.match(src, /class="sd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1\.8" stroke-linecap="round"/);
 });
 
-test('results: vertical chain list, one pick per move, no duplicate hops stat', () => {
-  assert.ok(src.includes('c.appendChild(chainListEl([start, ...mine], run.connections || {}));'));
-  assert.match(src, /function chainListEl\(nodes, connections = \{\}\) \{[\s\S]{0,800}querySelector\('\.sd-chain-via-names'\)\.textContent = fmtMembersLong\(names\);/);
+test('results: pill-row chains, one pick per move, no duplicate hops stat', () => {
+  assert.ok(src.includes('c.appendChild(chainRowEl([start, ...mine], run.connections || {}));'));
+  assert.match(src, /function connectorEl\(names\) \{[\s\S]{0,400}querySelector\('\.sd-via-name'\)\.textContent = fmtMembersShort\(names\);/, 'connector names the link, compact form');
   assert.ok(src.includes('for (const p of picks) {'), 'every move gets a pick');
   const rows = src.slice(src.indexOf('const statRows = ['), src.indexOf('const statRows = [') + 200);
   assert.ok(!rows.includes("'Hops'"), 'hops stat dropped (the headline says it)');
   assert.ok(src.includes('.sd-modal-close:focus:not(:focus-visible){outline:none;box-shadow:none}'));
 });
 
-test('game-over board shows one chain, the answer, top to bottom', () => {
+test('game-over board shows one chain, the answer, as a pill row', () => {
   const giveup = src.slice(src.indexOf('function paintDailyGiveUp('), src.indexOf('function paintDailyGiveUp(') + 1500);
   assert.ok(giveup.includes("card.querySelector('.game-chain-pills').style.display = 'none';"), 'your row is hidden on a loss');
-  assert.ok(giveup.includes('finish.appendChild(chainListEl(run.reveal_path.map('), 'answer is the vertical list');
+  assert.ok(giveup.includes('finish.appendChild(chainRowEl(run.reveal_path.map('), 'answer is a pill row, same format as the board');
 });
 
-test('chain timeline: one rail, dots, names aligned; finished boards collapse empty areas', () => {
-  assert.ok(src.includes('.sd-chain-list::before{'), 'continuous rail');
-  assert.ok(src.includes('<span class="sd-chain-dot" aria-hidden="true"></span>'));
-  assert.ok(src.includes('.sd-chain-via{flex:1 1 110px;'), 'via sits inline after its pill (Aaron, 2026-11-06: separate via lines scrolled the results card)');
+test('one chain format: pill rows everywhere; finished boards collapse empty areas', () => {
+  assert.ok(!src.includes('function chainListEl('), 'vertical timeline is gone (Aaron, 2026-11-25)');
+  assert.ok(!src.includes('.sd-chain-list'), 'timeline CSS is gone');
+  assert.ok(src.includes('.sd-reveal-chain{display:flex;flex-wrap:wrap;'), 'pill rows wrap, never scroll sideways');
   assert.ok(src.includes("card.classList.toggle('is-over', !active);"));
   assert.ok(src.includes('.sd-board.is-over .sd-prompt:empty'));
 });

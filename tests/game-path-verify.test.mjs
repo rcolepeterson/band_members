@@ -37,13 +37,11 @@ test('static bar text is two or three words', () => {
   assert.ok(!src.includes('Valid connection! But a shorter route exists'), 'old long loose sentence gone');
 });
 
-test('band pills and rail dots use solid pick colors', () => {
+test('band pills use solid pick colors', () => {
   assert.ok(src.includes('.game-chain-good{border-color:var(--sd-good);background:var(--sd-good);color:#fff}'), 'gold pill');
   assert.ok(src.includes('.game-chain-ok{border-color:var(--sd-ok);background:var(--sd-ok);color:#16130a}'), 'robin-blue pill');
-  assert.ok(src.includes('.sd-chain-node.is-good .sd-chain-dot{border-color:var(--sd-good);background:var(--sd-good)}'), 'gold dot');
-  assert.ok(src.includes('.sd-chain-node.is-ok .sd-chain-dot{border-color:var(--sd-ok);background:var(--sd-ok)}'), 'robin-blue dot');
-  assert.ok(src.includes('.sd-chain-node.is-bad .sd-chain-dot{border-color:var(--sd-dead);background:var(--sd-dead)}'), 'black dot');
-  assert.ok(src.includes('const dotKind ='), 'results chain assigns a dot kind');
+  assert.ok(src.includes('.sd-board .game-chain-deadend,.sd-modal .game-chain-deadend{border-color:var(--sd-dead);background:var(--sd-dead);color:#fff;'), 'black dead-end pill');
+  assert.ok(src.includes("n.kind === 'optimal' ? 'game-chain-filled game-chain-good'"), 'results chain colors pills by kind');
   assert.ok(src.includes('Gold: shares a member'), 'how-to says gold, not green');
   assert.ok(src.includes('Robin blue: shares a member'), 'how-to says robin blue, not silver');
   assert.ok(src.includes('Black: no shared member'), 'how-to says black, not blue');
