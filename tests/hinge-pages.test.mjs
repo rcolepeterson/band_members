@@ -10,7 +10,7 @@ test('hinge colors are locked: gold is always original, blue is always changed',
   assert.equal(HINGE_COLORS.original, '#ffb454');
   assert.equal(HINGE_COLORS.changed, '#27b8ff');
   for (const h of published) {
-    const html = read(`hinge/${h.slug}/index.html`);
+    const html = read(`hinge/${h.slug}.html`);
     assert.match(html, /--hinge-original:#ffb454/);
     assert.match(html, /--hinge-changed:#27b8ff/);
     assert.match(html, /ORIGINAL — the side everyone knew/);
@@ -43,8 +43,8 @@ test('launch set is exactly six published hinges with complete data', () => {
 
 test('every published hinge page exists and links into the graph', () => {
   for (const h of published) {
-    assert.ok(existsSync(new URL(`../hinge/${h.slug}/index.html`, import.meta.url)), h.slug);
-    const html = read(`hinge/${h.slug}/index.html`);
+    assert.ok(existsSync(new URL(`../hinge/${h.slug}.html`, import.meta.url)), h.slug);
+    const html = read(`hinge/${h.slug}.html`);
     assert.match(html, /\/graph\/\?anchor=/);
     assert.match(html, /What the graph alone says/);
     assert.match(html, /What the story adds/);
@@ -54,7 +54,7 @@ test('every published hinge page exists and links into the graph', () => {
 
 test('hinge index lists all published hinges and carries the suggestion form', () => {
   const html = read('hinge/index.html');
-  for (const h of published) assert.match(html, new RegExp(`/hinge/${h.slug}/`));
+  for (const h of published) assert.match(html, new RegExp(`/hinge/${h.slug}\\.html`));
   assert.match(html, /name="hinge-suggestion"/);
   assert.match(html, /data-netlify="true"/);
   assert.match(html, /netlify-honeypot="bot-field"/);
@@ -69,7 +69,7 @@ test('sitemap and splash hub link the hinge pages', () => {
   const sitemap = read('sitemap.xml');
   assert.match(sitemap, /<loc>https:\/\/sixdegreesofrock\.com\/hinge\/<\/loc>/);
   for (const h of published) {
-    assert.match(sitemap, new RegExp(`<loc>https://sixdegreesofrock\\.com/hinge/${h.slug}/</loc>`));
+    assert.match(sitemap, new RegExp(`<loc>https://sixdegreesofrock\\.com/hinge/${h.slug}\\.html</loc>`));
   }
   const root = read('index.html');
   assert.match(root, /href="\/hinge"/);
@@ -77,7 +77,7 @@ test('sitemap and splash hub link the hinge pages', () => {
 });
 
 test('hinge pages keep the 12px font floor', () => {
-  const files = ['hinge/index.html', ...published.map((h) => `hinge/${h.slug}/index.html`)];
+  const files = ['hinge/index.html', ...published.map((h) => `hinge/${h.slug}.html`)];
   for (const f of files) {
     const html = read(f);
     for (const m of html.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
