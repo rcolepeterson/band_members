@@ -46,6 +46,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600&display=swap" rel="stylesheet" />
+    <script>
+      // Splash Sky V2 gate (2026-12-02): the sky is the page only when a
+      // 2D canvas actually works. Set before first paint so there is no
+      // flash of the fallback list; without it (no JS, no canvas) the
+      // page is the V1 list layout and every door still works.
+      try {
+        var _probe = document.createElement('canvas');
+        if (_probe.getContext && _probe.getContext('2d')) {
+          document.documentElement.classList.add('sky-live');
+        }
+      } catch (e) {}
+    </script>
     <style>
       :root {
         --bg: #04070d;
@@ -102,36 +114,44 @@
       .wrap {
         position: relative;
         z-index: 1;
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 44px 20px 56px;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
       }
 
-      /* ---------- header ---------- */
-      header { text-align: center; margin-bottom: 34px; }
+      /* ---------- compact header bar (V2: sky gets the room) ---------- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 12px 16px 10px;
+        text-align: left;
+      }
 
       .mark {
-        width: 74px;
-        height: 74px;
-        margin: 0 auto 18px;
+        width: 40px;
+        height: 40px;
+        flex: 0 0 auto;
         display: block;
       }
 
       h1 {
-        font-size: 44px;
+        font-size: 22px;
         font-weight: 800;
         letter-spacing: -0.01em;
-        margin: 0 0 10px;
-        line-height: 1.05;
+        margin: 0;
+        line-height: 1.1;
       }
 
       .tagline {
         font-family: "Archivo Narrow", "Archivo", sans-serif;
-        font-size: 17px;
+        font-size: 12px;
         letter-spacing: 0.14em;
         text-transform: uppercase;
         color: var(--ink-faint);
-        margin: 0;
+        margin: 2px 0 0;
       }
 
       /* ---------- sections ---------- */
@@ -147,6 +167,39 @@
       }
 
       .stack { display: flex; flex-direction: column; gap: 12px; }
+
+      /* ---------- fallback list (V2) ----------
+         The Play/Explore list is the no-canvas / no-JS front door. When
+         the sky is live it leaves the visual layout but stays in the DOM
+         for screen readers and SEO; keyboard focus reveals it. */
+      .fallback {
+        width: 100%;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 24px 20px 8px;
+        box-sizing: border-box;
+      }
+      html.sky-live .fallback {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+      html.sky-live .fallback:focus-within {
+        position: static;
+        width: 100%;
+        height: auto;
+        margin: 0 auto;
+        padding: 24px 20px 8px;
+        overflow: visible;
+        clip-path: none;
+        white-space: normal;
+      }
 
       /* ---------- link rows ---------- */
       a.row {
@@ -242,11 +295,23 @@
       a.social .s-sub { font-size: 12.5px; color: var(--ink-faint); display: block; margin-top: 1px; }
 
 
+      /* ---------- follow strip (V2: slim, always visible) ---------- */
+      .follow-strip {
+        width: 100%;
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 12px 20px 4px;
+        box-sizing: border-box;
+      }
+      .follow-strip .section-label { text-align: center; margin: 0 0 8px; }
+      .follow-strip .social-row { justify-content: center; }
+      .follow-strip a.social { flex: 0 1 auto; padding: 10px 14px; }
+
       /* ---------- footer ---------- */
       footer {
         text-align: center;
-        margin-top: 40px;
-        padding-top: 24px;
+        margin-top: 10px;
+        padding: 12px 16px 18px;
         border-top: 1px solid var(--hairline);
       }
       footer .f-mark { font-size: 15px; font-weight: 700; letter-spacing: 0.3em; text-indent: 0.3em; color: var(--ink-dim); margin: 0 0 8px; }
@@ -254,18 +319,83 @@
       footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--hairline-strong); }
       footer a:hover { color: var(--ink); }
 
-      /* ---------- sky hero (constellation-first splash, 2026-12-02) ---------- */
+      /* ---------- sky (V2: the sky IS the page, 2026-12-02) ----------
+         Hidden unless the head gate proved a working 2D canvas
+         (html.sky-live); otherwise the fallback list is the page. */
       .sky-hero {
+        display: none;
         position: relative;
-        height: clamp(320px, 54vh, 500px);
-        margin-bottom: 30px;
-        border: 1px solid var(--hairline);
-        border-radius: var(--radius); corner-shape: squircle;
+        flex: 1 1 auto;
+        min-height: 440px;
+        margin: 0;
         overflow: hidden;
         background:
-          radial-gradient(700px 420px at 30% 20%, rgba(39, 120, 190, 0.16), transparent 65%),
-          radial-gradient(500px 340px at 78% 72%, rgba(255, 180, 84, 0.06), transparent 62%),
+          radial-gradient(900px 520px at 30% 18%, rgba(39, 120, 190, 0.16), transparent 65%),
+          radial-gradient(700px 460px at 78% 72%, rgba(255, 180, 84, 0.06), transparent 62%),
           linear-gradient(180deg, #050a15 0%, #03060d 100%);
+      }
+      html.sky-live .sky-hero { display: block; }
+
+      /* ---------- game nodes: the doors, as labelled stars ----------
+         Real links positioned over the canvas at fixed hand-placed
+         spots (muscle memory). Gold ring on every door; Daily Chain
+         is the solid-gold hero. 64px minimum tap target. */
+      .sky-nodes { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+      .sky-node {
+        position: absolute;
+        pointer-events: auto;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
+        min-width: 64px;
+        min-height: 64px;
+        padding: 10px 8px;
+        box-sizing: border-box;
+        color: var(--ink);
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .sky-node .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: radial-gradient(circle, #dff2ff 0%, #27b8ff 55%, rgba(39, 184, 255, 0.25) 100%);
+        box-shadow: 0 0 0 2px rgba(255, 180, 84, 0.85), 0 0 18px 4px rgba(39, 184, 255, 0.45);
+        transition: box-shadow 160ms ease, transform 160ms ease;
+      }
+      .sky-node .node-label {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
+      }
+      .sky-node:hover .dot, .sky-node:focus-visible .dot {
+        box-shadow: 0 0 0 2px rgba(255, 180, 84, 1), 0 0 26px 8px rgba(39, 184, 255, 0.65);
+        transform: scale(1.15);
+      }
+      .sky-node:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 12px; }
+      .sky-node.node-daily .dot {
+        width: 20px;
+        height: 20px;
+        background: radial-gradient(circle, #ffe3b3 0%, #ffb454 60%, rgba(255, 180, 84, 0.3) 100%);
+        box-shadow: 0 0 0 2px rgba(255, 180, 84, 0.95), 0 0 28px 9px rgba(255, 180, 84, 0.5);
+        animation: daily-pulse 2.6s ease-in-out infinite;
+      }
+      .sky-node.node-daily .node-label { font-size: 15px; color: #ffd9a0; }
+      .sky-node .node-sub {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-dim);
+        white-space: nowrap;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+      }
+      .sky-node .node-sub:empty { display: none; }
+      @keyframes daily-pulse {
+        0%, 100% { box-shadow: 0 0 0 2px rgba(255, 180, 84, 0.95), 0 0 22px 6px rgba(255, 180, 84, 0.42); }
+        50% { box-shadow: 0 0 0 2px rgba(255, 180, 84, 1), 0 0 34px 12px rgba(255, 180, 84, 0.62); }
       }
       .sky-hero canvas {
         position: absolute;
@@ -348,20 +478,29 @@
       .sky-tease-close:hover { color: var(--ink); }
 
       @media (max-width: 480px) {
-        .sky-hero { height: clamp(300px, 48vh, 420px); margin-bottom: 14px; }
+        .sky-hero { min-height: 420px; }
       }
 
       @media (prefers-reduced-motion: reduce) {
         a.row, .row-arrow { transition: none; }
         a.row:hover { transform: none; }
+        .sky-node .dot { transition: none; animation: none; }
+        .sky-node:hover .dot, .sky-node:focus-visible .dot { transform: none; }
       }
 
       @media (max-width: 480px) {
-        .wrap { padding: 12px 16px 8px; }
-        header { margin-bottom: 12px; }
-        .mark { width: 44px; height: 44px; margin-bottom: 8px; }
-        h1 { font-size: 28px; }
-        .tagline { font-size: 14px; }
+        .topbar { padding: 10px 12px 8px; gap: 9px; }
+        .mark { width: 32px; height: 32px; }
+        h1 { font-size: 18px; }
+        .tagline { font-size: 10.5px; }
+        .sky-node .node-label { font-size: 12px; }
+        .sky-node.node-daily .node-label { font-size: 13.5px; }
+        .sky-node .node-sub { font-size: 11px; }
+        .follow-strip a.social { width: 40px; height: 40px; padding: 0; flex: 0 0 auto; }
+        .follow-strip .social-row { flex-wrap: nowrap; }
+        .sky-hint { font-size: 12px; }
+        .sky-hint .hint-more { display: none; }
+        .fallback { padding: 16px 16px 4px; }
         section { margin-bottom: 12px; }
         .section-label { margin-bottom: 6px; }
         .stack { gap: 6px; }
@@ -393,7 +532,7 @@
     <div class="stars" aria-hidden="true"></div>
 
     <div class="wrap">
-      <header>
+      <header class="topbar">
         <!-- 6* mark: a gold node with six hairline rays -->
         <svg class="mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
           <circle cx="40" cy="40" r="37" stroke="rgba(148,190,233,0.35)" stroke-width="1"/>
@@ -416,14 +555,51 @@
           <circle cx="40" cy="40" r="6.5" fill="#ffb454"/>
           <circle cx="40" cy="40" r="11" stroke="rgba(255,180,84,0.5)" stroke-width="1"/>
         </svg>
-        <h1>Six Degrees of Rock</h1>
-        <p class="tagline">Global to local, connected.</p>
+        <div>
+          <h1>Six Degrees of Rock</h1>
+          <p class="tagline">Global to local, connected.</p>
+        </div>
       </header>
 
-      <!-- ============ SKY (constellation-first hero, 2026-12-02) ============ -->
-      <section class="sky-hero" id="sky-hero" aria-label="The constellation — tap a star to explore a band">
+      <!-- ============ SKY (V2: the sky is the page, 2026-12-02) ============
+           The doors are labelled nodes in the constellation at fixed
+           hand-placed spots; the band stars around them are shortcuts
+           into the graph. Positions are hand-placed at phone width
+           first (portrait sky) and scale up to desktop. -->
+      <section class="sky-hero" id="sky-hero" aria-label="The constellation — tap a node to play, tap a star to explore a band">
         <canvas id="sky-canvas" aria-hidden="true"></canvas>
-        <p class="sky-hint">Tap a star &mdash; every band is in the graph.</p>
+        <nav class="sky-nodes" aria-label="Games and explore">
+          <a class="sky-node node-daily" href="/daily" data-x="0.50" data-y="0.30" style="left:50%;top:30%" aria-label="Play Today&rsquo;s Daily Chain">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="node-label">Daily Chain</span>
+            <span class="node-sub" id="daily-node-sub"></span>
+          </a>
+          <a class="sky-node" href="/rawkle" data-x="0.22" data-y="0.15" style="left:22%;top:15%" aria-label="Rawkle">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="node-label">Rawkle</span>
+          </a>
+          <a class="sky-node" href="/cards" data-x="0.78" data-y="0.17" style="left:78%;top:17%" aria-label="The Card Game">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="node-label">Card Game</span>
+          </a>
+          <a class="sky-node" href="/fantasy" data-x="0.20" data-y="0.48" style="left:20%;top:48%" aria-label="Fantasy Band Game">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="node-label">Fantasy</span>
+          </a>
+          <a class="sky-node" href="/graph" data-x="0.80" data-y="0.46" style="left:80%;top:46%" aria-label="Bands Connections — the full graph">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="node-label">Bands Connections</span>
+          </a>
+          <a class="sky-node" href="/genre-graph" data-x="0.30" data-y="0.72" style="left:30%;top:72%" aria-label="Genre Graph">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="node-label">Genre Graph</span>
+          </a>
+          <a class="sky-node" href="/hinge" data-x="0.72" data-y="0.74" style="left:72%;top:74%" aria-label="The Hinge">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="node-label">The Hinge</span>
+          </a>
+        </nav>
+        <p class="sky-hint">Tap a node to play<span class="hint-more"> &mdash; tap a star to explore a band</span>.</p>
         <button class="sky-sound" id="sky-sound" type="button" aria-pressed="false">Sound: off</button>
         <div class="sky-tease" id="sky-tease" hidden>
           <p class="sky-tease-name" id="sky-tease-name"></p>
@@ -433,7 +609,10 @@
         </div>
       </section>
 
-      <main>
+      <!-- Fallback list: the V1 front door, kept in the DOM. Visible
+           when the sky can't run (no JS / no canvas); visually hidden
+           (but screen-reader and keyboard reachable) when it can. -->
+      <main class="fallback" id="fallback-list">
         <!-- ============ PLAY ============ -->
         <section aria-labelledby="lbl-play">
           <h2 class="section-label" id="lbl-play">Play</h2>
@@ -541,8 +720,10 @@
           </div>
         </section>
 
-        <!-- ============ FOLLOW ============ -->
-        <section aria-labelledby="lbl-follow">
+      </main>
+
+      <!-- ============ FOLLOW (slim strip, always visible) ============ -->
+      <section class="follow-strip" aria-labelledby="lbl-follow">
           <h2 class="section-label" id="lbl-follow">Follow</h2>
           <div class="social-row">
             <a class="social" href="https://www.instagram.com/sixdegreesofrock" aria-label="Instagram">
@@ -560,9 +741,7 @@
               <span><span class="s-name">Facebook Group</span><span class="s-sub">Chains, scores, and chain talk</span></span>
             </a>
           </div>
-        </section>
-
-      </main>
+      </section>
 
       <footer>
         <p class="f-mark">6*</p>
@@ -600,14 +779,15 @@
     </script>
 
     <script>
-      // ============ SKY (constellation-first hero, 2026-12-02) ============
-      // A stylized living sky over the splash: drifting stars, threads
+      // ============ SKY (V2: the sky is the page, 2026-12-02) ============
+      // The V1 living sky, now full-viewport: drifting stars, threads
       // between neighbours, today's Daily Chain pair glowing gold, and
       // ~54 real band names on the bright stars (baked from the repo's
-      // own graph seed — names only). Tap a named star for a tease card
-      // into /graph/?band=<name>. The list below is untouched; this is
-      // an enhancement layer with static fallbacks (reduced motion,
-      // slow frame rate, no canvas) so the page never depends on it.
+      // own graph seed — names only). The seven doors are labelled
+      // DOM nodes over the canvas (fixed spots, direct links); tap a
+      // named star for a tease card into /graph/?band=<name>. Static
+      // fallbacks (reduced motion, slow frame rate) keep the sky
+      // tappable; no canvas at all → the fallback list is the page.
       (function () {
         var hero = document.getElementById('sky-hero');
         var canvas = document.getElementById('sky-canvas');
@@ -619,6 +799,21 @@
         if (!hero || !canvas || !canvas.getContext) return;
         var ctx = canvas.getContext('2d');
         if (!ctx) return;
+
+        // Game-node anchors (V2): the doors are DOM links at fixed
+        // hand-placed spots; markup is the single source of truth.
+        // The canvas threads them into the constellation and keeps
+        // named band stars clear of their labels.
+        var nodeAnchors = [];
+        var nodeEls = hero.querySelectorAll('.sky-node');
+        for (var ni = 0; ni < nodeEls.length; ni++) {
+          nodeAnchors.push({
+            x: parseFloat(nodeEls[ni].getAttribute('data-x')) || 0,
+            y: parseFloat(nodeEls[ni].getAttribute('data-y')) || 0,
+            daily: nodeEls[ni].classList.contains('node-daily')
+          });
+        }
+        var dailySub = document.getElementById('daily-node-sub');
 
         var NAMED = [
           "Temple of the Dog", "Sound City Players", "Pearl Jam", "Metallica",
@@ -666,12 +861,19 @@
             }
             return true;
           }
+          function clearOfNodes(x, y) {
+            for (var k = 0; k < nodeAnchors.length; k++) {
+              var ndx = nodeAnchors[k].x - x, ndy = (nodeAnchors[k].y - y) * 0.8;
+              if (ndx * ndx + ndy * ndy < 0.14 * 0.14) return false;
+            }
+            return true;
+          }
           var i, x, y, tries;
-          // Named stars first, spread out.
+          // Named stars first, spread out, clear of the game nodes.
           for (i = 0; i < NAMED.length; i++) {
             tries = 0;
             do { x = 0.04 + rand() * 0.92; y = 0.06 + rand() * 0.86; tries++; }
-            while (!farEnough(x, y, 0.075) && tries < 60);
+            while ((!farEnough(x, y, 0.075) || !clearOfNodes(x, y)) && tries < 90);
             var ns = { x: x, y: y, depth: 0.55 + rand() * 0.45, r: 2.1 + rand() * 1.1,
                        phase: rand() * Math.PI * 2, vx: (rand() - 0.5) * 0.004, vy: (rand() - 0.5) * 0.003,
                        name: NAMED[i], gold: false };
@@ -695,16 +897,33 @@
         function draw(t) {
           ctx.clearRect(0, 0, W, H);
           var i, j, a, b, pa, pb, dx, dy, d;
-          // Threads between near neighbours.
+          // Threads between near neighbours. Game nodes join the web
+          // with a longer reach (and a gold tint off the Daily node),
+          // so the doors read as part of the constellation.
           ctx.lineWidth = 1;
+          var pts = [];
           for (i = 0; i < stars.length; i++) {
-            pa = starPx(stars[i]);
-            for (j = i + 1; j < stars.length; j++) {
-              pb = starPx(stars[j]);
+            var sp = starPx(stars[i]);
+            pts.push({ x: sp.x, y: sp.y, node: false, daily: false });
+          }
+          for (i = 0; i < nodeAnchors.length; i++) {
+            pts.push({ x: nodeAnchors[i].x * W, y: nodeAnchors[i].y * H, node: true, daily: nodeAnchors[i].daily });
+          }
+          for (i = 0; i < pts.length; i++) {
+            pa = pts[i];
+            for (j = i + 1; j < pts.length; j++) {
+              pb = pts[j];
+              var reach = (pa.node || pb.node) ? 180 : 120;
               dx = pa.x - pb.x; dy = pa.y - pb.y;
               d = Math.sqrt(dx * dx + dy * dy);
-              if (d < 120) {
-                ctx.strokeStyle = 'rgba(39, 184, 255,' + (0.10 * (1 - d / 120)).toFixed(3) + ')';
+              if (d < reach) {
+                if (pa.daily || pb.daily) {
+                  ctx.strokeStyle = 'rgba(255, 180, 84,' + (0.16 * (1 - d / reach)).toFixed(3) + ')';
+                } else if (pa.node || pb.node) {
+                  ctx.strokeStyle = 'rgba(39, 184, 255,' + (0.13 * (1 - d / reach)).toFixed(3) + ')';
+                } else {
+                  ctx.strokeStyle = 'rgba(39, 184, 255,' + (0.10 * (1 - d / reach)).toFixed(3) + ')';
+                }
                 ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
               }
             }
@@ -871,6 +1090,10 @@
             var b = { x: 0.73, y: 0.58, depth: 1, r: 3.2, phase: 2.1, vx: -0.0005, vy: 0.0005, name: data.band_b.name, gold: true };
             stars.push(a); stars.push(b);
             goldPair = { a: a, b: b, par: data.optimal_hops || null };
+            if (dailySub) {
+              dailySub.textContent = data.band_a.name + ' → ' + data.band_b.name +
+                (data.optimal_hops ? ' · par ' + data.optimal_hops : '');
+            }
             if (staticMode) draw(0);
           }).catch(function () {});
         } catch (e) {}
