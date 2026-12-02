@@ -5,6 +5,11 @@
 // no-canvas / no-JS front door), so the sky can never swallow a door.
 // It also pins the sky's own anchors: canvas, node layer, Daily
 // subline hook, soundtrack asset, and the /api/game-daily read.
+// V2.1 (2026-12-02): tap a door node for its description popover.
+// Pins the popover card + hooks, that every node carries popover
+// copy, and that each description matches the fallback list copy
+// word-for-word (each string must occur at least twice: node data
+// attribute + fallback row), so the two can never drift apart.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -66,6 +71,50 @@ test('fallback list and sky gate are present', () => {
   assert.ok(SPLASH.includes('id="fallback-list"'), 'Expected the fallback list.');
   assert.ok(SPLASH.includes('sky-live'), 'Expected the sky-live canvas gate.');
   assert.ok(SPLASH.includes('id="daily-node-sub"'), 'Expected the Daily node subline hook.');
+});
+
+// Popover copy, verbatim from the fallback list rows (raw HTML form).
+const POP_DESCS = [
+  'Connect today&rsquo;s two bands in as few moves as you can. A new chain every day &mdash; beat par, beat your best, beat the tree.',
+  'Guess the band in 6 tries. One Gold-or-Platinum band a day &mdash; same band for everyone, new one at midnight Pacific.',
+  '52 band cards, one shared musician at a time. Play a card that connects to the table &mdash; or draw until one does. Solo against the table first, then phone-to-phone: live rooms and async challenges.',
+  'Draft five musicians under $100, score them on career value and the connections between them, and beat 69 to win the day. Free to start, no ads.',
+  'The full constellation &mdash; more than 35,000 connections between bands and musicians, linked by who played with whom. Find the threads you didn&rsquo;t know existed.',
+  'Follow the sound &mdash; a family tree of music itself. Watch genres branch and split across a century, and see where the stuff you love came from.',
+  'Same thread, opposite universe. The biggest vibe changes in rock &mdash; The Black Album to Load, Strapping Young Lad to Ocean Machine &mdash; with the story of what happened in between. One new hinge a week.',
+];
+
+test('game-node popover card and hooks are present', () => {
+  assert.ok(SPLASH.includes('id="sky-pop"'), 'Expected the popover card element.');
+  assert.ok(SPLASH.includes('id="sky-pop-name"'), 'Expected the popover name hook.');
+  assert.ok(SPLASH.includes('id="sky-pop-pair"'), 'Expected the popover Daily pair hook.');
+  assert.ok(SPLASH.includes('id="sky-pop-desc"'), 'Expected the popover description hook.');
+  assert.ok(SPLASH.includes('id="sky-pop-link"'), 'Expected the popover tap-through link.');
+  assert.ok(SPLASH.includes('id="sky-pop-close"'), 'Expected the popover close button.');
+  assert.ok(SPLASH.includes('function showPop('), 'Expected the showPop wiring.');
+  assert.ok(SPLASH.includes('function hidePop('), 'Expected the hidePop wiring.');
+  assert.ok(
+    SPLASH.includes("getAttribute('data-pop-desc')"),
+    'Expected the popover to read per-node description copy.'
+  );
+  assert.ok(
+    SPLASH.includes('e.detail === 0'),
+    'Expected keyboard Enter (click detail 0) to keep navigating.'
+  );
+});
+
+test('every sky node carries popover copy matching the fallback list', () => {
+  for (const attr of ['data-pop-title=', 'data-pop-desc=', 'data-pop-cta=']) {
+    const count = SPLASH.split(attr).length - 1;
+    assert.equal(count, 7, `Expected ${attr} on all 7 sky nodes, found ${count}.`);
+  }
+  for (const desc of POP_DESCS) {
+    const occurrences = SPLASH.split(desc).length - 1;
+    assert.ok(
+      occurrences >= 2,
+      `Expected popover copy to match fallback copy (found ${occurrences}x): ${desc.slice(0, 40)}…`
+    );
+  }
 });
 
 test('splash sky hero and soundtrack anchors are present', () => {
