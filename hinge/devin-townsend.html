@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E2SNSPFHGB"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    var gaConfig = {};
+    if (/[?&]ga_debug=1\b/.test(location.search)) gaConfig.debug_mode = true;
+    try {
+      if (/[?&]internal=1\b/.test(location.search)) localStorage.setItem('sdr-internal', '1');
+      if (/[?&]internal=0\b/.test(location.search)) localStorage.removeItem('sdr-internal');
+      if (localStorage.getItem('sdr-internal') === '1') gaConfig.traffic_type = 'internal';
+    } catch (e) {}
+    if (/[?&]s=1\b/.test(location.search)) {
+      gaConfig.page_location = location.origin + location.pathname + '?utm_source=share&utm_medium=social';
+    }
+    gtag('config', 'G-E2SNSPFHGB', gaConfig);
+  </script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="Same guy. Five months apart. Opposite universes." />
+  <link rel="icon" href="/favicon-32.png" />
+  <meta property="og:title" content="The Hinge: Devin Townsend — Six Degrees of Rock" />
+  <meta property="og:description" content="Same guy. Five months apart. Opposite universes." />
+  <meta property="og:image" content="https://sixdegreesofrock.com/og-image.png" />
+  <meta property="og:url" content="https://sixdegreesofrock.com/hinge/devin-townsend.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <title>The Hinge: Devin Townsend — Six Degrees of Rock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --bg:#04070d; --bg-deep:#02040a; --panel:rgba(13,24,40,.72); --panel-solid:#0a1524;
+      --hairline:rgba(148,190,233,.16); --hairline-strong:rgba(148,190,233,.32);
+      --ink:#e8eef6; --ink-dim:#9fb2c6; --ink-faint:#7d93ab;
+      --hinge-original:#ffb454; --hinge-changed:#27b8ff;
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    html{background:var(--bg-deep)}
+    body{margin:0;color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;
+      background:radial-gradient(1100px 620px at 50% -140px,rgba(39,120,190,.20),transparent 62%),radial-gradient(700px 480px at 88% 30%,rgba(255,180,84,.05),transparent 60%),linear-gradient(180deg,#060b16 0%,var(--bg) 34%,var(--bg-deep) 100%)}
+    a{color:var(--hinge-changed)}
+    .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hairline);padding-bottom:14px}
+    .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
+    .crumb a{color:var(--ink-dim);text-decoration:none}
+    .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
+    h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:18px 0 8px;letter-spacing:.01em}
+    .lede{font-size:16px;line-height:1.6;color:var(--ink-dim);max-width:44em;margin:0}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
+    .legend span{font-size:12px;font-weight:800;letter-spacing:.08em;border-radius:999px;padding:7px 12px;border:1px solid}
+    .legend .o{color:var(--hinge-original);border-color:var(--hinge-original)}
+    .legend .c{color:var(--hinge-changed);border-color:var(--hinge-changed)}
+    .grid{display:grid;grid-template-columns:1fr 1.15fr;gap:26px;margin-top:22px;align-items:start}
+    .hinge-col{position:sticky;top:18px}
+    .col-label{font-size:12px;letter-spacing:.18em;font-weight:800;text-transform:uppercase}
+    .col-label.o{color:var(--hinge-original)} .col-label.c{color:var(--hinge-changed)}
+    .era{border-radius:var(--radius);padding:16px;margin-top:10px;background:var(--panel);border:1px solid var(--hairline)}
+    .era.original{border-top:4px solid var(--hinge-original)}
+    .era.changed{border-top:4px solid var(--hinge-changed)}
+    .era .when{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+    .era h2{font-size:20px;margin:6px 0 8px;line-height:1.25}
+    .era ul{margin:0;padding:0;list-style:none}
+    .era li{font-size:13px;line-height:1.5;color:var(--ink-dim);padding:5px 0;border-top:1px solid var(--hairline)}
+    .era p{font-size:14px;line-height:1.6;color:var(--ink-dim);margin:10px 0 0}
+    .hinge-core{display:flex;align-items:center;gap:10px;margin:14px 0}
+    .hinge-core .line{flex:1;height:2px;background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .hinge-core .core{min-width:68px;min-height:68px;border-radius:999px;background:#0b1026;border:2px solid var(--hinge-original);color:var(--hinge-original);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;text-align:center;line-height:1.15;padding:10px 14px;flex:none;max-width:180px}
+    .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
+    .dials{margin-top:16px;display:grid;gap:12px}
+    .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
+    .dial-track{position:relative;height:10px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
+    .dial-span{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .dial-dot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
+    .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
+    .beats{margin-top:10px}
+    .beat{display:flex;gap:12px}
+    .beat-rail{display:flex;flex-direction:column;align-items:center}
+    .beat-dot{width:13px;height:13px;border-radius:50%;background:var(--hinge-changed);border:2px solid var(--ink);flex:none}
+    .beat.turning .beat-dot{width:17px;height:17px;background:var(--hinge-original);box-shadow:0 0 0 4px rgba(255,180,84,.22)}
+    .beat-line{width:3px;flex:1;min-height:16px;background:var(--hairline-strong);border-radius:2px}
+    .beat-body{padding-bottom:18px}
+    .beat-body h3{font-size:15px;margin:0 0 4px;line-height:1.35}
+    .beat-body p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0}
+    .turning-tag{font-size:12px;letter-spacing:.12em;color:var(--hinge-original);font-weight:800}
+    .payoff{margin-top:8px;border:1px solid var(--hinge-original);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
+    .payoff h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 8px}
+    .payoff p{font-size:14px;line-height:1.65;margin:0 0 8px}
+    .payoff p:last-child{margin-bottom:0}
+    .links{margin-top:16px;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
+    .links h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 10px}
+    .links a{display:inline-block;font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:7px 12px;margin:0 6px 8px 0;color:var(--ink)}
+    .sources{font-size:12px;color:var(--ink-faint);line-height:1.7;margin-top:16px}
+    .card-list{display:grid;gap:12px;margin-top:18px}
+    .hinge-card{display:flex;gap:14px;align-items:center;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel);text-decoration:none;color:var(--ink)}
+    .hinge-card:hover{border-color:var(--hairline-strong)}
+    .swatches{display:flex;flex:none}
+    .swatches i{width:24px;height:40px;display:block}
+    .swatches i:first-child{background:var(--hinge-original);border-radius:7px 0 0 7px}
+    .swatches i:last-child{background:var(--hinge-changed);border-radius:0 7px 7px 0}
+    .hinge-card h2{font-size:17px;margin:0 0 3px}
+    .hinge-card p{font-size:13px;color:var(--ink-dim);margin:0;line-height:1.5}
+    .hinge-card .delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:15px;flex:none}
+    .suggest{margin-top:28px;border:1px solid var(--hairline-strong);border-radius:var(--radius);padding:20px;background:var(--panel-solid)}
+    .suggest h2{font-size:20px;margin:0 0 6px}
+    .suggest p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0 0 14px}
+    .field{margin-bottom:12px}
+    .field label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:5px}
+    .field input,.field textarea{width:100%;padding:10px 12px;border:1px solid var(--hairline-strong);border-radius:10px;background:rgba(255,255,255,.03);color:var(--ink);font-size:14px;font-family:inherit}
+    .field textarea{min-height:80px;resize:vertical}
+    .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+    .submit{width:100%;min-height:50px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer}
+    .submit:disabled{opacity:.6}
+    #suggest-status{font-size:13px;min-height:1.2em;margin:0 0 10px}
+    #suggest-status.is-success{color:#9befcf} #suggest-status.is-error{color:#ff9b9b}
+    footer{margin-top:36px;border-top:1px solid var(--hairline);padding-top:16px;font-size:12px;color:var(--ink-faint);line-height:1.7}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.hinge-col{position:static}}
+    @media(max-height:1050px){.hinge-col{position:static}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="crumb"><a href="/">Six Degrees of Rock</a> · <a href="/hinge/">The Hinge</a> · Devin Townsend</div>
+    <a class="home-link" href="/graph/">Open the graph</a>
+  </div>
+  <h1>Devin Townsend</h1>
+  <p class="lede">Same guy. Five months apart. Opposite universes.</p>
+  <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
+  <div class="grid">
+    <div class="hinge-col">
+      <div class="col-label o">The hinge — stays put</div>
+      <div class="era original">
+      <div class="when">Original · Feb 11, 1997</div>
+      <h2>Strapping Young Lad — City</h2>
+      <ul><li>Extreme / industrial metal</li><li>Anger as fuel</li><li>Gene Hoglan · Jed Simon · Byron Stroud</li></ul>
+      <p>A wall of controlled chaos. Devin screaming at the city.</p>
+    </div>
+      <div class="hinge-core"><div class="line"></div><div class="core">DEVIN TOWNSEND</div><div class="line"></div></div>
+      <div class="hinge-delta">Δ 83 — how far the vibe traveled</div>
+      <div class="era changed">
+      <div class="when">Changed · July 21, 1997</div>
+      <h2>Ocean Machine: Biomech</h2>
+      <ul><li>Prog / ambient / hard rock</li><li>Reverb, ocean, searching</li><li>Released on his own HevyDevy label</li></ul>
+      <p>The other Devin. Songs carried since the Steve Vai tour, dissolved in reverb.</p>
+    </div>
+      <div class="dials"><div>
+      <div class="dial-head"><span>Aggression</span><span>Δ 76</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:22%;width:76%"></div><div class="dial-dot o" style="left:98%"></div><div class="dial-dot c" style="left:22%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Speed / chaos</span><span>Δ 68</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:28%;width:68%"></div><div class="dial-dot o" style="left:96%"></div><div class="dial-dot c" style="left:28%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Melody / space</span><span>Δ 74</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:18%;width:74%"></div><div class="dial-dot o" style="left:18%"></div><div class="dial-dot c" style="left:92%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Rage → surrender</span><span>Δ 83</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:12%;width:83%"></div><div class="dial-dot o" style="left:95%"></div><div class="dial-dot c" style="left:12%"></div></div>
+    </div></div>
+    </div>
+    <div>
+      <div class="col-label c">The story — scrolls</div>
+      <div class="beats"><div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>1993 — Discovered by a demo</h3><p>Relativity Records gets his Noisescapes demo and hands him to Steve Vai. At 21 he is singing lead on Sex &amp; Religion and touring the world.</p></div>
+    </div>
+<div class="beat turning">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>The industry turns him off <span class="turning-tag">TURNING POINT</span></h3><p>Discouraged by what he finds in the business, he vents it under a pseudonym so nobody connects it to the Vai kid: Heavy as a Really Heavy Thing (1995), as “Strapping Young Lad.”</p></div>
+    </div>
+<div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>Feb 1997 — City</h3><p>Now a real band, with Gene Hoglan, Jed Simon and Byron Stroud. The anger gets a rhythm section and becomes a landmark extreme-metal record.</p></div>
+    </div>
+<div class="beat turning">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>July 1997 — Ocean Machine <span class="turning-tag">TURNING POINT</span></h3><p>Five months later, the other Devin. Material dating back to the Vai tour, released on his own label. Same voice — bark to whisper in one song.</p></div>
+    </div>
+<div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div></div>
+      <div class="beat-body"><h3>Aftermath — he keeps both doors open</h3><p>Strapping Young Lad runs until 2007 alongside a whole solo career. The hinge was not a phase. It was the career.</p></div>
+    </div></div>
+      <div class="payoff">
+        <h3>Why this isn’t just a connection</h3>
+        <p><strong>What the graph alone says:</strong> Devin Townsend connects Strapping Young Lad, Vai and Devin Townsend Project — a short thread.</p>
+        <p><strong>What the story adds:</strong> In a single year he released two records that sound like enemies. The connection is not a career arc. It is a split.</p>
+      </div>
+      <div class="links">
+        <h3>Branch off in the graph</h3>
+        <a href="/graph/?anchor=Devin%20Townsend">Devin Townsend</a><a href="/graph/?anchor=Strapping%20Young%20Lad">Strapping Young Lad</a><a href="/graph/?anchor=Vai">Vai</a><a href="/graph/?anchor=Gene%20Hoglan">Gene Hoglan</a><a href="/graph/?anchor=Devin%20Townsend%20Project">Devin Townsend Project</a>
+      </div>
+      <p class="sources">Sources: <a href="https://en.wikipedia.org/wiki/Devin_Townsend_discography">Devin Townsend — biography &amp; discography</a> · <a href="https://en.wikipedia.org/wiki/Ocean_Machine:_Biomech">Ocean Machine: Biomech</a>. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
+    </div>
+  </div>
+  <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
+</div>
+</body>
+</html>

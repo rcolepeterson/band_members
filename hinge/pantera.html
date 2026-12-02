@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E2SNSPFHGB"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    var gaConfig = {};
+    if (/[?&]ga_debug=1\b/.test(location.search)) gaConfig.debug_mode = true;
+    try {
+      if (/[?&]internal=1\b/.test(location.search)) localStorage.setItem('sdr-internal', '1');
+      if (/[?&]internal=0\b/.test(location.search)) localStorage.removeItem('sdr-internal');
+      if (localStorage.getItem('sdr-internal') === '1') gaConfig.traffic_type = 'internal';
+    } catch (e) {}
+    if (/[?&]s=1\b/.test(location.search)) {
+      gaConfig.page_location = location.origin + location.pathname + '?utm_source=share&utm_medium=social';
+    }
+    gtag('config', 'G-E2SNSPFHGB', gaConfig);
+  </script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="The glam band that buried itself and became groove metal." />
+  <link rel="icon" href="/favicon-32.png" />
+  <meta property="og:title" content="The Hinge: Pantera — Six Degrees of Rock" />
+  <meta property="og:description" content="The glam band that buried itself and became groove metal." />
+  <meta property="og:image" content="https://sixdegreesofrock.com/og-image.png" />
+  <meta property="og:url" content="https://sixdegreesofrock.com/hinge/pantera.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <title>The Hinge: Pantera — Six Degrees of Rock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --bg:#04070d; --bg-deep:#02040a; --panel:rgba(13,24,40,.72); --panel-solid:#0a1524;
+      --hairline:rgba(148,190,233,.16); --hairline-strong:rgba(148,190,233,.32);
+      --ink:#e8eef6; --ink-dim:#9fb2c6; --ink-faint:#7d93ab;
+      --hinge-original:#ffb454; --hinge-changed:#27b8ff;
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    html{background:var(--bg-deep)}
+    body{margin:0;color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;
+      background:radial-gradient(1100px 620px at 50% -140px,rgba(39,120,190,.20),transparent 62%),radial-gradient(700px 480px at 88% 30%,rgba(255,180,84,.05),transparent 60%),linear-gradient(180deg,#060b16 0%,var(--bg) 34%,var(--bg-deep) 100%)}
+    a{color:var(--hinge-changed)}
+    .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hairline);padding-bottom:14px}
+    .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
+    .crumb a{color:var(--ink-dim);text-decoration:none}
+    .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
+    h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:18px 0 8px;letter-spacing:.01em}
+    .lede{font-size:16px;line-height:1.6;color:var(--ink-dim);max-width:44em;margin:0}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
+    .legend span{font-size:12px;font-weight:800;letter-spacing:.08em;border-radius:999px;padding:7px 12px;border:1px solid}
+    .legend .o{color:var(--hinge-original);border-color:var(--hinge-original)}
+    .legend .c{color:var(--hinge-changed);border-color:var(--hinge-changed)}
+    .grid{display:grid;grid-template-columns:1fr 1.15fr;gap:26px;margin-top:22px;align-items:start}
+    .hinge-col{position:sticky;top:18px}
+    .col-label{font-size:12px;letter-spacing:.18em;font-weight:800;text-transform:uppercase}
+    .col-label.o{color:var(--hinge-original)} .col-label.c{color:var(--hinge-changed)}
+    .era{border-radius:var(--radius);padding:16px;margin-top:10px;background:var(--panel);border:1px solid var(--hairline)}
+    .era.original{border-top:4px solid var(--hinge-original)}
+    .era.changed{border-top:4px solid var(--hinge-changed)}
+    .era .when{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+    .era h2{font-size:20px;margin:6px 0 8px;line-height:1.25}
+    .era ul{margin:0;padding:0;list-style:none}
+    .era li{font-size:13px;line-height:1.5;color:var(--ink-dim);padding:5px 0;border-top:1px solid var(--hairline)}
+    .era p{font-size:14px;line-height:1.6;color:var(--ink-dim);margin:10px 0 0}
+    .hinge-core{display:flex;align-items:center;gap:10px;margin:14px 0}
+    .hinge-core .line{flex:1;height:2px;background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .hinge-core .core{min-width:68px;min-height:68px;border-radius:999px;background:#0b1026;border:2px solid var(--hinge-original);color:var(--hinge-original);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;text-align:center;line-height:1.15;padding:10px 14px;flex:none;max-width:180px}
+    .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
+    .dials{margin-top:16px;display:grid;gap:12px}
+    .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
+    .dial-track{position:relative;height:10px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
+    .dial-span{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .dial-dot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
+    .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
+    .beats{margin-top:10px}
+    .beat{display:flex;gap:12px}
+    .beat-rail{display:flex;flex-direction:column;align-items:center}
+    .beat-dot{width:13px;height:13px;border-radius:50%;background:var(--hinge-changed);border:2px solid var(--ink);flex:none}
+    .beat.turning .beat-dot{width:17px;height:17px;background:var(--hinge-original);box-shadow:0 0 0 4px rgba(255,180,84,.22)}
+    .beat-line{width:3px;flex:1;min-height:16px;background:var(--hairline-strong);border-radius:2px}
+    .beat-body{padding-bottom:18px}
+    .beat-body h3{font-size:15px;margin:0 0 4px;line-height:1.35}
+    .beat-body p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0}
+    .turning-tag{font-size:12px;letter-spacing:.12em;color:var(--hinge-original);font-weight:800}
+    .payoff{margin-top:8px;border:1px solid var(--hinge-original);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
+    .payoff h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 8px}
+    .payoff p{font-size:14px;line-height:1.65;margin:0 0 8px}
+    .payoff p:last-child{margin-bottom:0}
+    .links{margin-top:16px;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
+    .links h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 10px}
+    .links a{display:inline-block;font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:7px 12px;margin:0 6px 8px 0;color:var(--ink)}
+    .sources{font-size:12px;color:var(--ink-faint);line-height:1.7;margin-top:16px}
+    .card-list{display:grid;gap:12px;margin-top:18px}
+    .hinge-card{display:flex;gap:14px;align-items:center;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel);text-decoration:none;color:var(--ink)}
+    .hinge-card:hover{border-color:var(--hairline-strong)}
+    .swatches{display:flex;flex:none}
+    .swatches i{width:24px;height:40px;display:block}
+    .swatches i:first-child{background:var(--hinge-original);border-radius:7px 0 0 7px}
+    .swatches i:last-child{background:var(--hinge-changed);border-radius:0 7px 7px 0}
+    .hinge-card h2{font-size:17px;margin:0 0 3px}
+    .hinge-card p{font-size:13px;color:var(--ink-dim);margin:0;line-height:1.5}
+    .hinge-card .delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:15px;flex:none}
+    .suggest{margin-top:28px;border:1px solid var(--hairline-strong);border-radius:var(--radius);padding:20px;background:var(--panel-solid)}
+    .suggest h2{font-size:20px;margin:0 0 6px}
+    .suggest p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0 0 14px}
+    .field{margin-bottom:12px}
+    .field label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:5px}
+    .field input,.field textarea{width:100%;padding:10px 12px;border:1px solid var(--hairline-strong);border-radius:10px;background:rgba(255,255,255,.03);color:var(--ink);font-size:14px;font-family:inherit}
+    .field textarea{min-height:80px;resize:vertical}
+    .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+    .submit{width:100%;min-height:50px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer}
+    .submit:disabled{opacity:.6}
+    #suggest-status{font-size:13px;min-height:1.2em;margin:0 0 10px}
+    #suggest-status.is-success{color:#9befcf} #suggest-status.is-error{color:#ff9b9b}
+    footer{margin-top:36px;border-top:1px solid var(--hairline);padding-top:16px;font-size:12px;color:var(--ink-faint);line-height:1.7}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.hinge-col{position:static}}
+    @media(max-height:1050px){.hinge-col{position:static}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="crumb"><a href="/">Six Degrees of Rock</a> · <a href="/hinge/">The Hinge</a> · Pantera</div>
+    <a class="home-link" href="/graph/">Open the graph</a>
+  </div>
+  <h1>Pantera</h1>
+  <p class="lede">The glam band that buried itself and became groove metal.</p>
+  <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
+  <div class="grid">
+    <div class="hinge-col">
+      <div class="col-label o">The hinge — stays put</div>
+      <div class="era original">
+      <div class="when">Original · 1983–1985</div>
+      <h2>The glam era — Metal Magic / Projects in the Jungle / I Am the Night</h2>
+      <ul><li>Glam metal</li><li>Singer Terry Glaze</li><li>Recorded at dad Jerry Abbott’s Pantego Sound</li></ul>
+      <p>Texas glam, chasing the hair-metal trend. Three albums, little success.</p>
+    </div>
+      <div class="hinge-core"><div class="line"></div><div class="core">PANTERA</div><div class="line"></div></div>
+      <div class="hinge-delta">Δ 88 — how far the vibe traveled</div>
+      <div class="era changed">
+      <div class="when">Changed · July 24, 1990</div>
+      <h2>Cowboys from Hell</h2>
+      <ul><li>Groove metal</li><li>Singer Phil Anselmo</li><li>The band calls this their official debut</li></ul>
+      <p>The glam band is gone. In its place: power groove.</p>
+    </div>
+      <div class="dials"><div>
+      <div class="dial-head"><span>Glam / pop sheen</span><span>Δ 80</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:10%;width:80%"></div><div class="dial-dot o" style="left:90%"></div><div class="dial-dot c" style="left:10%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Heaviness</span><span>Δ 60</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:35%;width:60%"></div><div class="dial-dot o" style="left:35%"></div><div class="dial-dot c" style="left:95%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Groove</span><span>Δ 52</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:40%;width:52%"></div><div class="dial-dot o" style="left:40%"></div><div class="dial-dot c" style="left:92%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Party → hostile</span><span>Δ 70</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:15%;width:70%"></div><div class="dial-dot o" style="left:85%"></div><div class="dial-dot c" style="left:15%"></div></div>
+    </div></div>
+    </div>
+    <div>
+      <div class="col-label c">The story — scrolls</div>
+      <div class="beats"><div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>1981 — Arlington, Texas</h3><p>Brothers Dimebag Darrell and Vinnie Paul form the band. Original singer Donnie Hart leaves in 1982; Terry Glaze takes the mic.</p></div>
+    </div>
+<div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>1983–85 — Three glam albums</h3><p>Metal Magic, Projects in the Jungle and I Am the Night, recorded at their father Jerry Abbott’s studio. Glam-rooted, regional, going nowhere.</p></div>
+    </div>
+<div class="beat turning">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>1986 — Glaze leaves, looking for heavier <span class="turning-tag">TURNING POINT</span></h3><p>The band decides the glam approach does not fit where they are headed. They try singers until they land on New Orleans native Phil Anselmo.</p></div>
+    </div>
+<div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>1988 — Power Metal</h3><p>The transition record: thrash elements creep in, the glam era ends. A major-label deal with Atco follows in 1989.</p></div>
+    </div>
+<div class="beat turning">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>1990 — Cowboys from Hell <span class="turning-tag">TURNING POINT</span></h3><p>The signature “power groove” sound — thrash welded to groove. The band has since declared this their official debut album, as if the first four never happened.</p></div>
+    </div>
+<div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div></div>
+      <div class="beat-body"><h3>Aftermath</h3><p>Vulgar Display of Power (1992) goes heavier still; Far Beyond Driven (1994) debuts at No. 1. Some critics credit Pantera, not grunge, with killing glam metal — the genre they started in.</p></div>
+    </div></div>
+      <div class="payoff">
+        <h3>Why this isn’t just a connection</h3>
+        <p><strong>What the graph alone says:</strong> One band node: Pantera, Arlington. Terry Glaze and Phil Anselmo both sit in its member list.</p>
+        <p><strong>What the story adds:</strong> It is effectively two bands sharing three members and a name. The second one is famous for destroying the first one’s genre.</p>
+      </div>
+      <div class="links">
+        <h3>Branch off in the graph</h3>
+        <a href="/graph/?anchor=Pantera">Pantera</a><a href="/graph/?anchor=Terry%20Glaze">Terry Glaze</a><a href="/graph/?anchor=Phil%20Anselmo">Phil Anselmo</a><a href="/graph/?anchor=Dimebag%20Darrell">Dimebag Darrell</a><a href="/graph/?anchor=Vinnie%20Paul">Vinnie Paul</a>
+      </div>
+      <p class="sources">Sources: <a href="https://en.wikipedia.org/wiki/pantera">Pantera — history</a> · <a href="https://www.tshaonline.org/handbook/entries/pantera">Pantera — Texas State Historical Association</a>. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
+    </div>
+  </div>
+  <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
+</div>
+</body>
+</html>
