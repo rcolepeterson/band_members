@@ -52,6 +52,13 @@ const CSS = `
     .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
     .crumb a{color:var(--ink-dim);text-decoration:none}
     .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
+    .topbar-right{display:flex;gap:8px;align-items:center;flex:none}
+    .suggest-pill{font-size:13px;font-weight:800;border:1px solid var(--hinge-original);border-radius:999px;padding:8px 14px;color:var(--hinge-original);background:transparent;cursor:pointer;font-family:inherit}
+    dialog#suggest-dialog{border:1px solid var(--hairline-strong);border-radius:20px;background:#0b1026;color:var(--ink);max-width:min(520px,92vw);width:100%;padding:22px}
+    dialog#suggest-dialog::backdrop{background:rgba(2,6,18,.72)}
+    .dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+    .dialog-head h2{margin:0;font-size:22px}
+    .dialog-close{border:1px solid var(--hairline-strong);background:transparent;color:var(--ink);border-radius:999px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none}
     .back-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink);margin:0 0 14px}
     .more-hinges{margin-top:22px}
     .more-hinges h3{font-size:15px;margin:0 0 10px}
@@ -252,15 +259,21 @@ function indexPage(published) {
 <div class="wrap">
   <div class="topbar">
     <div class="crumb"><a href="/">Six Degrees of Rock</a> · The Hinge</div>
-    <a class="home-link" href="/graph/">Open the graph</a>
+    <div class="topbar-right">
+      <button class="suggest-pill" type="button" id="suggest-open">Suggest a hinge</button>
+      <a class="home-link" href="/graph/">Open the graph</a>
+    </div>
   </div>
   <h1>The Hinge</h1>
   <p class="lede">Same thread. Opposite universe. Every hinge is one band or one musician with two eras that barely sound like the same act — the hinge stays put on the left, the story scrolls on the right. One new hinge a week.</p>
   <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
   <div class="card-list">${cards}</div>
 
-  <section class="suggest" id="suggest">
-    <h2>Suggest a hinge</h2>
+  <dialog id="suggest-dialog" aria-labelledby="suggest-title">
+    <div class="dialog-head">
+      <h2 id="suggest-title">Suggest a hinge</h2>
+      <button class="dialog-close" type="button" id="suggest-close" aria-label="Close">✕</button>
+    </div>
     <p>Know a band or artist who flipped? Tell us the two eras. Suggestions feed the weekly queue — and if the band or musician you name is missing from the graph, they go on the sweep list to be added.</p>
     <form id="suggest-form" name="hinge-suggestion" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/hinge/?suggested=thanks">
       <input type="hidden" name="form-name" value="hinge-suggestion" />
@@ -273,7 +286,7 @@ function indexPage(published) {
       <p id="suggest-status" aria-live="polite"></p>
       <button class="submit" type="submit" id="suggest-submit">Send suggestion</button>
     </form>
-  </section>
+  </dialog>
   <footer>Six Degrees of Rock — Global to local, connected. <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a> · <a href="/genre-graph/">Genre Graph</a></footer>
 </div>
 <script>
@@ -281,6 +294,12 @@ function indexPage(published) {
   var form=document.getElementById('suggest-form');
   var statusEl=document.getElementById('suggest-status');
   var btn=document.getElementById('suggest-submit');
+  var dlg=document.getElementById('suggest-dialog');
+  var openBtn=document.getElementById('suggest-open');
+  var closeBtn=document.getElementById('suggest-close');
+  if(openBtn&&dlg) openBtn.addEventListener('click',function(){ dlg.showModal(); });
+  if(closeBtn&&dlg) closeBtn.addEventListener('click',function(){ dlg.close(); });
+  if(dlg) dlg.addEventListener('click',function(ev){ if(ev.target===dlg) dlg.close(); });
   if(!form) return;
   form.addEventListener('submit',function(ev){
     ev.preventDefault();
