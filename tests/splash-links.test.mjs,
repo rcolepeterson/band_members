@@ -44,4 +44,4 @@ test('splash sky hero and soundtrack anchors are present', () => {
     SPLASH.includes('/api/game-daily'),
     'Expected the sky to read today\'s pair from /api/game-daily.'
   );
-});
+})
