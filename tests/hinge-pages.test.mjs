@@ -1,0 +1,87 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { HINGES, HINGE_COLORS } from '../scripts/hinge-data.mjs';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const published = HINGES.filter((h) => h.published);
+
+test('hinge colors are locked: gold is always original, blue is always changed', () => {
+  assert.equal(HINGE_COLORS.original, '#ffb454');
+  assert.equal(HINGE_COLORS.changed, '#27b8ff');
+  for (const h of published) {
+    const html = read(`hinge/${h.slug}/index.html`);
+    assert.match(html, /--hinge-original:#ffb454/);
+    assert.match(html, /--hinge-changed:#27b8ff/);
+    assert.match(html, /ORIGINAL — the side everyone knew/);
+    assert.match(html, /CHANGED — the other side/);
+    // No per-album color overrides: era cards use the two locked classes only.
+    assert.match(html, /class="era original"/);
+    assert.match(html, /class="era changed"/);
+  }
+});
+
+test('launch set is exactly six published hinges with complete data', () => {
+  assert.equal(published.length, 6);
+  const slugs = new Set(published.map((h) => h.slug));
+  assert.equal(slugs.size, 6);
+  for (const h of published) {
+    assert.ok(h.original.label && h.original.date, `${h.slug} original`);
+    assert.ok(h.changed.label && h.changed.date, `${h.slug} changed`);
+    assert.ok(h.dials.length >= 3, `${h.slug} dials`);
+    for (const d of h.dials) {
+      assert.ok(d.original >= 0 && d.original <= 100);
+      assert.ok(d.changed >= 0 && d.changed <= 100);
+    }
+    assert.ok(h.beats.length >= 4, `${h.slug} beats`);
+    assert.ok(h.beats.some((b) => b.turning), `${h.slug} has a turning point`);
+    assert.ok(h.graphLinks.length >= 3, `${h.slug} graph links`);
+    assert.ok(h.sources.length >= 1, `${h.slug} sources`);
+    assert.ok(h.delta >= 0 && h.delta <= 100);
+  }
+});
+
+test('every published hinge page exists and links into the graph', () => {
+  for (const h of published) {
+    assert.ok(existsSync(new URL(`../hinge/${h.slug}/index.html`, import.meta.url)), h.slug);
+    const html = read(`hinge/${h.slug}/index.html`);
+    assert.match(html, /\/graph\/\?anchor=/);
+    assert.match(html, /What the graph alone says/);
+    assert.match(html, /What the story adds/);
+    assert.match(html, /never a transcript/);
+  }
+});
+
+test('hinge index lists all published hinges and carries the suggestion form', () => {
+  const html = read('hinge/index.html');
+  for (const h of published) assert.match(html, new RegExp(`/hinge/${h.slug}/`));
+  assert.match(html, /name="hinge-suggestion"/);
+  assert.match(html, /data-netlify="true"/);
+  assert.match(html, /netlify-honeypot="bot-field"/);
+  for (const field of ['hinge-name', 'hinge-original', 'hinge-changed', 'hinge-why', 'hinge-email']) {
+    assert.match(html, new RegExp(`name="${field}"`));
+  }
+  assert.match(html, /missing from the graph/);
+  assert.match(html, /One new hinge a week/);
+});
+
+test('sitemap and splash hub link the hinge pages', () => {
+  const sitemap = read('sitemap.xml');
+  assert.match(sitemap, /<loc>https:\/\/sixdegreesofrock\.com\/hinge\/<\/loc>/);
+  for (const h of published) {
+    assert.match(sitemap, new RegExp(`<loc>https://sixdegreesofrock\\.com/hinge/${h.slug}/</loc>`));
+  }
+  const root = read('index.html');
+  assert.match(root, /href="\/hinge"/);
+  assert.match(root, /The Hinge/);
+});
+
+test('hinge pages keep the 12px font floor', () => {
+  const files = ['hinge/index.html', ...published.map((h) => `hinge/${h.slug}/index.html`)];
+  for (const f of files) {
+    const html = read(f);
+    for (const m of html.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
+      assert.ok(Number(m[1]) >= 12, `${f} has font-size ${m[1]}px`);
+    }
+  }
+});
