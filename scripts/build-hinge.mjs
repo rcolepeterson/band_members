@@ -244,7 +244,7 @@ function indexPage(published) {
       <span><h2>${esc(h.name)}</h2><p>${esc(h.original.label)} → ${esc(h.changed.label)}</p></span>
       <span class="delta">Δ ${h.delta}</span>
     </a>`).join('\n');
-  return `${head({ title, description: 'The Hinge: same thread, opposite universe. The biggest vibe changes in rock, drawn as a hinge — original side in gold, changed side in blue.', url })}
+  return `${head({ title, description: 'The Hinge: a weekly story about one band that changed its sound completely. One side is the old sound, the other is the new sound — the band is the hinge in the middle.', url })}
 <body>
 <!-- Netlify form registration: this hidden duplicate lets Netlify register
      the "hinge-suggestion" form at deploy time. The visible form below
@@ -260,12 +260,12 @@ function indexPage(published) {
   <div class="topbar">
     <div class="crumb"><a href="/">Six Degrees of Rock</a> · The Hinge</div>
     <div class="topbar-right">
-      <button class="suggest-pill" type="button" id="suggest-open">Suggest a hinge</button>
       <a class="home-link" href="/graph/">Open the graph</a>
+      <button class="suggest-pill" type="button" id="suggest-open">Suggest a hinge</button>
     </div>
   </div>
   <h1>The Hinge</h1>
-  <p class="lede">Same thread. Opposite universe. Every hinge is one band or one musician with two eras that barely sound like the same act — the hinge stays put on the left, the story scrolls on the right. One new hinge a week.</p>
+  <p class="lede">A weekly story about one band that changed its sound completely. You don’t play it — you read it. One side is the old sound. The other side is the new sound. The band is the hinge in the middle. One new band each week.</p>
   <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
   <div class="card-list">${cards}</div>
 
