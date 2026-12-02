@@ -1,212 +1,492 @@
 <!doctype html>
 <html lang="en">
-<head>
+  <head>
+  <!-- Google tag (gtag.js), GA4 property G-E2SNSPFHGB — copied from Daily
+       (2026-10-26, per-game tracking follow-up). Splash previously had no tag,
+       so GA recorded zero traffic for it. Same config as Daily: debug mode
+       via ?ga_debug=1, team-device filtering via ?internal=1/0, and shared
+       visits (?s=1) filed under Organic Social / source "share". Async:
+       never blocks the page. -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-E2SNSPFHGB"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     var gaConfig = {};
-    if (/[?&]ga_debug=1\b/.test(location.search)) gaConfig.debug_mode = true;
+    if (/[?&]ga_debug=1/.test(location.search)) gaConfig.debug_mode = true;
     try {
-      if (/[?&]internal=1\b/.test(location.search)) localStorage.setItem('sdr-internal', '1');
-      if (/[?&]internal=0\b/.test(location.search)) localStorage.removeItem('sdr-internal');
+      if (/[?&]internal=1/.test(location.search)) localStorage.setItem('sdr-internal', '1');
+      if (/[?&]internal=0/.test(location.search)) localStorage.removeItem('sdr-internal');
       if (localStorage.getItem('sdr-internal') === '1') gaConfig.traffic_type = 'internal';
     } catch (e) {}
-    if (/[?&]s=1\b/.test(location.search)) {
+    if (/[?&]s=1/.test(location.search)) {
       gaConfig.page_location = location.origin + location.pathname + '?utm_source=share&utm_medium=social';
     }
     gtag('config', 'G-E2SNSPFHGB', gaConfig);
   </script>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="color-scheme" content="dark" />
-  <meta name="description" content="The Hinge: same thread, opposite universe. The biggest vibe changes in rock, drawn as a hinge — original side in gold, changed side in blue." />
-  <link rel="icon" href="/favicon-32.png" />
-  <meta property="og:title" content="The Hinge — Six Degrees of Rock" />
-  <meta property="og:description" content="The Hinge: same thread, opposite universe. The biggest vibe changes in rock, drawn as a hinge — original side in gold, changed side in blue." />
-  <meta property="og:image" content="https://sixdegreesofrock.com/og-image.png" />
-  <meta property="og:url" content="https://sixdegreesofrock.com/hinge/" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <title>The Hinge — Six Degrees of Rock</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    :root{
-      --bg:#04070d; --bg-deep:#02040a; --panel:rgba(13,24,40,.72); --panel-solid:#0a1524;
-      --hairline:rgba(148,190,233,.16); --hairline-strong:rgba(148,190,233,.32);
-      --ink:#e8eef6; --ink-dim:#9fb2c6; --ink-faint:#7d93ab;
-      --hinge-original:#ffb454; --hinge-changed:#27b8ff;
-      --radius:14px;
-    }
-    *{box-sizing:border-box}
-    html{background:var(--bg-deep)}
-    body{margin:0;color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;
-      background:radial-gradient(1100px 620px at 50% -140px,rgba(39,120,190,.20),transparent 62%),radial-gradient(700px 480px at 88% 30%,rgba(255,180,84,.05),transparent 60%),linear-gradient(180deg,#060b16 0%,var(--bg) 34%,var(--bg-deep) 100%)}
-    a{color:var(--hinge-changed)}
-    .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
-    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hairline);padding-bottom:14px}
-    .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
-    .crumb a{color:var(--ink-dim);text-decoration:none}
-    .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
-    h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:18px 0 8px;letter-spacing:.01em}
-    .lede{font-size:16px;line-height:1.6;color:var(--ink-dim);max-width:44em;margin:0}
-    .legend{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
-    .legend span{font-size:12px;font-weight:800;letter-spacing:.08em;border-radius:999px;padding:7px 12px;border:1px solid}
-    .legend .o{color:var(--hinge-original);border-color:var(--hinge-original)}
-    .legend .c{color:var(--hinge-changed);border-color:var(--hinge-changed)}
-    .grid{display:grid;grid-template-columns:1fr 1.15fr;gap:26px;margin-top:22px;align-items:start}
-    .hinge-col{position:sticky;top:18px}
-    .col-label{font-size:12px;letter-spacing:.18em;font-weight:800;text-transform:uppercase}
-    .col-label.o{color:var(--hinge-original)} .col-label.c{color:var(--hinge-changed)}
-    .era{border-radius:var(--radius);padding:16px;margin-top:10px;background:var(--panel);border:1px solid var(--hairline)}
-    .era.original{border-top:4px solid var(--hinge-original)}
-    .era.changed{border-top:4px solid var(--hinge-changed)}
-    .era .when{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
-    .era h2{font-size:20px;margin:6px 0 8px;line-height:1.25}
-    .era ul{margin:0;padding:0;list-style:none}
-    .era li{font-size:13px;line-height:1.5;color:var(--ink-dim);padding:5px 0;border-top:1px solid var(--hairline)}
-    .era p{font-size:14px;line-height:1.6;color:var(--ink-dim);margin:10px 0 0}
-    .hinge-core{display:flex;align-items:center;gap:10px;margin:14px 0}
-    .hinge-core .line{flex:1;height:2px;background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
-    .hinge-core .core{min-width:68px;min-height:68px;border-radius:999px;background:#0b1026;border:2px solid var(--hinge-original);color:var(--hinge-original);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;text-align:center;line-height:1.15;padding:10px 14px;flex:none;max-width:180px}
-    .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
-    .dials{margin-top:16px;display:grid;gap:12px}
-    .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
-    .dial-track{position:relative;height:10px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
-    .dial-span{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
-    .dial-dot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
-    .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
-    .beats{margin-top:10px}
-    .beat{display:flex;gap:12px}
-    .beat-rail{display:flex;flex-direction:column;align-items:center}
-    .beat-dot{width:13px;height:13px;border-radius:50%;background:var(--hinge-changed);border:2px solid var(--ink);flex:none}
-    .beat.turning .beat-dot{width:17px;height:17px;background:var(--hinge-original);box-shadow:0 0 0 4px rgba(255,180,84,.22)}
-    .beat-line{width:3px;flex:1;min-height:16px;background:var(--hairline-strong);border-radius:2px}
-    .beat-body{padding-bottom:18px}
-    .beat-body h3{font-size:15px;margin:0 0 4px;line-height:1.35}
-    .beat-body p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0}
-    .turning-tag{font-size:12px;letter-spacing:.12em;color:var(--hinge-original);font-weight:800}
-    .payoff{margin-top:8px;border:1px solid var(--hinge-original);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
-    .payoff h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 8px}
-    .payoff p{font-size:14px;line-height:1.65;margin:0 0 8px}
-    .payoff p:last-child{margin-bottom:0}
-    .links{margin-top:16px;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
-    .links h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 10px}
-    .links a{display:inline-block;font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:7px 12px;margin:0 6px 8px 0;color:var(--ink)}
-    .sources{font-size:12px;color:var(--ink-faint);line-height:1.7;margin-top:16px}
-    .card-list{display:grid;gap:12px;margin-top:18px}
-    .hinge-card{display:flex;gap:14px;align-items:center;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel);text-decoration:none;color:var(--ink)}
-    .hinge-card:hover{border-color:var(--hairline-strong)}
-    .swatches{display:flex;flex:none}
-    .swatches i{width:24px;height:40px;display:block}
-    .swatches i:first-child{background:var(--hinge-original);border-radius:7px 0 0 7px}
-    .swatches i:last-child{background:var(--hinge-changed);border-radius:0 7px 7px 0}
-    .hinge-card h2{font-size:17px;margin:0 0 3px}
-    .hinge-card p{font-size:13px;color:var(--ink-dim);margin:0;line-height:1.5}
-    .hinge-card .delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:15px;flex:none}
-    .suggest{margin-top:28px;border:1px solid var(--hairline-strong);border-radius:var(--radius);padding:20px;background:var(--panel-solid)}
-    .suggest h2{font-size:20px;margin:0 0 6px}
-    .suggest p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0 0 14px}
-    .field{margin-bottom:12px}
-    .field label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:5px}
-    .field input,.field textarea{width:100%;padding:10px 12px;border:1px solid var(--hairline-strong);border-radius:10px;background:rgba(255,255,255,.03);color:var(--ink);font-size:14px;font-family:inherit}
-    .field textarea{min-height:80px;resize:vertical}
-    .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
-    .submit{width:100%;min-height:50px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer}
-    .submit:disabled{opacity:.6}
-    #suggest-status{font-size:13px;min-height:1.2em;margin:0 0 10px}
-    #suggest-status.is-success{color:#9befcf} #suggest-status.is-error{color:#ff9b9b}
-    footer{margin-top:36px;border-top:1px solid var(--hairline);padding-top:16px;font-size:12px;color:var(--ink-faint);line-height:1.7}
-    @media(max-width:760px){.grid{grid-template-columns:1fr}.hinge-col{position:static}}
-    @media(max-height:1050px){.hinge-col{position:static}}
-</style>
-</head>
-<body>
-<!-- Netlify form registration: this hidden duplicate lets Netlify register
-     the "hinge-suggestion" form at deploy time. The visible form below
-     POSTs urlencoded to the site root with form-name=hinge-suggestion. -->
-<form name="hinge-suggestion" data-netlify="true" netlify-honeypot="bot-field" hidden>
-  <input type="text" name="hinge-name" />
-  <input type="text" name="hinge-original" />
-  <input type="text" name="hinge-changed" />
-  <textarea name="hinge-why"></textarea>
-  <input type="email" name="hinge-email" />
-</form>
-<div class="wrap">
-  <div class="topbar">
-    <div class="crumb"><a href="/">Six Degrees of Rock</a> · The Hinge</div>
-    <a class="home-link" href="/graph/">Open the graph</a>
-  </div>
-  <h1>The Hinge</h1>
-  <p class="lede">Same thread. Opposite universe. Every hinge is one band or one musician with two eras that barely sound like the same act — the hinge stays put on the left, the story scrolls on the right. One new hinge a week.</p>
-  <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
-  <div class="card-list"><a class="hinge-card" href="/hinge/devin-townsend/">
-      <span class="swatches" aria-hidden="true"><i></i><i></i></span>
-      <span><h2>Devin Townsend</h2><p>Strapping Young Lad — City → Ocean Machine: Biomech</p></span>
-      <span class="delta">Δ 83</span>
-    </a>
-<a class="hinge-card" href="/hinge/metallica/">
-      <span class="swatches" aria-hidden="true"><i></i><i></i></span>
-      <span><h2>Metallica</h2><p>Metallica (The Black Album) → Load</p></span>
-      <span class="delta">Δ 52</span>
-    </a>
-<a class="hinge-card" href="/hinge/robert-trujillo/">
-      <span class="swatches" aria-hidden="true"><i></i><i></i></span>
-      <span><h2>Robert Trujillo</h2><p>Suicidal Tendencies era → Metallica — Death Magnetic</p></span>
-      <span class="delta">Δ 68</span>
-    </a>
-<a class="hinge-card" href="/hinge/pantera/">
-      <span class="swatches" aria-hidden="true"><i></i><i></i></span>
-      <span><h2>Pantera</h2><p>The glam era — Metal Magic / Projects in the Jungle / I Am the Night → Cowboys from Hell</p></span>
-      <span class="delta">Δ 88</span>
-    </a>
-<a class="hinge-card" href="/hinge/radiohead/">
-      <span class="swatches" aria-hidden="true"><i></i><i></i></span>
-      <span><h2>Radiohead</h2><p>OK Computer → Kid A</p></span>
-      <span class="delta">Δ 79</span>
-    </a>
-<a class="hinge-card" href="/hinge/fleetwood-mac/">
-      <span class="swatches" aria-hidden="true"><i></i><i></i></span>
-      <span><h2>Fleetwood Mac</h2><p>Peter Green’s Fleetwood Mac → Rumours</p></span>
-      <span class="delta">Δ 85</span>
-    </a></div>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="6* Play — every Six Degrees of Rock game and the graph, in one place. Daily Chain, the card game, and the full rock constellation." />
+    <meta property="og:title" content="Six Degrees of Rock" />
+    <meta property="og:description" content="6* Play — every Six Degrees of Rock game and the graph, in one place. Daily Chain, the card game, and the full rock constellation." />
+    <meta property="og:image" content="https://sixdegreesofrock.com/splash-og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Six Degrees of Rock — every game and the graph, in one place" />
+    <meta property="og:url" content="https://sixdegreesofrock.com/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Six Degrees of Rock" />
+    <meta name="twitter:description" content="6* Play — every Six Degrees of Rock game and the graph, in one place. Daily Chain, the card game, and the full rock constellation." />
+    <meta name="twitter:image" content="https://sixdegreesofrock.com/splash-og.png" />
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the artifact's routes and 404s. -->
+    <link rel="icon" href="data:," />
+    <title>6* Play — Splash Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #04070d;
+        --bg-deep: #02040a;
+        --panel: rgba(13, 24, 40, 0.72);
+        --panel-solid: #0a1524;
+        --hairline: rgba(148, 190, 233, 0.16);
+        --hairline-strong: rgba(148, 190, 233, 0.32);
+        --ink: #e8eef6;
+        --ink-dim: #9fb2c6;
+        --ink-faint: #64788e;
+        --gold: #ffb454;
+        --gold-dim: rgba(255, 180, 84, 0.14);
+        --blue: #27b8ff;
+        --blue-dim: rgba(39, 184, 255, 0.12);
+        --radius: 14px;
+      }
 
-  <section class="suggest" id="suggest">
-    <h2>Suggest a hinge</h2>
-    <p>Know a band or artist who flipped? Tell us the two eras. Suggestions feed the weekly queue — and if the band or musician you name is missing from the graph, they go on the sweep list to be added.</p>
-    <form id="suggest-form" name="hinge-suggestion" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/hinge/?suggested=thanks">
-      <input type="hidden" name="form-name" value="hinge-suggestion" />
-      <p class="honeypot" aria-hidden="true"><label>Don’t fill this out: <input name="bot-field" /></label></p>
-      <div class="field"><label for="hinge-name">Band or artist</label><input id="hinge-name" name="hinge-name" type="text" required placeholder="e.g. David Bowie" /></div>
-      <div class="field"><label for="hinge-original">Original side — the one everyone knew</label><input id="hinge-original" name="hinge-original" type="text" required placeholder="Album / era + year" /></div>
-      <div class="field"><label for="hinge-changed">Changed side</label><input id="hinge-changed" name="hinge-changed" type="text" required placeholder="Album / era + year" /></div>
-      <div class="field"><label for="hinge-why">What’s the story? (the turning point)</label><textarea id="hinge-why" name="hinge-why" required placeholder="What happened between the two sides?"></textarea></div>
-      <div class="field"><label for="hinge-email">Your email (optional)</label><input id="hinge-email" name="hinge-email" type="email" autocomplete="email" placeholder="you@example.com" /></div>
-      <p id="suggest-status" aria-live="polite"></p>
-      <button class="submit" type="submit" id="suggest-submit">Send suggestion</button>
-    </form>
-  </section>
-  <footer>Six Degrees of Rock — Global to local, connected. <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a> · <a href="/genre-graph/">Genre Graph</a></footer>
-</div>
-<script>
-(function(){
-  var form=document.getElementById('suggest-form');
-  var statusEl=document.getElementById('suggest-status');
-  var btn=document.getElementById('suggest-submit');
-  if(!form) return;
-  form.addEventListener('submit',function(ev){
-    ev.preventDefault();
-    btn.disabled=true;
-    statusEl.className=''; statusEl.textContent='Sending…';
-    var data=new URLSearchParams(new FormData(form)).toString();
-    fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:data})
-      .then(function(r){ if(!r.ok) throw new Error('bad status'); statusEl.className='is-success'; statusEl.textContent='Thanks — your hinge is in the queue. If they’re missing from the graph, they’re on the sweep list now.'; form.reset(); })
-      .catch(function(){ statusEl.className='is-error'; statusEl.textContent='Couldn’t send right now. Check your connection and try again.'; })
-      .finally(function(){ btn.disabled=false; });
-  });
-})();
-</script>
-</body>
+      html { background: var(--bg-deep); }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1100px 620px at 50% -140px, rgba(39, 120, 190, 0.20), transparent 62%),
+          radial-gradient(700px 480px at 88% 30%, rgba(255, 180, 84, 0.05), transparent 60%),
+          linear-gradient(180deg, #060b16 0%, var(--bg) 34%, var(--bg-deep) 100%);
+        color: var(--ink);
+        font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        min-height: 100vh;
+      }
+
+      /* ---------- starfield ---------- */
+      .stars {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background-image:
+          radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.55) 50%, transparent 51%),
+          radial-gradient(1px 1px at 78% 9%, rgba(255,255,255,0.4) 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 34% 42%, rgba(255,255,255,0.35) 50%, transparent 51%),
+          radial-gradient(1px 1px at 63% 58%, rgba(255,255,255,0.3) 50%, transparent 51%),
+          radial-gradient(1px 1px at 91% 44%, rgba(255,255,255,0.45) 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 22% 71%, rgba(255,255,255,0.28) 50%, transparent 51%),
+          radial-gradient(1px 1px at 48% 84%, rgba(255,255,255,0.38) 50%, transparent 51%),
+          radial-gradient(1px 1px at 5% 55%, rgba(255,255,255,0.3) 50%, transparent 51%),
+          radial-gradient(1px 1px at 84% 78%, rgba(255,255,255,0.32) 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 56% 24%, rgba(255,255,255,0.22) 50%, transparent 51%),
+          radial-gradient(1px 1px at 40% 8%, rgba(255,255,255,0.3) 50%, transparent 51%),
+          radial-gradient(1px 1px at 70% 90%, rgba(255,255,255,0.26) 50%, transparent 51%);
+      }
+
+      .wrap {
+        position: relative;
+        z-index: 1;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 44px 20px 56px;
+      }
+
+      /* ---------- header ---------- */
+      header { text-align: center; margin-bottom: 34px; }
+
+      .mark {
+        width: 74px;
+        height: 74px;
+        margin: 0 auto 18px;
+        display: block;
+      }
+
+      h1 {
+        font-size: 44px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        margin: 0 0 10px;
+        line-height: 1.05;
+      }
+
+      .tagline {
+        font-family: "Archivo Narrow", "Archivo", sans-serif;
+        font-size: 17px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+        margin: 0;
+      }
+
+      /* ---------- sections ---------- */
+      section { margin-bottom: 30px; }
+
+      .section-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.34em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+        margin: 0 0 12px 4px;
+      }
+
+      .stack { display: flex; flex-direction: column; gap: 12px; }
+
+      /* ---------- link rows ---------- */
+      a.row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 18px 18px;
+        background: var(--panel);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius); corner-shape: squircle;
+        color: var(--ink);
+        text-decoration: none;
+        backdrop-filter: blur(6px);
+        transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+      }
+      a.row:hover, a.row:focus-visible {
+        border-color: var(--hairline-strong);
+        background: rgba(19, 34, 56, 0.82);
+        transform: translateY(-1px);
+      }
+      a.row:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+      a.row.featured {
+        border-color: rgba(255, 180, 84, 0.45);
+        background: linear-gradient(180deg, rgba(255, 180, 84, 0.10), rgba(13, 24, 40, 0.78) 55%);
+        padding: 22px 18px;
+      }
+      a.row.featured:hover, a.row.featured:focus-visible {
+        border-color: rgba(255, 180, 84, 0.75);
+      }
+
+      .row-icon {
+        flex: 0 0 auto;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        border: 1px solid var(--hairline-strong);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--blue);
+        background: rgba(4, 10, 20, 0.55);
+      }
+      .featured .row-icon { color: var(--gold); border-color: rgba(255, 180, 84, 0.5); }
+      .row-icon svg { width: 22px; height: 22px; display: block; }
+
+      .row-body { flex: 1 1 auto; min-width: 0; }
+      .row-title {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        margin: 0 0 3px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .featured .row-title { font-size: 20px; }
+      .row-desc {
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--ink-dim);
+        margin: 0;
+      }
+
+      .row-arrow {
+        flex: 0 0 auto;
+        color: var(--ink-faint);
+        transition: transform 160ms ease, color 160ms ease;
+      }
+      a.row:hover .row-arrow { transform: translateX(3px); color: var(--ink); }
+      .row-arrow svg { width: 18px; height: 18px; display: block; }
+
+      /* ---------- socials ---------- */
+      .social-row { display: flex; gap: 12px; flex-wrap: wrap; }
+      a.social {
+        flex: 1 1 160px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius); corner-shape: squircle;
+        background: var(--panel);
+        color: var(--ink);
+        text-decoration: none;
+        transition: border-color 160ms ease, background 160ms ease;
+      }
+      a.social:hover, a.social:focus-visible { border-color: var(--hairline-strong); background: rgba(19, 34, 56, 0.82); }
+      a.social:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+      a.social svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--ink-dim); }
+      a.social .s-name { font-size: 15px; font-weight: 600; display: block; }
+      a.social .s-sub { font-size: 12.5px; color: var(--ink-faint); display: block; margin-top: 1px; }
+
+
+      /* ---------- footer ---------- */
+      footer {
+        text-align: center;
+        margin-top: 40px;
+        padding-top: 24px;
+        border-top: 1px solid var(--hairline);
+      }
+      footer .f-mark { font-size: 15px; font-weight: 700; letter-spacing: 0.3em; text-indent: 0.3em; color: var(--ink-dim); margin: 0 0 8px; }
+      footer p { font-size: 13px; color: var(--ink-faint); margin: 0 0 6px; }
+      footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--hairline-strong); }
+      footer a:hover { color: var(--ink); }
+
+      @media (prefers-reduced-motion: reduce) {
+        a.row, .row-arrow { transition: none; }
+        a.row:hover { transform: none; }
+      }
+
+      @media (max-width: 480px) {
+        .wrap { padding: 12px 16px 8px; }
+        header { margin-bottom: 12px; }
+        .mark { width: 44px; height: 44px; margin-bottom: 8px; }
+        h1 { font-size: 28px; }
+        .tagline { font-size: 14px; }
+        section { margin-bottom: 12px; }
+        .section-label { margin-bottom: 6px; }
+        .stack { gap: 6px; }
+        a.row { padding: 9px 14px; gap: 12px; }
+        a.row.featured { padding: 11px 14px; }
+        .row-icon { width: 38px; height: 38px; }
+        .row-title { font-size: 16px; }
+        .featured .row-title { font-size: 17px; }
+        .row-desc {
+          font-size: 13px; line-height: 1.3;
+          display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+        /* FOLLOW becomes icon badges on mobile: same links, circular
+           buttons like the burger menu, no card boxes or subtitles. */
+        .social-row { flex-wrap: nowrap; gap: 10px; justify-content: center; }
+        a.social {
+          flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
+          border-radius: 50%; justify-content: center;
+        }
+        a.social svg { width: 20px; height: 20px; }
+        a.social span { display: none; }
+        footer { margin-top: 12px; padding-top: 10px; }
+        footer p { font-size: 12px; }
+        footer p:last-child { display: none; } /* mobile only: slogan hides so the footer clears the browser bar */
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stars" aria-hidden="true"></div>
+
+    <div class="wrap">
+      <header>
+        <!-- 6* mark: a gold node with six hairline rays -->
+        <svg class="mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+          <circle cx="40" cy="40" r="37" stroke="rgba(148,190,233,0.35)" stroke-width="1"/>
+          <g stroke="#27b8ff" stroke-width="1.4">
+            <line x1="40" y1="40" x2="40" y2="10"/>
+            <line x1="40" y1="40" x2="66" y2="25"/>
+            <line x1="40" y1="40" x2="66" y2="55"/>
+            <line x1="40" y1="40" x2="40" y2="70"/>
+            <line x1="40" y1="40" x2="14" y2="55"/>
+            <line x1="40" y1="40" x2="14" y2="25"/>
+          </g>
+          <g fill="#27b8ff">
+            <circle cx="40" cy="10" r="2.4"/>
+            <circle cx="66" cy="25" r="2.4"/>
+            <circle cx="66" cy="55" r="2.4"/>
+            <circle cx="40" cy="70" r="2.4"/>
+            <circle cx="14" cy="55" r="2.4"/>
+            <circle cx="14" cy="25" r="2.4"/>
+          </g>
+          <circle cx="40" cy="40" r="6.5" fill="#ffb454"/>
+          <circle cx="40" cy="40" r="11" stroke="rgba(255,180,84,0.5)" stroke-width="1"/>
+        </svg>
+        <h1>Six Degrees of Rock</h1>
+        <p class="tagline">Global to local, connected.</p>
+      </header>
+
+      <main>
+        <!-- ============ PLAY ============ -->
+        <section aria-labelledby="lbl-play">
+          <h2 class="section-label" id="lbl-play">Play</h2>
+          <div class="stack">
+
+            <a class="row featured" href="/daily">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 5.4"/><path d="M14 10a5 5 0 0 0-7.07 0L4.1 12.83a5 5 0 0 0 7.07 7.07l1.33-1.3"/></svg>
+              </span>
+              <span class="row-body">
+                <span class="row-title">Play Today&rsquo;s Daily Chain</span>
+                <p class="row-desc">Connect today&rsquo;s two bands in as few moves as you can. A new chain every day &mdash; beat par, beat your best, beat the tree.</p>
+              </span>
+              <span class="row-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+            </a>
+
+            <a class="row" href="/rawkle">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              </span>
+              <span class="row-body">
+                <span class="row-title">Rawkle</span>
+                <p class="row-desc">Guess the band in 6 tries. One Gold-or-Platinum band a day &mdash; same band for everyone, new one at midnight Pacific.</p>
+              </span>
+              <span class="row-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+            </a>
+
+            <a class="row" href="/cards">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="17" rx="2" transform="rotate(-8 9.5 13.5)"/><rect x="9" y="3" width="13" height="17" rx="2" transform="rotate(7 15.5 11.5)"/></svg>
+              </span>
+              <span class="row-body">
+                <span class="row-title">The Card Game</span>
+                <p class="row-desc">52 band cards, one shared musician at a time. Play a card that connects to the table &mdash; or draw until one does. Solo against the table first, then phone-to-phone: live rooms and async challenges.</p>
+              </span>
+              <span class="row-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+            </a>
+
+            <a class="row" href="/fantasy">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9z"/></svg>
+              </span>
+              <span class="row-body">
+                <span class="row-title">Fantasy Band Game</span>
+                <p class="row-desc">Draft five musicians under $100, score them on career value and the connections between them, and beat 69 to win the day. Free to start, no ads.</p>
+              </span>
+              <span class="row-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+            </a>
+
+          </div>
+        </section>
+
+        <!-- ============ EXPLORE ============ -->
+        <section aria-labelledby="lbl-explore">
+          <h2 class="section-label" id="lbl-explore">Explore</h2>
+          <div class="stack">
+
+            <a class="row" href="/graph">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="2.2"/><circle cx="4.5" cy="5.5" r="1.7"/><circle cx="19.5" cy="6.5" r="1.7"/><circle cx="6" cy="19" r="1.7"/><circle cx="18.5" cy="18.5" r="1.7"/><path d="M10.4 10.4 5.9 6.9M13.7 10.3l4.2-2.4M10.6 13.9l-3.2 3.6M13.9 13.8l3.1 3.2"/></svg>
+              </span>
+              <span class="row-body">
+                <span class="row-title">Bands Connections</span>
+                <p class="row-desc">The full constellation &mdash; more than 35,000 connections between bands and musicians, linked by who played with whom. Find the threads you didn&rsquo;t know existed.</p>
+              </span>
+              <span class="row-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+            </a>
+
+            <a class="row" href="/genre-graph">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 12h6"/><path d="M9.5 12c3.5 0 3.5-5.5 8-5.5"/><path d="M9.5 12h8"/><path d="M9.5 12c3.5 0 3.5 5.5 8 5.5"/></svg>
+              </span>
+              <span class="row-body">
+                <span class="row-title">Genre Graph</span>
+                <p class="row-desc">Follow the sound &mdash; a family tree of music itself. Watch genres branch and split across a century, and see where the stuff you love came from.</p>
+              </span>
+              <span class="row-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+            </a>
+
+            <a class="row" href="/hinge">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M12 8H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h7"/><path d="M12 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7"/><circle cx="12" cy="12" r="1.6"/></svg>
+              </span>
+              <span class="row-body">
+                <span class="row-title">The Hinge</span>
+                <p class="row-desc">Same thread, opposite universe. The biggest vibe changes in rock &mdash; Metallica to Load, Strapping Young Lad to Ocean Machine &mdash; with the story of what happened in between. One new hinge a week.</p>
+              </span>
+              <span class="row-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+            </a>
+
+          </div>
+        </section>
+
+        <!-- ============ FOLLOW ============ -->
+        <section aria-labelledby="lbl-follow">
+          <h2 class="section-label" id="lbl-follow">Follow</h2>
+          <div class="social-row">
+            <a class="social" href="https://www.instagram.com/sixdegreesofrock" aria-label="Instagram">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor"/></svg>
+              <span><span class="s-name">Instagram</span><span class="s-sub">Daily chains, scores &amp; reels</span></span>
+            </a>
+            <!-- No plain-text address or mailto in the source: the address is
+                 assembled by script on tap so harvester bots can't scrape it. -->
+            <a class="social" id="email-link" href="#" rel="nofollow" aria-label="Email">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+              <span><span class="s-name">Email</span><span class="s-sub">Say hello</span></span>
+            </a>
+            <a class="social" href="https://www.facebook.com/groups/3634155073429202" aria-label="Facebook Group">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H13a3.5 3.5 0 0 0-3.5 3.5V9H7v3h2.5v9H13v-9h2.6l.4-3H13V6.9c0-.8.5-1.4 1.3-1.4h1.2z"/></svg>
+              <span><span class="s-name">Facebook Group</span><span class="s-sub">Chains, scores, and chain talk</span></span>
+            </a>
+          </div>
+        </section>
+
+      </main>
+
+      <footer>
+        <p class="f-mark">6*</p>
+        <p><a href="/">sixdegreesofrock.com</a> &middot; <a href="/daily">Daily Chain &amp; games</a></p>
+        <p>Every band is closer than you think.</p>
+      </footer>
+    </div>
+
+    <script>
+      // Build the mailto only when a human taps the Email card, so the
+      // address never appears whole anywhere in the page source.
+      document.getElementById('email-link').addEventListener('click', function (e) {
+        e.preventDefault();
+        var parts = ['aaron', 'sixdegreesofrock', 'com'];
+        window.location.href = 'mailto:' + parts[0] + '@' + parts[1] + '.' + parts[2];
+      });
+    </script>
+
+    <script>
+      // Query router (2026-10-24 migration): the root is the hub, so deep
+      // links that used to land on the graph page route from here. Game
+      // links go to /daily, graph links go to /graph, and ?signin= goes to
+      // /graph, whose sign-in dialog sends the player back to /daily/
+      // after sign-in. The query string is preserved across the hop.
+      try {
+        var q = new URLSearchParams(window.location.search);
+        var invite = q.get('invite');
+        var match = q.get('match');
+        if (invite) window.location.replace('/daily/?invite=' + encodeURIComponent(invite));
+        else if (match) window.location.replace('/daily/?match=' + encodeURIComponent(match));
+        else if (q.has('game')) window.location.replace('/daily/');
+        else if (q.has('signin')) window.location.replace('/graph/' + window.location.search);
+        else if (q.has('band') || q.has('anchor') || q.has('node')) window.location.replace('/graph/' + window.location.search);
+      } catch (e) {}
+    </script>
+  </body>
 </html>
