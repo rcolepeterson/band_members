@@ -52,6 +52,13 @@ const CSS = `
     .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
     .crumb a{color:var(--ink-dim);text-decoration:none}
     .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
+    .back-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink);margin:0 0 14px}
+    .more-hinges{margin-top:22px}
+    .more-hinges h3{font-size:15px;margin:0 0 10px}
+    .more-list{display:grid;gap:8px}
+    .more-list a{display:flex;align-items:center;gap:10px;text-decoration:none;border:1px solid var(--hairline);border-radius:14px;padding:10px 14px;color:var(--ink);font-size:14px;font-weight:700}
+    .more-list a .m-delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:13px;flex:none}
+    .more-list a .m-head{font-weight:500;color:var(--ink-dim);font-size:12px}
     h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:18px 0 8px;letter-spacing:.01em}
     .lede{font-size:16px;line-height:1.6;color:var(--ink-dim);max-width:44em;margin:0}
     .legend{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
@@ -76,9 +83,9 @@ const CSS = `
     .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
     .dials{margin-top:16px;display:grid;gap:12px}
     .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
-    .dial-track{position:relative;height:10px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
-    .dial-span{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
-    .dial-dot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
+    .dial-track{position:relative;height:16px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
+    .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .dial-dot{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
     .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
@@ -166,7 +173,7 @@ function eraHtml(e, cls, legend) {
     </div>`;
 }
 
-function hingePage(h) {
+function hingePage(h, published) {
   const title = `The Hinge: ${h.name} — Six Degrees of Rock`;
   const url = `https://sixdegreesofrock.com/hinge/${h.slug}.html`;
   const beats = h.beats.map((b, i) => `<div class="beat${b.turning ? ' turning' : ''}">
@@ -180,6 +187,7 @@ function hingePage(h) {
     <div class="crumb"><a href="/">Six Degrees of Rock</a> · <a href="/hinge/">The Hinge</a> · ${esc(h.name)}</div>
     <a class="home-link" href="/graph/">Open the graph</a>
   </div>
+  <a class="back-link" href="/hinge/">← All hinges</a>
   <h1>${esc(h.name)}</h1>
   <p class="lede">${esc(h.headline)}</p>
   <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
@@ -203,6 +211,13 @@ function hingePage(h) {
       <div class="links">
         <h3>Branch off in the graph</h3>
         ${h.graphLinks.map((l) => `<a href="${anchorHref(l.anchor)}">${esc(l.label)}</a>`).join('')}
+      </div>
+      <div class="more-hinges">
+        <h3>More hinges</h3>
+        <div class="more-list">
+        ${published.filter((o) => o.slug !== h.slug).map((o) => `<a href="/hinge/${o.slug}.html"><span>${esc(o.name)}<br><span class="m-head">${esc(o.headline)}</span></span><span class="m-delta">Δ ${o.delta}</span></a>`).join('\n')}
+        </div>
+        <p><a href="/hinge/">← Back to all hinges</a></p>
       </div>
       <p class="sources">Sources: ${h.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(' · ')}. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
     </div>
@@ -288,6 +303,6 @@ const published = HINGES.filter((h) => h.published);
 mkdirSync(join(ROOT, 'hinge'), { recursive: true });
 writeFileSync(join(ROOT, 'hinge', 'index.html'), indexPage(published));
 for (const h of published) {
-  writeFileSync(join(ROOT, 'hinge', `${h.slug}.html`), hingePage(h));
+  writeFileSync(join(ROOT, 'hinge', `${h.slug}.html`), hingePage(h, published));
 }
 console.log(`Built /hinge index + ${published.length} hinge pages: ${published.map((h) => h.slug).join(', ')}`);
