@@ -50,6 +50,13 @@
     .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
     .crumb a{color:var(--ink-dim);text-decoration:none}
     .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
+    .back-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink);margin:0 0 14px}
+    .more-hinges{margin-top:22px}
+    .more-hinges h3{font-size:15px;margin:0 0 10px}
+    .more-list{display:grid;gap:8px}
+    .more-list a{display:flex;align-items:center;gap:10px;text-decoration:none;border:1px solid var(--hairline);border-radius:14px;padding:10px 14px;color:var(--ink);font-size:14px;font-weight:700}
+    .more-list a .m-delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:13px;flex:none}
+    .more-list a .m-head{font-weight:500;color:var(--ink-dim);font-size:12px}
     h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:18px 0 8px;letter-spacing:.01em}
     .lede{font-size:16px;line-height:1.6;color:var(--ink-dim);max-width:44em;margin:0}
     .legend{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
@@ -74,9 +81,9 @@
     .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
     .dials{margin-top:16px;display:grid;gap:12px}
     .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
-    .dial-track{position:relative;height:10px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
-    .dial-span{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
-    .dial-dot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
+    .dial-track{position:relative;height:16px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
+    .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .dial-dot{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
     .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
@@ -129,6 +136,7 @@
     <div class="crumb"><a href="/">Six Degrees of Rock</a> · <a href="/hinge/">The Hinge</a> · Devin Townsend</div>
     <a class="home-link" href="/graph/">Open the graph</a>
   </div>
+  <a class="back-link" href="/hinge/">← All hinges</a>
   <h1>Devin Townsend</h1>
   <p class="lede">Same guy. Five months apart. Opposite universes.</p>
   <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
@@ -196,6 +204,17 @@
       <div class="links">
         <h3>Branch off in the graph</h3>
         <a href="/graph/?anchor=Devin%20Townsend">Devin Townsend</a><a href="/graph/?anchor=Strapping%20Young%20Lad">Strapping Young Lad</a><a href="/graph/?anchor=Vai">Vai</a><a href="/graph/?anchor=Gene%20Hoglan">Gene Hoglan</a><a href="/graph/?anchor=Devin%20Townsend%20Project">Devin Townsend Project</a>
+      </div>
+      <div class="more-hinges">
+        <h3>More hinges</h3>
+        <div class="more-list">
+        <a href="/hinge/metallica.html"><span>Metallica<br><span class="m-head">Same four guys. Nobody left. The message left.</span></span><span class="m-delta">Δ 52</span></a>
+<a href="/hinge/robert-trujillo.html"><span>Robert Trujillo<br><span class="m-head">The funk kid who outlasted them all.</span></span><span class="m-delta">Δ 68</span></a>
+<a href="/hinge/pantera.html"><span>Pantera<br><span class="m-head">The glam band that buried itself and became groove metal.</span></span><span class="m-delta">Δ 88</span></a>
+<a href="/hinge/radiohead.html"><span>Radiohead<br><span class="m-head">The guitar band that deleted the guitars.</span></span><span class="m-delta">Δ 79</span></a>
+<a href="/hinge/fleetwood-mac.html"><span>Fleetwood Mac<br><span class="m-head">A British blues band becomes the biggest pop band on earth.</span></span><span class="m-delta">Δ 85</span></a>
+        </div>
+        <p><a href="/hinge/">← Back to all hinges</a></p>
       </div>
       <p class="sources">Sources: <a href="https://en.wikipedia.org/wiki/Devin_Townsend_discography">Devin Townsend — biography &amp; discography</a> · <a href="https://en.wikipedia.org/wiki/Ocean_Machine:_Biomech">Ocean Machine: Biomech</a>. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
     </div>
