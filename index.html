@@ -477,6 +477,62 @@
       }
       .sky-tease-close:hover { color: var(--ink); }
 
+      /* Game-node popover (V2.1, 2026-12-02): tap a door node for
+         its description card (copy mirrors the fallback list), then
+         tap through to play. Same glass family as the band tease. */
+      .sky-pop {
+        position: absolute;
+        min-width: 210px;
+        max-width: 282px;
+        padding: 12px 34px 12px 14px;
+        background: rgba(8, 16, 30, 0.94);
+        border: 1px solid rgba(255, 180, 84, 0.45);
+        border-radius: var(--radius); corner-shape: squircle;
+        backdrop-filter: blur(8px);
+        z-index: 4;
+      }
+      .sky-pop-name {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0 0 2px;
+        color: var(--ink);
+      }
+      .sky-pop-pair {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--gold);
+        margin: 0 0 6px;
+      }
+      .sky-pop-pair:empty { display: none; }
+      .sky-pop-desc {
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--ink-dim);
+        margin: 0 0 10px;
+      }
+      .sky-pop-link {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--gold);
+        text-decoration: none;
+      }
+      .sky-pop-link:hover { text-decoration: underline; }
+      .sky-pop-close {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 26px;
+        height: 26px;
+        font: inherit;
+        font-size: 17px;
+        line-height: 1;
+        color: var(--ink-faint);
+        background: none;
+        border: none;
+        cursor: pointer;
+      }
+      .sky-pop-close:hover { color: var(--ink); }
+
       @media (max-width: 480px) {
         .sky-hero { min-height: 420px; }
       }
@@ -569,32 +625,32 @@
       <section class="sky-hero" id="sky-hero" aria-label="The constellation — tap a node to play, tap a star to explore a band">
         <canvas id="sky-canvas" aria-hidden="true"></canvas>
         <nav class="sky-nodes" aria-label="Games and explore">
-          <a class="sky-node node-daily" href="/daily" data-x="0.50" data-y="0.30" style="left:50%;top:30%" aria-label="Play Today&rsquo;s Daily Chain">
+          <a class="sky-node node-daily" href="/daily" data-x="0.50" data-y="0.30" style="left:50%;top:30%" aria-label="Play Today&rsquo;s Daily Chain" data-pop-title="Play Today&rsquo;s Daily Chain" data-pop-desc="Connect today&rsquo;s two bands in as few moves as you can. A new chain every day &mdash; beat par, beat your best, beat the tree." data-pop-cta="Play today&rsquo;s chain &rarr;">
             <span class="dot" aria-hidden="true"></span>
             <span class="node-label">Daily Chain</span>
             <span class="node-sub" id="daily-node-sub"></span>
           </a>
-          <a class="sky-node" href="/rawkle" data-x="0.22" data-y="0.15" style="left:22%;top:15%" aria-label="Rawkle">
+          <a class="sky-node" href="/rawkle" data-x="0.22" data-y="0.15" style="left:22%;top:15%" aria-label="Rawkle" data-pop-title="Rawkle" data-pop-desc="Guess the band in 6 tries. One Gold-or-Platinum band a day &mdash; same band for everyone, new one at midnight Pacific." data-pop-cta="Play &rarr;">
             <span class="dot" aria-hidden="true"></span>
             <span class="node-label">Rawkle</span>
           </a>
-          <a class="sky-node" href="/cards" data-x="0.78" data-y="0.17" style="left:78%;top:17%" aria-label="The Card Game">
+          <a class="sky-node" href="/cards" data-x="0.78" data-y="0.17" style="left:78%;top:17%" aria-label="The Card Game" data-pop-title="The Card Game" data-pop-desc="52 band cards, one shared musician at a time. Play a card that connects to the table &mdash; or draw until one does. Solo against the table first, then phone-to-phone: live rooms and async challenges." data-pop-cta="Play &rarr;">
             <span class="dot" aria-hidden="true"></span>
             <span class="node-label">Card Game</span>
           </a>
-          <a class="sky-node" href="/fantasy" data-x="0.20" data-y="0.48" style="left:20%;top:48%" aria-label="Fantasy Band Game">
+          <a class="sky-node" href="/fantasy" data-x="0.20" data-y="0.48" style="left:20%;top:48%" aria-label="Fantasy Band Game" data-pop-title="Fantasy Band Game" data-pop-desc="Draft five musicians under $100, score them on career value and the connections between them, and beat 69 to win the day. Free to start, no ads." data-pop-cta="Play &rarr;">
             <span class="dot" aria-hidden="true"></span>
             <span class="node-label">Fantasy</span>
           </a>
-          <a class="sky-node" href="/graph" data-x="0.80" data-y="0.46" style="left:80%;top:46%" aria-label="Bands Connections — the full graph">
+          <a class="sky-node" href="/graph" data-x="0.80" data-y="0.46" style="left:80%;top:46%" aria-label="Bands Connections — the full graph" data-pop-title="Bands Connections" data-pop-desc="The full constellation &mdash; more than 35,000 connections between bands and musicians, linked by who played with whom. Find the threads you didn&rsquo;t know existed." data-pop-cta="Explore the graph &rarr;">
             <span class="dot" aria-hidden="true"></span>
             <span class="node-label">Bands Connections</span>
           </a>
-          <a class="sky-node" href="/genre-graph" data-x="0.30" data-y="0.72" style="left:30%;top:72%" aria-label="Genre Graph">
+          <a class="sky-node" href="/genre-graph" data-x="0.30" data-y="0.72" style="left:30%;top:72%" aria-label="Genre Graph" data-pop-title="Genre Graph" data-pop-desc="Follow the sound &mdash; a family tree of music itself. Watch genres branch and split across a century, and see where the stuff you love came from." data-pop-cta="Explore genres &rarr;">
             <span class="dot" aria-hidden="true"></span>
             <span class="node-label">Genre Graph</span>
           </a>
-          <a class="sky-node" href="/hinge" data-x="0.72" data-y="0.74" style="left:72%;top:74%" aria-label="The Hinge">
+          <a class="sky-node" href="/hinge" data-x="0.72" data-y="0.74" style="left:72%;top:74%" aria-label="The Hinge" data-pop-title="The Hinge" data-pop-desc="Same thread, opposite universe. The biggest vibe changes in rock &mdash; The Black Album to Load, Strapping Young Lad to Ocean Machine &mdash; with the story of what happened in between. One new hinge a week." data-pop-cta="Read the story &rarr;">
             <span class="dot" aria-hidden="true"></span>
             <span class="node-label">The Hinge</span>
           </a>
@@ -606,6 +662,16 @@
           <p class="sky-tease-sub" id="sky-tease-sub"></p>
           <a class="sky-tease-link" id="sky-tease-link" href="/graph">Explore in the graph &rarr;</a>
           <button class="sky-tease-close" id="sky-tease-close" type="button" aria-label="Close">&times;</button>
+        </div>
+        <!-- Game-node popover (V2.1): tap a door node for its card;
+             the link inside navigates. Progressive enhancement only —
+             the nodes stay real links (keyboard Enter still goes). -->
+        <div class="sky-pop" id="sky-pop" hidden>
+          <p class="sky-pop-name" id="sky-pop-name"></p>
+          <p class="sky-pop-pair" id="sky-pop-pair"></p>
+          <p class="sky-pop-desc" id="sky-pop-desc"></p>
+          <a class="sky-pop-link" id="sky-pop-link" href="/daily">Play &rarr;</a>
+          <button class="sky-pop-close" id="sky-pop-close" type="button" aria-label="Close">&times;</button>
         </div>
       </section>
 
@@ -785,7 +851,10 @@
       // ~54 real band names on the bright stars (baked from the repo's
       // own graph seed — names only). The seven doors are labelled
       // DOM nodes over the canvas (fixed spots, direct links); tap a
-      // named star for a tease card into /graph/?band=<name>. Static
+      // named star for a tease card into /graph/?band=<name>. V2.1
+      // (2026-12-02): tap a door node for its description popover
+      // (copy mirrors the fallback list), tap the card's link to go —
+      // pointer taps only, keyboard Enter still navigates. Static
       // fallbacks (reduced motion, slow frame rate) keep the sky
       // tappable; no canvas at all → the fallback list is the page.
       (function () {
@@ -795,6 +864,11 @@
         var teaseName = document.getElementById('sky-tease-name');
         var teaseSub = document.getElementById('sky-tease-sub');
         var teaseLink = document.getElementById('sky-tease-link');
+        var pop = document.getElementById('sky-pop');
+        var popName = document.getElementById('sky-pop-name');
+        var popPair = document.getElementById('sky-pop-pair');
+        var popDesc = document.getElementById('sky-pop-desc');
+        var popLink = document.getElementById('sky-pop-link');
         var soundBtn = document.getElementById('sky-sound');
         if (!hero || !canvas || !canvas.getContext) return;
         var ctx = canvas.getContext('2d');
@@ -1016,6 +1090,7 @@
           canvas.height = Math.round(H * dpr);
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           if (staticMode) draw(0);
+          placePop();
         }
 
         function nearestNamed(px, py) {
@@ -1032,6 +1107,7 @@
         }
 
         function showTease(s) {
+          hidePop();
           var p = starPx(s);
           teaseName.textContent = s.name;
           if (s.gold) {
@@ -1055,10 +1131,63 @@
         }
         function hideTease() { tease.hidden = true; }
 
+        // Game-node popovers (V2.1, 2026-12-02): tap a door node for
+        // its description card (copy mirrors the fallback list), tap
+        // the card's link to go. Pointer taps only — the nodes stay
+        // real links, so keyboard Enter (click detail 0) and modifier
+        // clicks still navigate straight through. One card at a time:
+        // opening a popover closes the band tease and vice versa.
+        var popNode = null; // node element the open card belongs to
+
+        function placePop() {
+          if (!pop || !popNode || pop.hidden) return;
+          var hr = hero.getBoundingClientRect();
+          var nr = popNode.getBoundingClientRect();
+          var pw = pop.offsetWidth, ph = pop.offsetHeight;
+          var cx = nr.left - hr.left + nr.width / 2;
+          var left = Math.min(Math.max(8, cx - pw / 2), Math.max(8, W - pw - 8));
+          var top = nr.bottom - hr.top + 8;
+          if (top + ph > H - 8) top = nr.top - hr.top - ph - 8;
+          if (top < 8) top = 8;
+          pop.style.left = left + 'px';
+          pop.style.top = top + 'px';
+        }
+
+        function showPop(nodeEl) {
+          if (!pop) return;
+          hideTease();
+          popNode = nodeEl;
+          popName.textContent = nodeEl.getAttribute('data-pop-title') || '';
+          popDesc.textContent = nodeEl.getAttribute('data-pop-desc') || '';
+          popPair.textContent = nodeEl.classList.contains('node-daily') && dailySub
+            ? dailySub.textContent : '';
+          popLink.href = nodeEl.getAttribute('href');
+          popLink.textContent = nodeEl.getAttribute('data-pop-cta') || 'Play →';
+          pop.hidden = false;
+          placePop();
+        }
+        function hidePop() { if (pop) pop.hidden = true; popNode = null; }
+
+        for (var pi = 0; pi < nodeEls.length; pi++) {
+          (function (nodeEl) {
+            nodeEl.addEventListener('click', function (e) {
+              if (e.detail === 0) return; // keyboard Enter: navigate as before
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              if (popNode === nodeEl && pop && !pop.hidden) hidePop();
+              else showPop(nodeEl);
+            });
+          })(nodeEls[pi]);
+        }
+        document.getElementById('sky-pop-close').addEventListener('click', hidePop);
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { hidePop(); hideTease(); }
+        });
+
         canvas.addEventListener('pointerdown', function (e) {
           var rect = canvas.getBoundingClientRect();
           var s = nearestNamed(e.clientX - rect.left, e.clientY - rect.top);
-          if (s) showTease(s); else hideTease();
+          if (s) showTease(s); else { hideTease(); hidePop(); }
         });
         if (finePointer) {
           hero.addEventListener('pointermove', function (e) {
@@ -1093,6 +1222,10 @@
             if (dailySub) {
               dailySub.textContent = data.band_a.name + ' → ' + data.band_b.name +
                 (data.optimal_hops ? ' · par ' + data.optimal_hops : '');
+              // If the Daily popover is already open, fill its pair line.
+              if (popNode && popNode.classList.contains('node-daily')) {
+                popPair.textContent = dailySub.textContent;
+              }
             }
             if (staticMode) draw(0);
           }).catch(function () {});
