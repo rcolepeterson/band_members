@@ -1,6 +1,7 @@
 // Build the static /hinge pages from scripts/hinge-data.mjs.
 // Run: node scripts/build-hinge.mjs
-// Output: hinge/index.html + hinge/<slug>/index.html for each published hinge.
+// Output: FLAT hinge/index.html + hinge/<slug>.html (no nested subfolders —
+// GitHub UI uploads flatten nested folders, verified 2026-12-01).
 // Weekly workflow: add/edit an entry in hinge-data.mjs, flip published,
 // re-run this, ship the hinge/ folder zip (plus sitemap/root when they change).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -167,7 +168,7 @@ function eraHtml(e, cls, legend) {
 
 function hingePage(h) {
   const title = `The Hinge: ${h.name} — Six Degrees of Rock`;
-  const url = `https://sixdegreesofrock.com/hinge/${h.slug}/`;
+  const url = `https://sixdegreesofrock.com/hinge/${h.slug}.html`;
   const beats = h.beats.map((b, i) => `<div class="beat${b.turning ? ' turning' : ''}">
       <div class="beat-rail"><div class="beat-dot"></div>${i < h.beats.length - 1 ? '<div class="beat-line"></div>' : ''}</div>
       <div class="beat-body"><h3>${esc(b.title)}${b.turning ? ' <span class="turning-tag">TURNING POINT</span>' : ''}</h3><p>${esc(b.text)}</p></div>
@@ -216,7 +217,7 @@ function hingePage(h) {
 function indexPage(published) {
   const title = 'The Hinge — Six Degrees of Rock';
   const url = 'https://sixdegreesofrock.com/hinge/';
-  const cards = published.map((h) => `<a class="hinge-card" href="/hinge/${h.slug}/">
+  const cards = published.map((h) => `<a class="hinge-card" href="/hinge/${h.slug}.html">
       <span class="swatches" aria-hidden="true"><i></i><i></i></span>
       <span><h2>${esc(h.name)}</h2><p>${esc(h.original.label)} → ${esc(h.changed.label)}</p></span>
       <span class="delta">Δ ${h.delta}</span>
@@ -287,7 +288,6 @@ const published = HINGES.filter((h) => h.published);
 mkdirSync(join(ROOT, 'hinge'), { recursive: true });
 writeFileSync(join(ROOT, 'hinge', 'index.html'), indexPage(published));
 for (const h of published) {
-  mkdirSync(join(ROOT, 'hinge', h.slug), { recursive: true });
-  writeFileSync(join(ROOT, 'hinge', h.slug, 'index.html'), hingePage(h));
+  writeFileSync(join(ROOT, 'hinge', `${h.slug}.html`), hingePage(h));
 }
 console.log(`Built /hinge index + ${published.length} hinge pages: ${published.map((h) => h.slug).join(', ')}`);

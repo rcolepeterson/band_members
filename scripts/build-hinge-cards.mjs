@@ -57,7 +57,7 @@ for (const h of HINGES.filter((x) => x.published)) {
   <div class="delta">Δ ${h.delta} — how far the vibe traveled</div>
   <div class="dials">${dials}</div>
   <div class="beats">${beats}</div>
-  <div class="foot"><b>Full story + graph → link in bio</b><span>sixdegreesofrock.com/hinge/${h.slug}</span></div>
+  <div class="foot"><b>Full story + graph → link in bio</b><span>sixdegreesofrock.com/hinge/${h.slug}.html</span></div>
   </body></html>`;
   writeFileSync(join(OUT, `${h.slug}.html`), html);
 }
