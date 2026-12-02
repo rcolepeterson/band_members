@@ -62,7 +62,7 @@ test('hinge index lists all published hinges and carries the suggestion form', (
     assert.match(html, new RegExp(`name="${field}"`));
   }
   assert.match(html, /missing from the graph/);
-  assert.match(html, /One new hinge a week/);
+  assert.match(html, /One new band each week/);
 });
 
 test('sitemap and splash hub link the hinge pages', () => {
