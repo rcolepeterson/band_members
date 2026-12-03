@@ -263,7 +263,7 @@ test('the pill sits inside the search pill, right of the burger', () => {
   assert.doesNotMatch(INDEX_HTML, /wander-in-bar/, 'page carries no in-bar row CSS');
 });
 
-test('the pill is a UFO with the count inside its disc, named by aria-label', () => {
+test('the pill is Aaron\'s own saucer vector with the count inside its disc, named by aria-label', () => {
   // Aaron, 2026-12-03: an icon takes way less space than a text label,
   // at every width — no phone/desktop label split. The icon is a UFO
   // (dome + wide flat disc), NO surrounding circle, silver like the
@@ -271,19 +271,23 @@ test('the pill is a UFO with the count inside its disc, named by aria-label', ()
   // artwork (2026-12-03): the trail count sits INSIDE the disc, an
   // SVG <text> centered under the dome — no sibling count span, no
   // porthole dots (the number lives where they were).
+  // V10 (Aaron, 2026-12-03): the saucer is Aaron's OWN Corel vector
+  // dropped in verbatim — "no redraw". His path, his proportions
+  // (disc 537.12 units = 1.258x his 426.86-unit bar height), his line
+  // weight (stroke-width 10 in his units), viewBox cropped to the
+  // saucer's bounding box in his original units.
   assert.match(WANDER_SRC, /class="wander-pill-icon"/, 'pill carries the UFO icon');
   const iconMatch = WANDER_SRC.match(/WANDER_PILL_ICON = '([^']+)'/);
   assert.ok(iconMatch, 'icon constant exists');
   const icon = iconMatch[1];
-  assert.match(icon, /<ellipse cx="16" cy="14\.5" rx="14\.5"/, 'icon has the wide saucer disc');
-  assert.match(icon, /<path d="M11 10 a5 5 0 0 1 10 0"\/>/, 'icon has the dome');
-  assert.match(icon, /<text class="wander-pill-count" x="16" y="14\.5" text-anchor="middle"/, 'count renders inside the disc');
+  assert.match(icon, /M4984\.13 950\.94c108\.41,12\.91 185\.54,41\.54 138\.58,78\.65/, 'Aaron\'s saucer path, verbatim (start)');
+  assert.match(icon, /34\.04,-0\.77 103\.14,40\.95 119\.67,100\.39z/, 'Aaron\'s saucer path, verbatim (close)');
+  assert.match(icon, /viewBox="4593\.63 844\.52 549\.12 278\.6"/, 'viewBox cropped to the saucer bbox in Aaron\'s units');
+  assert.match(icon, /stroke-width="10"/, 'Aaron\'s drawn line weight, in his units');
+  assert.match(icon, /<text class="wander-pill-count" x="4868" y="1024" text-anchor="middle"/, 'count renders inside the disc at its optical center');
   assert.doesNotMatch(icon, /<circle/, 'no porthole dots — the count replaced them');
+  assert.doesNotMatch(icon, /<ellipse/, 'no redrawn disc — Aaron\'s path only');
   assert.doesNotMatch(WANDER_SRC, /<span class="wander-pill-count"/, 'no sibling count span beside the icon');
-  // Aaron, 2026-12-03: lighter line weight to match the snowflake
-  // brand mark's fine strokes (1.2 — its spokes and satellite rings),
-  // same style and look as the rest of the search bar.
-  assert.match(icon, /stroke-width="1\.2"/, 'icon line weight matches the snowflake fine strokes');
   assert.doesNotMatch(icon, /r="10"/, 'no surrounding circle around the UFO');
   assert.doesNotMatch(WANDER_SRC, /stickman|stick figure/, 'the stickman is gone');
   assert.match(WANDER_SRC, /setAttribute\('aria-label', 'Your wander'\)/, 'aria-label names the button');
@@ -295,6 +299,18 @@ test('the pill is a UFO with the count inside its disc, named by aria-label', ()
   assert.ok(iconAt !== -1, 'icon CSS exists');
   const iconRule = INDEX_HTML.slice(iconAt, INDEX_HTML.indexOf('}', iconAt));
   assert.match(iconRule, /color:\s*#e8eef6/, 'icon is silver like the snowflake brand mark');
+  // Aaron's proportion: disc width 1.258x the bar height, scaled off
+  // the same clamp() the form uses.
+  assert.match(iconRule, /width:\s*calc\(clamp\(44px, 5\.4vw, 58px\) \* 1\.258\)/, 'saucer sized at Aaron\'s 1.258x-bar-height proportion');
+  // The saucer floats bare — the old bordered pill read as a circle
+  // around it (Aaron, 2026-12-03). No border, no background, no radius.
+  const pillAt = INDEX_HTML.indexOf('button.wander-pill {');
+  assert.ok(pillAt !== -1, 'pill CSS exists');
+  const pillRule = INDEX_HTML.slice(pillAt, INDEX_HTML.indexOf('}', pillAt));
+  assert.match(pillRule, /border:\s*none/, 'pill carries no border (no circle)');
+  assert.match(pillRule, /background:\s*none/, 'pill carries no background disc');
+  assert.match(pillRule, /border-radius:\s*0/, 'pill radius explicitly zeroed (no circle)');
+  assert.doesNotMatch(pillRule, /rgba\(39, 184, 255/, 'the old blue circle border is gone');
 });
 
 test('pill CSS keeps a 44px tap target inside the search pill', () => {
