@@ -714,38 +714,43 @@ body {
 }
 
 /* ---- Wander (visited-band trail + listen list) ----
-   The pill is inserted by scripts/wander.mjs into the sigma hero's
-   search-bar row, right of the burger: appended to .sigma-prompt
-   after the search form, with .wander-in-bar turning the prompt into
-   a row so the pill sits in the same line (the page toolbar is
-   hidden in sigma mode, so the hero is the search-bar row a visitor
-   actually sees). The form's own zones are untouched — the magnifier
-   stays immediately after the typed text. The panel is a
-   fixed-centered glass card on the edit-person-panel pattern: the
-   pill lives inside a transformed hero, so the panel must NOT be a
-   hero descendant or position:fixed would anchor to the hero box.
-   Band blue (#27b8ff) is the graph's band colour; gold stays members. */
-#sigma-stage .sigma-prompt.wander-in-bar {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-#sigma-stage .sigma-prompt.wander-in-bar form {
-  flex: 1 1 auto;
-  min-width: 0;
+   The pill is inserted by scripts/wander.mjs INSIDE the sigma hero's
+   search pill (the form IS the pill), as its last zone, right of the
+   burger (Aaron, 2026-12-03: v4 landed it outside the search pill —
+   "SO close"). The form's other zones are untouched — the magnifier
+   stays immediately after the typed text. The button is a UFO icon
+   (no circle, silver like the snowflake) plus the trail count at
+   every width (Aaron: an icon takes way less space than a text
+   label), so the
+   input keeps usable room on phones; the how-to card names it for
+   sighted users and the aria-label carries the name otherwise. The
+   panel is a fixed-centered glass card on the edit-person-panel
+   pattern: the pill lives inside a transformed hero, so the panel
+   must NOT be a hero descendant or position:fixed would anchor to
+   the hero box. Band blue (#27b8ff) is the graph's band colour;
+   gold stays members. */
+/* With the pill inside, the form's flex gap eases 6px -> 4px so the
+   search field keeps enough room for its full placeholder at 390px
+   (the input is the only flexible zone, so it gains every saved px).
+   Page CSS only — the explorer's own zones and spacing rules are
+   otherwise untouched. */
+#sigma-stage .sigma-prompt form:has(> .wander-pill) {
+  gap: 4px;
 }
 /* Scoped past the explorer's "#stage .sigma-prompt button" rule, which
-   would otherwise shrink the pill to a 36px icon circle. */
+   would otherwise shrink the pill to a 36px icon circle. The pill is
+   kept compact (slim padding, small negative left margin eating into
+   the burger's spare right margin) for the same placeholder reason. */
 #sigma-stage .sigma-prompt button.wander-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
   flex: none;
   width: auto;
   height: auto;
   min-height: 44px;
-  margin: 0;
-  padding: 0 1rem;
+  margin: 0 0 0 -6px;
+  padding: 0 0.3rem;
   border-radius: 999px;
   border: 1px solid rgba(39, 184, 255, 0.45);
   background: rgba(9, 11, 17, 0.72);
@@ -761,24 +766,16 @@ body {
   color: #fff;
   background: rgba(9, 11, 17, 0.72);
 }
-.wander-pill-count { display: none; }
-/* Narrow screens: the full "Your wander · N" label would crush the
-   search field, so the pill keeps the dot + ticking count only (the
-   how-to card names it; the button's aria-label carries the words). */
-@media (max-width: 540px) {
-  .wander-pill-label { display: none; }
-  .wander-pill-count { display: inline; }
-  #sigma-stage .sigma-prompt.wander-in-bar { gap: 6px; }
-  #sigma-stage .sigma-prompt button.wander-pill { padding: 0 0.55rem; gap: 0.35rem; }
-}
-.wander-pill-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: #27b8ff;
-  box-shadow: 0 0 8px rgba(39, 184, 255, 0.9);
+.wander-pill-icon {
+  width: 16px;
+  height: 16px;
   flex: none;
+  display: block;
+  /* Silver like the snowflake brand mark (.sigma-brand-mark #e8eef6) —
+     Aaron, 2026-12-03: the UFO is all white/silver, not band blue. */
+  color: #e8eef6;
 }
+.wander-pill-count { font-variant-numeric: tabular-nums; }
 .wander-backdrop {
   position: fixed;
   inset: 0;
