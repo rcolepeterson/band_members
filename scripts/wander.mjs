@@ -21,11 +21,13 @@
 //     No new endpoint, nothing stored server-side — the trail lives in
 //     this module for the session, and shared links carry plain band
 //     names in the URL (`?wander=Name1|Name2`).
-//   - The pill ("Your wander · N") is inserted into the sigma hero's
-//     search-bar row once the explorer boots — right of the burger, as
-//     a sibling of the search form, so the magnifier stays immediately
-//     after the typed text (Aaron, 2026-12-03). In SVG-renderer mode
-//     there is no sigma hero and no travel events, so Wander stays off.
+//   - The pill — a UFO icon (no circle, silver like the snowflake
+//     brand mark) plus the trail count (Aaron, 2026-12-03: an icon
+//     takes way less space than text) — is inserted INSIDE the sigma
+//     hero's search pill once the
+//     explorer boots, right of the burger, so the magnifier stays
+//     immediately after the typed text. In SVG-renderer mode there is
+//     no sigma hero and no travel events, so Wander stays off.
 //   - The trail records automatically from the first travel — no tap
 //     needed to start. The explanation rides on the page's own
 //     first-visit guide (#graph-howto-popover) as one of its direction
@@ -74,10 +76,6 @@ export function wanderListenLabel(pick) {
   const label = WANDER_PLATFORM_LABELS[pick.platform] || pick.platform;
   if (pick.platform === 'spotify') return `Listen on ${label}`;
   return `No Spotify — here's their ${label}`;
-}
-
-export function wanderPillText(count) {
-  return `Your wander · ${count}`;
 }
 
 // Adds a band to the trail. Dedupes by id (falling back to name) and
@@ -304,47 +302,59 @@ function initWander() {
   }
 
   // --- pill ----------------------------------------------------------------
-  // The pill lives in the search-bar row, right of the burger: it is
-  // appended to .sigma-prompt after the search form, and the
-  // .wander-in-bar class turns the prompt into a row (form flexes, pill
-  // sits at its right end). The form's own zones are untouched, so the
-  // magnifier stays immediately after the typed text (Aaron,
-  // 2026-12-03). At narrow widths CSS swaps the full label for the dot
-  // + count alone, so the input keeps usable room.
+  // The pill lives INSIDE the search pill itself (the form IS the
+  // pill), as its last zone, right of the burger (Aaron, 2026-12-03:
+  // v4 landed it outside the search pill — "SO close"). The form's
+  // other zones are untouched, so the magnifier stays immediately
+  // after the typed text. The button is icon + count at every width:
+  // a UFO (Aaron, 2026-12-03: "we are traveling the stars") — dome,
+  // disc, porthole dots, no surrounding circle, silver like the
+  // snowflake brand mark (the .wander-pill-icon color in the page CSS
+  // matches .sigma-brand-mark's #e8eef6). Line weight matches the
+  // snowflake's fine strokes (1.2 — its spokes and satellite rings;
+  // Aaron, 2026-12-03: same style and look as the rest of the bar).
+  // The how-to card names it for sighted users; the aria-label
+  // carries the name for everyone else.
+  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5 a4 4 0 0 1 8 0"/><ellipse cx="12" cy="13.5" rx="9" ry="3.2"/><circle cx="7.5" cy="13.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.2" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="13.5" r="1" fill="currentColor" stroke="none"/></svg>';
+
   function renderPill() {
     if (!pillEl) return;
-    const label = pillEl.querySelector('.wander-pill-label');
-    if (label) label.textContent = wanderPillText(trail.length);
     const count = pillEl.querySelector('.wander-pill-count');
     if (count) count.textContent = `${trail.length}`;
-    pillEl.setAttribute('aria-label', `Open your wander list, ${trail.length} band${trail.length === 1 ? '' : 's'} visited`);
   }
 
-  function insertPill(prompt) {
-    if (pillEl || !prompt) return;
+  function insertPill(form) {
+    if (pillEl || !form) return;
     pillEl = document.createElement('button');
+    // type="button" is load-bearing now that the pill lives inside
+    // the search form: a bare <button> in a form defaults to submit,
+    // and tapping Wander must never run a search.
     pillEl.type = 'button';
     pillEl.className = 'wander-pill';
     pillEl.id = 'wander-pill';
+    pillEl.setAttribute('aria-label', 'Your wander');
     pillEl.setAttribute('aria-haspopup', 'dialog');
     pillEl.setAttribute('aria-expanded', 'false');
     pillEl.setAttribute('aria-controls', 'wander-panel');
-    pillEl.innerHTML = '<span class="wander-pill-dot" aria-hidden="true"></span><span class="wander-pill-label"></span><span class="wander-pill-count" aria-hidden="true"></span>';
+    pillEl.innerHTML = `${WANDER_PILL_ICON}<span class="wander-pill-count" aria-hidden="true"></span>`;
     pillEl.addEventListener('click', () => {
       if (panelOpen) closePanel(); else openPanel();
     });
-    prompt.classList.add('wander-in-bar');
-    prompt.appendChild(pillEl);
+    // Last zone of the pill, right of the burger. The suggestion
+    // dropdown is absolutely positioned, so it doesn't care that the
+    // pill now sits before it in the form's child order.
+    const burger = form.querySelector('.sigma-menu-toggle');
+    if (burger) burger.after(pillEl); else form.appendChild(pillEl);
     renderPill();
     addHowtoDirection();
     if (seededFromLink) openPanel();
   }
 
   function watchForHero() {
-    const prompt = document.querySelector('.sigma-prompt');
-    if (prompt) { insertPill(prompt); return; }
+    const form = document.querySelector('.sigma-prompt form');
+    if (form) { insertPill(form); return; }
     const observer = new MutationObserver(() => {
-      const found = document.querySelector('.sigma-prompt');
+      const found = document.querySelector('.sigma-prompt form');
       if (found) {
         observer.disconnect();
         insertPill(found);
