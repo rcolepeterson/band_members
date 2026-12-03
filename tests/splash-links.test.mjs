@@ -11,8 +11,10 @@
 // word-for-word (each string must occur at least twice: node data
 // attribute + fallback row), so the two can never drift apart.
 // V3 (2026-12-03): full-screen stars, no header or footer bars —
-// the title floats over the sky (sky-title), the follow strip and
-// footer are gone. Negative pins keep the bars from creeping back.
+// the title floats over the sky (sky-title).
+// V4 (2026-12-03): the footer INFO (follow links + footer line) is
+// back, floating over the stars in the footer area (.sky-foot) —
+// still no bands. Pins keep the info present and the bars gone.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -120,10 +122,10 @@ test('every sky node carries popover copy matching the fallback list', () => {
   }
 });
 
-test('V3: no header or footer bars — title floats over the sky', () => {
-  assert.ok(!SPLASH.includes('class="topbar"'), 'Header bar markup must stay gone (V3).');
-  assert.ok(!SPLASH.includes('class="follow-strip"'), 'Follow strip markup must stay gone (V3).');
-  assert.ok(!SPLASH.includes('<footer'), 'Footer markup must stay gone (V3).');
+test('V4: footer info floats over the sky — no header or footer bands', () => {
+  assert.ok(!SPLASH.includes('class="topbar"'), 'Header bar markup must stay gone.');
+  assert.ok(!SPLASH.includes('class="follow-strip"'), 'Follow strip band markup must stay gone.');
+  assert.ok(!SPLASH.includes('<footer'), 'Footer band markup must stay gone.');
   assert.ok(SPLASH.includes('class="sky-title"'), 'Expected the floating sky title.');
   assert.ok(
     SPLASH.includes('html.sky-live .sky-title'),
@@ -132,6 +134,35 @@ test('V3: no header or footer bars — title floats over the sky', () => {
   assert.ok(
     SPLASH.includes('html.sky-live .sky-hero'),
     'Expected the full-viewport sky rule.'
+  );
+  // The footer INFO is back, floating (.sky-foot):
+  assert.ok(SPLASH.includes('class="sky-foot"'), 'Expected the floating footer info block.');
+  assert.ok(
+    SPLASH.includes('href="https://www.instagram.com/sixdegreesofrock"'),
+    'Expected the Instagram follow link.'
+  );
+  assert.ok(SPLASH.includes('id="email-link"'), 'Expected the Email follow link hook.');
+  assert.ok(
+    SPLASH.includes('href="https://www.facebook.com/groups/3634155073429202"'),
+    'Expected the Facebook Group follow link.'
+  );
+  assert.ok(SPLASH.includes('>sixdegreesofrock.com<'), 'Expected the footer home link.');
+  assert.ok(
+    SPLASH.includes('Every band is closer than you think.'),
+    'Expected the footer slogan.'
+  );
+  const footFloat = SPLASH.match(/html\.sky-live \.sky-foot \{([^}]*)\}/);
+  assert.ok(footFloat, 'Expected the footer info to float over the live sky.');
+  assert.ok(
+    footFloat[1].includes('position: fixed'),
+    'Expected the floating footer info to be fixed over the star field.'
+  );
+  // No band styling returns: the .sky-foot container rule carries no background.
+  const footRule = SPLASH.match(/\.sky-foot \{([^}]*)\}/);
+  assert.ok(footRule, 'Expected a .sky-foot rule.');
+  assert.ok(
+    !/background/.test(footRule[1]),
+    'Footer container must not regain a background band.'
   );
 });
 
