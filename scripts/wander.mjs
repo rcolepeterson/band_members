@@ -323,10 +323,19 @@ function initWander() {
   // wander-pill-count, so renderPill() finds it the same way it
   // found the old span), centered at the disc's optical center in
   // his units; his disc is wide enough for 1-, 2- and 3-digit
-  // counts at that size.
+  // counts at that size. The count's y is the alphabetic baseline
+  // anchor: y=1024 is where Aaron drew the digit's ink center (the
+  // disc's optical center, ~10 units above its geometric center
+  // 1034), and dy="0.375em" drops the baseline by half the cap
+  // height so the INK centers there on any font. (v10 used
+  // dominant-baseline="central", whose landing spot drifts with
+  // each font's x-height — on Aaron's phone the digit read low,
+  // 2026-12-03. Alphabetic + dy is font-robust: cap heights run
+  // 0.71-0.75em across sans fonts, so the ink center holds within
+  // ~2 units of 1024 everywhere.)
   // The how-to card names it for sighted users; the aria-label
   // carries the name for everyone else.
-  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="4593.63 844.52 549.12 278.6" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4984.13 950.94c108.41,12.91 185.54,41.54 138.58,78.65 -35.98,28.43 -102.06,22.77 -129.94,46.64 -51.59,44.19 -147.19,51.56 -208.78,26.95 -23.61,-9.44 -40.37,-32.48 -56.69,-37.5 -35.76,-11 -113.39,-12.29 -127.67,-56.98 10.41,-33.04 73.64,-52.26 153.28,-60.5 8.89,-45.48 73.54,-96.8 111.53,-97.67 34.04,-0.77 103.14,40.95 119.67,100.39z"/><text class="wander-pill-count" x="4868" y="1024" text-anchor="middle" dominant-baseline="central" font-size="97" fill="currentColor" stroke="none"></text></svg>';
+  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="4593.63 844.52 549.12 278.6" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4984.13 950.94c108.41,12.91 185.54,41.54 138.58,78.65 -35.98,28.43 -102.06,22.77 -129.94,46.64 -51.59,44.19 -147.19,51.56 -208.78,26.95 -23.61,-9.44 -40.37,-32.48 -56.69,-37.5 -35.76,-11 -113.39,-12.29 -127.67,-56.98 10.41,-33.04 73.64,-52.26 153.28,-60.5 8.89,-45.48 73.54,-96.8 111.53,-97.67 34.04,-0.77 103.14,40.95 119.67,100.39z"/><text class="wander-pill-count" x="4868" y="1024" dy="0.375em" text-anchor="middle" font-size="97" fill="currentColor" stroke="none"></text></svg>';
 
   function renderPill() {
     if (!pillEl) return;
