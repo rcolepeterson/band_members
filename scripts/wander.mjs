@@ -312,16 +312,21 @@ function initWander() {
   // dome). The UFO itself: Aaron, 2026-12-03: "we are traveling the
   // stars" — dome + disc, no surrounding circle, silver like the
   // snowflake brand mark (the .wander-pill-icon color in the page CSS
-  // matches .sigma-brand-mark's #e8eef6). Line weight matches the
-  // snowflake's fine strokes (1.2 — its spokes and satellite rings;
-  // Aaron, 2026-12-03: same style and look as the rest of the bar).
-  // The count is an SVG <text> in the disc (class wander-pill-count,
-  // so renderPill() finds it the same way it found the old span);
-  // the wide 32x24 viewBox keeps 1-, 2- and 3-digit counts legible
-  // inside the disc at pill size.
+  // matches .sigma-brand-mark's #e8eef6).
+  // The saucer is Aaron's OWN Corel vector, dropped in verbatim
+  // (2026-12-03: "no redraw") — his path, his proportions, his line
+  // weight (stroke-width 10 in his units, 0.64x his snowflake's
+  // 15.62), viewBox cropped to the saucer's bounding box in his
+  // original units (disc 537.12 wide = 1.258x his bar's 426.86
+  // height). The page CSS sizes it at that same proportion of the
+  // live bar. The count is an SVG <text> in the disc (class
+  // wander-pill-count, so renderPill() finds it the same way it
+  // found the old span), centered at the disc's optical center in
+  // his units; his disc is wide enough for 1-, 2- and 3-digit
+  // counts at that size.
   // The how-to card names it for sighted users; the aria-label
   // carries the name for everyone else.
-  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 10 a5 5 0 0 1 10 0"/><ellipse cx="16" cy="14.5" rx="14.5" ry="4.8"/><text class="wander-pill-count" x="16" y="14.5" text-anchor="middle" dominant-baseline="central" font-size="10" fill="currentColor" stroke="none"></text></svg>';
+  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="4593.63 844.52 549.12 278.6" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4984.13 950.94c108.41,12.91 185.54,41.54 138.58,78.65 -35.98,28.43 -102.06,22.77 -129.94,46.64 -51.59,44.19 -147.19,51.56 -208.78,26.95 -23.61,-9.44 -40.37,-32.48 -56.69,-37.5 -35.76,-11 -113.39,-12.29 -127.67,-56.98 10.41,-33.04 73.64,-52.26 153.28,-60.5 8.89,-45.48 73.54,-96.8 111.53,-97.67 34.04,-0.77 103.14,40.95 119.67,100.39z"/><text class="wander-pill-count" x="4868" y="1024" text-anchor="middle" dominant-baseline="central" font-size="97" fill="currentColor" stroke="none"></text></svg>';
 
   function renderPill() {
     if (!pillEl) return;
