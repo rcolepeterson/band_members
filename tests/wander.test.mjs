@@ -284,7 +284,8 @@ test('the pill is Aaron\'s own saucer vector with the count inside its disc, nam
   assert.match(icon, /34\.04,-0\.77 103\.14,40\.95 119\.67,100\.39z/, 'Aaron\'s saucer path, verbatim (close)');
   assert.match(icon, /viewBox="4593\.63 844\.52 549\.12 278\.6"/, 'viewBox cropped to the saucer bbox in Aaron\'s units');
   assert.match(icon, /stroke-width="10"/, 'Aaron\'s drawn line weight, in his units');
-  assert.match(icon, /<text class="wander-pill-count" x="4868" y="1024" text-anchor="middle"/, 'count renders inside the disc at its optical center');
+  assert.match(icon, /<text class="wander-pill-count" x="4868" y="1024" dy="0\.375em" text-anchor="middle"/, 'count renders inside the disc at its optical center (alphabetic baseline + dy, font-robust)');
+  assert.doesNotMatch(icon, /dominant-baseline/, 'no metric-dependent dominant-baseline — it drifted low on Aaron\'s phone');
   assert.doesNotMatch(icon, /<circle/, 'no porthole dots — the count replaced them');
   assert.doesNotMatch(icon, /<ellipse/, 'no redrawn disc — Aaron\'s path only');
   assert.doesNotMatch(WANDER_SRC, /<span class="wander-pill-count"/, 'no sibling count span beside the icon');
