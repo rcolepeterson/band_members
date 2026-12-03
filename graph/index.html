@@ -715,17 +715,36 @@ body {
 
 /* ---- Wander (visited-band trail + listen list) ----
    The pill is inserted by scripts/wander.mjs into the sigma hero's
-   search row (the page toolbar is hidden in sigma mode, so the hero
-   is the search-bar row a visitor actually sees). The panel is a
+   search-bar row, right of the burger: appended to .sigma-prompt
+   after the search form, with .wander-in-bar turning the prompt into
+   a row so the pill sits in the same line (the page toolbar is
+   hidden in sigma mode, so the hero is the search-bar row a visitor
+   actually sees). The form's own zones are untouched — the magnifier
+   stays immediately after the typed text. The panel is a
    fixed-centered glass card on the edit-person-panel pattern: the
    pill lives inside a transformed hero, so the panel must NOT be a
    hero descendant or position:fixed would anchor to the hero box.
    Band blue (#27b8ff) is the graph's band colour; gold stays members. */
-.wander-pill {
+#sigma-stage .sigma-prompt.wander-in-bar {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+#sigma-stage .sigma-prompt.wander-in-bar form {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Scoped past the explorer's "#stage .sigma-prompt button" rule, which
+   would otherwise shrink the pill to a 36px icon circle. */
+#sigma-stage .sigma-prompt button.wander-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  flex: none;
+  width: auto;
+  height: auto;
   min-height: 44px;
+  margin: 0;
   padding: 0 1rem;
   border-radius: 999px;
   border: 1px solid rgba(39, 184, 255, 0.45);
@@ -736,10 +755,21 @@ body {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
-.wander-pill:hover,
-.wander-pill:focus-visible {
+#sigma-stage .sigma-prompt button.wander-pill:hover,
+#sigma-stage .sigma-prompt button.wander-pill:focus-visible {
   border-color: rgba(39, 184, 255, 0.85);
   color: #fff;
+  background: rgba(9, 11, 17, 0.72);
+}
+.wander-pill-count { display: none; }
+/* Narrow screens: the full "Your wander · N" label would crush the
+   search field, so the pill keeps the dot + ticking count only (the
+   how-to card names it; the button's aria-label carries the words). */
+@media (max-width: 540px) {
+  .wander-pill-label { display: none; }
+  .wander-pill-count { display: inline; }
+  #sigma-stage .sigma-prompt.wander-in-bar { gap: 6px; }
+  #sigma-stage .sigma-prompt button.wander-pill { padding: 0 0.55rem; gap: 0.35rem; }
 }
 .wander-pill-dot {
   width: 9px;
@@ -910,55 +940,9 @@ body {
 .wander-clear-btn:hover,
 .wander-clear-btn:focus-visible { color: #fff; }
 .wander-feedback { font-size: 0.8rem; color: var(--color-text-muted); }
-/* First-visit intro card: same glass as the panel, gold edge, pinned to
-   the bottom so it never covers the hero or the search row. Dismissed
-   by its ×, any outside tap, or Escape — there is no backdrop. */
-.wander-intro {
-  position: fixed;
-  left: 50%;
-  bottom: 1rem;
-  transform: translateX(-50%);
-  width: min(430px, calc(100vw - 2rem));
-  padding: 0.9rem 1rem 0.85rem;
-  z-index: 460;
-  background: linear-gradient(180deg, rgba(214,239,251,0.18), rgba(148,183,209,0.08));
-  border: 1px solid rgba(255, 180, 84, 0.45);
-  border-radius: var(--radius-card); corner-shape: squircle;
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
-  box-shadow: 0 16px 34px rgba(0,0,0,0.4);
-  color: var(--color-text);
-}
-.wander-intro-close {
-  position: absolute;
-  top: 0.25rem;
-  right: 0.4rem;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: 1.4rem;
-  line-height: 1;
-  cursor: pointer;
-}
-.wander-intro-close:hover,
-.wander-intro-close:focus-visible { color: #fff; }
-.wander-intro-title {
-  font-size: 1rem;
-  font-weight: 700;
-  padding-right: 2.5rem;
-  margin-bottom: 0.3rem;
-}
-.wander-intro-copy {
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
-  margin: 0;
-}
 @media (max-width: 900px) {
   .wander-panel { width: calc(100vw - 1.7rem); }
   .wander-row-listen { font-size: 0.8rem; }
-  .wander-intro { width: calc(100vw - 1.7rem); }
 }
 
 /* Sign-up / signed-in UI inside the Add-your-band popover (PR 2:
