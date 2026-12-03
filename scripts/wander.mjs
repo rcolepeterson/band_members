@@ -1,4 +1,4 @@
-// Wander — a session trail of the bands you travelled to in the graph,
+// Wander — a session trail of the bands you visited in the graph,
 // turned into a listen list.
 //
 // Cole's idea (2026-12-02): wander band to band, then one button turns
@@ -8,9 +8,13 @@
 // honestly instead of hidden.
 //
 // How it hooks in (no sigma-explorer changes):
-//   - Travels arrive as `rbft:sigma-travel` (anchorId) on every travel
-//     path; the `rbft:sigma-select` that follows carries the node type,
-//     so only BAND anchors join the trail (person anchors are skipped).
+//   - Every band you touch joins the trail (Model 2, Aaron 2026-12-03):
+//     travels arrive as `rbft:sigma-travel` (anchorId) on every travel
+//     path, and `rbft:sigma-select` fires on every deliberate tap with
+//     the node type — so travelling to a band AND tapping one in place
+//     (including bands revealed by expanding a constellation) both
+//     count. Person/member taps and anchors are skipped. Bands you
+//     don't want can be deleted from the panel later.
 //   - Listen links reuse the band card's own data: the page hook
 //     `window.RBFT_BAND_LINKS_FOR` (bandLinksForNode) when it has the
 //     band, else the same /api/graph-card fetch the card bridge makes.
@@ -18,12 +22,15 @@
 //     this module for the session, and shared links carry plain band
 //     names in the URL (`?wander=Name1|Name2`).
 //   - The pill ("Your wander · N") is inserted into the sigma hero's
-//     search row once the explorer boots. In SVG-renderer mode there is
-//     no sigma hero and no travel events, so Wander simply stays off.
+//     search-bar row once the explorer boots — right of the burger, as
+//     a sibling of the search form, so the magnifier stays immediately
+//     after the typed text (Aaron, 2026-12-03). In SVG-renderer mode
+//     there is no sigma hero and no travel events, so Wander stays off.
 //   - The trail records automatically from the first travel — no tap
-//     needed to start. A first-visit intro card (once per browser,
-//     localStorage flag) explains that when a visitor first lands —
-//     sequenced after the page's own how-to card so the two never stack.
+//     needed to start. The explanation rides on the page's own
+//     first-visit guide (#graph-howto-popover) as one of its direction
+//     lines — one card, not a separate sequenced card (Aaron,
+//     2026-12-03) — so it inherits that card's seen behaviour.
 //
 // The pure helpers at the top are unit-tested (tests/wander.test.mjs);
 // the DOM wiring below only runs in a browser.
@@ -95,6 +102,22 @@ export function removeFromTrail(trail, key) {
   return list.filter(item => (item.id || item.name) !== key);
 }
 
+// A graph node row is a band only when its type says so — person/member
+// nodes never join the trail.
+export function isBandNode(node) {
+  return !!node && node.type === 'band';
+}
+
+// Model 2 (Aaron, 2026-12-03): a band tap joins the trail whether or
+// not it followed a travel — tapping a band in an expanded view is
+// how you collect bands you've never heard of to check out later.
+// `rbft:sigma-select` detail carries { id, type }; returns the band id
+// to record, or null for person/member taps and malformed details.
+export function wanderBandFromSelect(detail) {
+  if (!detail || !detail.id) return null;
+  return detail.type === 'band' ? detail.id : null;
+}
+
 // Shared-link format: ?wander=Name1|Name2 — plain band names (the
 // graph-card name fallback resolves them; city-suffixed display ids
 // would 404 there). Each name is percent-encoded so names containing
@@ -132,36 +155,14 @@ export function parseWanderParam(search) {
   }
 }
 
-// First-visit intro card (Aaron + Nova, 2026-12-02 voice call): explains
-// Wander once, when a visitor first lands on the graph. Copy is pinned
-// by tests. Shown once per browser — the localStorage flag is set when
-// the card is dismissed, so a visitor who leaves without reading it
-// still gets the explanation next time.
-export const WANDER_INTRO_SEEN_KEY = 'rbft-wander-intro-seen';
-export const WANDER_INTRO_TITLE = 'Your wander';
-export const WANDER_INTRO_COPY = "Wander the graph — every band you visit joins your trail. When you're ready, tap 'Your wander' up top and we'll turn your trail into a playlist.";
-
-export function wanderIntroSeen(storage) {
-  try {
-    return !!storage && storage.getItem(WANDER_INTRO_SEEN_KEY) === '1';
-  } catch (e) {
-    return false;
-  }
-}
-
-export function markWanderIntroSeen(storage) {
-  try {
-    if (storage) storage.setItem(WANDER_INTRO_SEEN_KEY, '1');
-  } catch (e) {}
-}
-
-// A shared-link landing already opens the panel with the sent list, so
-// the intro stays out of the way that visit (flag untouched — a later
-// plain visit still gets the explanation).
-export function shouldShowWanderIntro(storage, opts) {
-  if (opts && opts.seededFromLink) return false;
-  return !wanderIntroSeen(storage);
-}
+// Wander directions ride on the page's own first-visit guide
+// (#graph-howto-popover) as one of its direction lines — one card, not
+// a separate sequenced card (Aaron, 2026-12-03). The line is appended
+// to the card's list when Wander activates, so it inherits the card's
+// styling and its existing seen behaviour (shows on arrival until
+// "Don't show this again"; reopenable from the footer link). Copy is
+// pinned by tests.
+export const WANDER_HOWTO_COPY = "Your wander: every band you visit joins your trail. Tap 'Your wander' up top to turn it into a playlist.";
 
 // ---------------------------------------------------------------------------
 // Browser wiring
@@ -181,8 +182,6 @@ function initWander() {
   let pendingTimer = null;
   let panelOpen = false;
   let seededFromLink = false;
-  let introEl = null;
-  let introDismissed = false;
 
   // --- node lookup ---------------------------------------------------------
   // The page master (local mode, or governor's view-local master) and the
@@ -203,10 +202,6 @@ function initWander() {
       if (hit) return hit;
     }
     return null;
-  }
-
-  function nodeIsBand(node) {
-    return !!node && node.type === 'band';
   }
 
   function recordBand(id, node) {
@@ -230,7 +225,7 @@ function initWander() {
     if (!pendingAnchor) return true;
     const node = lookupNode(pendingAnchor);
     if (!node) return false;
-    if (nodeIsBand(node)) recordBand(pendingAnchor, node);
+    if (isBandNode(node)) recordBand(pendingAnchor, node);
     pendingAnchor = null;
     return true;
   }
@@ -240,6 +235,9 @@ function initWander() {
   // dispatches rbft:sigma-select with the node type. The reset path
   // dispatches travel with NO following select, so a lookup (immediate +
   // one delayed retry for the async governor go-home) covers that case.
+  // Model 2 (Aaron, 2026-12-03): a band select records the band even
+  // when no travel preceded it — tapping a band in an expanded view
+  // collects it for the playlist. Person selects never record.
   window.addEventListener('rbft:sigma-travel', (event) => {
     const anchorId = event && event.detail && event.detail.anchorId;
     if (!anchorId) return;
@@ -254,10 +252,16 @@ function initWander() {
 
   window.addEventListener('rbft:sigma-select', (event) => {
     const detail = event && event.detail;
-    if (!detail || !pendingAnchor || detail.id !== pendingAnchor) return;
-    if (detail.type === 'band') recordBand(detail.id);
-    pendingAnchor = null;
-    if (pendingTimer) window.clearTimeout(pendingTimer);
+    const bandId = wanderBandFromSelect(detail);
+    if (bandId) recordBand(bandId);
+    // A select matching the pending travel anchor retires the pending
+    // lookup (the band is recorded above; a person anchor resolves to
+    // "not a band" and is dropped). A select for any other node leaves
+    // the pending travel alone — its lookup/retry still runs.
+    if (pendingAnchor && detail && detail.id === pendingAnchor) {
+      pendingAnchor = null;
+      if (pendingTimer) window.clearTimeout(pendingTimer);
+    }
   });
 
   // Landing anchor: the band you open on is wander stop #1. Governor
@@ -272,7 +276,7 @@ function initWander() {
     const node = lookupNode(anchorId);
     if (!node) return false;
     landingSeeded = true;
-    if (nodeIsBand(node)) recordBand(anchorId, node);
+    if (isBandNode(node)) recordBand(anchorId, node);
     return true;
   }
   window.addEventListener('rbft:governor-view-ready', (event) => {
@@ -300,15 +304,24 @@ function initWander() {
   }
 
   // --- pill ----------------------------------------------------------------
+  // The pill lives in the search-bar row, right of the burger: it is
+  // appended to .sigma-prompt after the search form, and the
+  // .wander-in-bar class turns the prompt into a row (form flexes, pill
+  // sits at its right end). The form's own zones are untouched, so the
+  // magnifier stays immediately after the typed text (Aaron,
+  // 2026-12-03). At narrow widths CSS swaps the full label for the dot
+  // + count alone, so the input keeps usable room.
   function renderPill() {
     if (!pillEl) return;
     const label = pillEl.querySelector('.wander-pill-label');
     if (label) label.textContent = wanderPillText(trail.length);
+    const count = pillEl.querySelector('.wander-pill-count');
+    if (count) count.textContent = `${trail.length}`;
     pillEl.setAttribute('aria-label', `Open your wander list, ${trail.length} band${trail.length === 1 ? '' : 's'} visited`);
   }
 
-  function insertPill(hero) {
-    if (pillEl || !hero) return;
+  function insertPill(prompt) {
+    if (pillEl || !prompt) return;
     pillEl = document.createElement('button');
     pillEl.type = 'button';
     pillEl.className = 'wander-pill';
@@ -316,21 +329,22 @@ function initWander() {
     pillEl.setAttribute('aria-haspopup', 'dialog');
     pillEl.setAttribute('aria-expanded', 'false');
     pillEl.setAttribute('aria-controls', 'wander-panel');
-    pillEl.innerHTML = '<span class="wander-pill-dot" aria-hidden="true"></span><span class="wander-pill-label"></span>';
+    pillEl.innerHTML = '<span class="wander-pill-dot" aria-hidden="true"></span><span class="wander-pill-label"></span><span class="wander-pill-count" aria-hidden="true"></span>';
     pillEl.addEventListener('click', () => {
       if (panelOpen) closePanel(); else openPanel();
     });
-    hero.appendChild(pillEl);
+    prompt.classList.add('wander-in-bar');
+    prompt.appendChild(pillEl);
     renderPill();
+    addHowtoDirection();
     if (seededFromLink) openPanel();
-    showIntro();
   }
 
   function watchForHero() {
-    const hero = document.querySelector('.sigma-hero');
-    if (hero) { insertPill(hero); return; }
+    const prompt = document.querySelector('.sigma-prompt');
+    if (prompt) { insertPill(prompt); return; }
     const observer = new MutationObserver(() => {
-      const found = document.querySelector('.sigma-hero');
+      const found = document.querySelector('.sigma-prompt');
       if (found) {
         observer.disconnect();
         insertPill(found);
@@ -340,6 +354,20 @@ function initWander() {
     // SVG-renderer mode never builds a sigma hero; stop watching after a
     // generous window so the observer doesn't live forever.
     window.setTimeout(() => observer.disconnect(), 30000);
+  }
+
+  // --- directions on the how-to card ---------------------------------------
+  // One more line in the page's own first-visit guide, styled by the
+  // card itself. Added only when Wander activates (sigma mode), so the
+  // SVG renderer never describes a pill it doesn't have. The card's
+  // seen behaviour is the page's own — nothing Wander-specific to store.
+  function addHowtoDirection() {
+    const list = document.querySelector('#graph-howto-popover .graph-howto-card ul');
+    if (!list || list.querySelector('.wander-howto-item')) return;
+    const item = document.createElement('li');
+    item.className = 'wander-howto-item';
+    item.textContent = WANDER_HOWTO_COPY;
+    list.appendChild(item);
   }
 
   // --- panel ---------------------------------------------------------------
@@ -361,7 +389,7 @@ function initWander() {
     panelEl.innerHTML = `
       <button class="wander-panel-close" type="button" aria-label="Close your wander">&times;</button>
       <div class="wander-panel-title">Your wander</div>
-      <p class="wander-panel-copy">The bands you travelled to this session, in order. Tap a name to jump back to it; tap a listen link to hear them.</p>
+      <p class="wander-panel-copy">The bands you visited this session, in order. Tap a name to jump back to it; tap a listen link to hear them.</p>
       <div class="wander-rows" id="wander-rows"></div>
       <div class="wander-panel-footer">
         <label class="wander-share-label" for="wander-share-url">Share this wander</label>
@@ -514,7 +542,7 @@ function initWander() {
     if (!trail.length) {
       const empty = document.createElement('p');
       empty.className = 'wander-empty';
-      empty.textContent = 'No bands yet — travel to a band and it lands here.';
+      empty.textContent = 'No bands yet — tap a band and it lands here.';
       rowsEl.appendChild(empty);
       return;
     }
@@ -576,68 +604,6 @@ function initWander() {
           listenEl.appendChild(gap);
         }
       });
-    }
-  }
-
-  // --- first-visit intro ---------------------------------------------------
-  // A small glass card at the bottom of the screen, shown once per
-  // browser. It never blocks the graph: there is no backdrop, and any
-  // tap outside it (or Escape, or its ×) dismisses it — the tap that
-  // dismisses still lands on whatever was tapped.
-  //
-  // Sequenced after the page's own first-visit guide (#graph-howto-
-  // popover): while that card is up, the intro waits. Two stacked
-  // intros would bury this one under the how-to backdrop (and its
-  // outside-tap dismissal would eat the tap meant for "Got it"), so
-  // the intro appears only once the how-to is dismissed — or right
-  // away when the how-to isn't showing.
-  function showIntro() {
-    if (introEl || introDismissed) return;
-    if (!shouldShowWanderIntro(window.localStorage, { seededFromLink })) return;
-    const howto = document.getElementById('graph-howto-popover');
-    if (howto && !howto.hidden) {
-      const observer = new MutationObserver(() => {
-        if (howto.hidden) {
-          observer.disconnect();
-          showIntro();
-        }
-      });
-      observer.observe(howto, { attributes: true, attributeFilter: ['hidden'] });
-      return;
-    }
-    introEl = document.createElement('div');
-    introEl.className = 'wander-intro';
-    introEl.id = 'wander-intro';
-    introEl.setAttribute('role', 'note');
-    introEl.setAttribute('aria-label', 'About your wander');
-    introEl.innerHTML = `
-      <button class="wander-intro-close" type="button" aria-label="Dismiss wander intro">&times;</button>
-      <div class="wander-intro-title"></div>
-      <p class="wander-intro-copy"></p>`;
-    introEl.querySelector('.wander-intro-title').textContent = WANDER_INTRO_TITLE;
-    introEl.querySelector('.wander-intro-copy').textContent = WANDER_INTRO_COPY;
-    introEl.querySelector('.wander-intro-close').addEventListener('click', dismissIntro);
-    document.body.appendChild(introEl);
-    document.addEventListener('pointerdown', introOutsideTap, true);
-    document.addEventListener('keydown', introEscape);
-  }
-
-  function introOutsideTap(event) {
-    if (introEl && !introEl.contains(event.target)) dismissIntro();
-  }
-
-  function introEscape(event) {
-    if (event.key === 'Escape') dismissIntro();
-  }
-
-  function dismissIntro() {
-    introDismissed = true;
-    markWanderIntroSeen(window.localStorage);
-    document.removeEventListener('pointerdown', introOutsideTap, true);
-    document.removeEventListener('keydown', introEscape);
-    if (introEl) {
-      introEl.remove();
-      introEl = null;
     }
   }
 
