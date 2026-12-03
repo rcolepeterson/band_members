@@ -30,7 +30,6 @@ import {
   WANDER_TRAIL_MAX,
   pickListenLink,
   wanderListenLabel,
-  wanderPillText,
   addToTrail,
   removeFromTrail,
   isBandNode,
@@ -82,11 +81,6 @@ test('listen labels: Spotify reads plain, substitutions name what we have', () =
   assert.equal(wanderListenLabel({ platform: 'apple_music', url: 'u' }), "No Spotify — here's their Apple Music");
   assert.equal(wanderListenLabel({ platform: 'bandcamp', url: 'u' }), "No Spotify — here's their Bandcamp");
   assert.equal(wanderListenLabel(null), 'No streaming link yet');
-});
-
-test('pill text carries the trail count', () => {
-  assert.equal(wanderPillText(0), 'Your wander · 0');
-  assert.equal(wanderPillText(5), 'Your wander · 5');
 });
 
 // --- trail behaviour --------------------------------------------------------
@@ -255,22 +249,49 @@ test('Wander CSS keeps the 12px text floor', () => {
   }
 });
 
-test('the pill sits in the search-bar row, right of the burger', () => {
-  // The module appends the pill to .sigma-prompt (after the form, whose
-  // last zone is the burger) and flags the prompt as a row.
-  assert.match(WANDER_SRC, /querySelector\('\.sigma-prompt'\)/, 'pill targets the search-bar row');
-  assert.match(WANDER_SRC, /classList\.add\('wander-in-bar'\)/, 'prompt becomes a row');
-  const rowAt = INDEX_HTML.indexOf('.sigma-prompt.wander-in-bar {');
-  assert.ok(rowAt !== -1, 'in-bar row CSS exists');
-  const rowRule = INDEX_HTML.slice(rowAt, INDEX_HTML.indexOf('}', rowAt));
-  assert.match(rowRule, /flex-direction:\s*row/, 'prompt lays out as a row');
-  const formAt = INDEX_HTML.indexOf('.sigma-prompt.wander-in-bar form {');
-  assert.ok(formAt !== -1, 'in-bar form CSS exists');
-  const formRule = INDEX_HTML.slice(formAt, INDEX_HTML.indexOf('}', formAt));
-  assert.match(formRule, /min-width:\s*0/, 'form can shrink without blowing out the row');
+test('the pill sits inside the search pill, right of the burger', () => {
+  // Aaron, 2026-12-03: v4 landed the pill OUTSIDE the search pill
+  // ("SO close") — it belongs inside the form, as its last zone.
+  assert.match(WANDER_SRC, /querySelector\('\.sigma-prompt form'\)/, 'pill targets the search form itself');
+  assert.match(WANDER_SRC, /querySelector\('\.sigma-menu-toggle'\)/, 'pill anchors on the burger');
+  assert.match(WANDER_SRC, /burger\.after\(pillEl\)/, 'pill inserts right of the burger, inside the form');
+  // A bare <button> inside a form defaults to submit — the pill must
+  // never run a search when tapped.
+  assert.match(WANDER_SRC, /pillEl\.type = 'button'/, 'pill never submits the search form');
+  // The old outside-the-pill row layout is gone from module and CSS.
+  assert.doesNotMatch(WANDER_SRC, /wander-in-bar/, 'module no longer flags the prompt as a row');
+  assert.doesNotMatch(INDEX_HTML, /wander-in-bar/, 'page carries no in-bar row CSS');
 });
 
-test('pill CSS keeps a 44px tap target in the bar', () => {
+test('the pill is a UFO icon plus count, named by aria-label', () => {
+  // Aaron, 2026-12-03: an icon takes way less space than a text label,
+  // at every width — no phone/desktop label split. The icon is a UFO
+  // (dome + disc + portholes), NO surrounding circle, silver like the
+  // snowflake brand mark (.sigma-brand-mark #e8eef6).
+  assert.match(WANDER_SRC, /class="wander-pill-icon"/, 'pill carries the UFO icon');
+  const iconMatch = WANDER_SRC.match(/WANDER_PILL_ICON = '([^']+)'/);
+  assert.ok(iconMatch, 'icon constant exists');
+  const icon = iconMatch[1];
+  assert.match(icon, /<ellipse cx="12" cy="13\.5" rx="9"/, 'icon has the saucer disc');
+  assert.match(icon, /<path d="M8 10\.5 a4 4 0 0 1 8 0"\/>/, 'icon has the dome');
+  // Aaron, 2026-12-03: lighter line weight to match the snowflake
+  // brand mark's fine strokes (1.2 — its spokes and satellite rings),
+  // same style and look as the rest of the search bar.
+  assert.match(icon, /stroke-width="1\.2"/, 'icon line weight matches the snowflake fine strokes');
+  assert.doesNotMatch(icon, /r="10"/, 'no surrounding circle around the UFO');
+  assert.doesNotMatch(WANDER_SRC, /stickman|stick figure/, 'the stickman is gone');
+  assert.match(WANDER_SRC, /setAttribute\('aria-label', 'Your wander'\)/, 'aria-label names the button');
+  assert.doesNotMatch(WANDER_SRC, /wander-pill-label/, 'no text label span remains');
+  assert.doesNotMatch(WANDER_SRC, /wanderPillText/, 'no pill-text helper remains');
+  assert.doesNotMatch(INDEX_HTML, /\.wander-pill-label/, 'no label CSS remains');
+  assert.doesNotMatch(INDEX_HTML, /\.wander-pill-count \{ display: none/, 'count shows at every width');
+  const iconAt = INDEX_HTML.indexOf('.wander-pill-icon {');
+  assert.ok(iconAt !== -1, 'icon CSS exists');
+  const iconRule = INDEX_HTML.slice(iconAt, INDEX_HTML.indexOf('}', iconAt));
+  assert.match(iconRule, /color:\s*#e8eef6/, 'icon is silver like the snowflake brand mark');
+});
+
+test('pill CSS keeps a 44px tap target inside the search pill', () => {
   const start = INDEX_HTML.indexOf('button.wander-pill {');
   assert.ok(start !== -1, 'pill CSS exists');
   const pillRule = INDEX_HTML.slice(start, INDEX_HTML.indexOf('}', start));
