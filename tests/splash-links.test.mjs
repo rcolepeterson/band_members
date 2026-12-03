@@ -10,6 +10,9 @@
 // copy, and that each description matches the fallback list copy
 // word-for-word (each string must occur at least twice: node data
 // attribute + fallback row), so the two can never drift apart.
+// V3 (2026-12-03): full-screen stars, no header or footer bars —
+// the title floats over the sky (sky-title), the follow strip and
+// footer are gone. Negative pins keep the bars from creeping back.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -115,6 +118,21 @@ test('every sky node carries popover copy matching the fallback list', () => {
       `Expected popover copy to match fallback copy (found ${occurrences}x): ${desc.slice(0, 40)}…`
     );
   }
+});
+
+test('V3: no header or footer bars — title floats over the sky', () => {
+  assert.ok(!SPLASH.includes('class="topbar"'), 'Header bar markup must stay gone (V3).');
+  assert.ok(!SPLASH.includes('class="follow-strip"'), 'Follow strip markup must stay gone (V3).');
+  assert.ok(!SPLASH.includes('<footer'), 'Footer markup must stay gone (V3).');
+  assert.ok(SPLASH.includes('class="sky-title"'), 'Expected the floating sky title.');
+  assert.ok(
+    SPLASH.includes('html.sky-live .sky-title'),
+    'Expected the title to float over the live sky.'
+  );
+  assert.ok(
+    SPLASH.includes('html.sky-live .sky-hero'),
+    'Expected the full-viewport sky rule.'
+  );
 });
 
 test('splash sky hero and soundtrack anchors are present', () => {
