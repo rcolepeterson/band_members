@@ -306,16 +306,22 @@ function initWander() {
   // pill), as its last zone, right of the burger (Aaron, 2026-12-03:
   // v4 landed it outside the search pill — "SO close"). The form's
   // other zones are untouched, so the magnifier stays immediately
-  // after the typed text. The button is icon + count at every width:
-  // a UFO (Aaron, 2026-12-03: "we are traveling the stars") — dome,
-  // disc, porthole dots, no surrounding circle, silver like the
+  // after the typed text. The button is the saucer with the trail
+  // count INSIDE its disc (Aaron's own artwork, 2026-12-03: wide flat
+  // saucer, dome on top, the number centered in the disc below the
+  // dome). The UFO itself: Aaron, 2026-12-03: "we are traveling the
+  // stars" — dome + disc, no surrounding circle, silver like the
   // snowflake brand mark (the .wander-pill-icon color in the page CSS
   // matches .sigma-brand-mark's #e8eef6). Line weight matches the
   // snowflake's fine strokes (1.2 — its spokes and satellite rings;
   // Aaron, 2026-12-03: same style and look as the rest of the bar).
+  // The count is an SVG <text> in the disc (class wander-pill-count,
+  // so renderPill() finds it the same way it found the old span);
+  // the wide 32x24 viewBox keeps 1-, 2- and 3-digit counts legible
+  // inside the disc at pill size.
   // The how-to card names it for sighted users; the aria-label
   // carries the name for everyone else.
-  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5 a4 4 0 0 1 8 0"/><ellipse cx="12" cy="13.5" rx="9" ry="3.2"/><circle cx="7.5" cy="13.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.2" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="13.5" r="1" fill="currentColor" stroke="none"/></svg>';
+  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 10 a5 5 0 0 1 10 0"/><ellipse cx="16" cy="14.5" rx="14.5" ry="4.8"/><text class="wander-pill-count" x="16" y="14.5" text-anchor="middle" dominant-baseline="central" font-size="10" fill="currentColor" stroke="none"></text></svg>';
 
   function renderPill() {
     if (!pillEl) return;
@@ -336,7 +342,7 @@ function initWander() {
     pillEl.setAttribute('aria-haspopup', 'dialog');
     pillEl.setAttribute('aria-expanded', 'false');
     pillEl.setAttribute('aria-controls', 'wander-panel');
-    pillEl.innerHTML = `${WANDER_PILL_ICON}<span class="wander-pill-count" aria-hidden="true"></span>`;
+    pillEl.innerHTML = WANDER_PILL_ICON;
     pillEl.addEventListener('click', () => {
       if (panelOpen) closePanel(); else openPanel();
     });
