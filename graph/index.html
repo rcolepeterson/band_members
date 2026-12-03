@@ -767,15 +767,17 @@ body {
   background: rgba(9, 11, 17, 0.72);
 }
 .wander-pill-icon {
-  width: 16px;
-  height: 16px;
+  /* Wide flat saucer (32x24 viewBox) with the count inside the disc —
+     rendered 27x20 so the number stays legible at pill size. */
+  width: 27px;
+  height: 20px;
   flex: none;
   display: block;
   /* Silver like the snowflake brand mark (.sigma-brand-mark #e8eef6) —
      Aaron, 2026-12-03: the UFO is all white/silver, not band blue. */
   color: #e8eef6;
 }
-.wander-pill-count { font-variant-numeric: tabular-nums; }
+.wander-pill-count { font-variant-numeric: tabular-nums; font-weight: 600; }
 .wander-backdrop {
   position: fixed;
   inset: 0;
