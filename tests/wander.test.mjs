@@ -8,11 +8,14 @@
 //      with no listen badge reads "No streaming link yet".
 //   3. The share-link round trip (?wander=Name1|Name2), including band
 //      names that contain the separator or an ampersand.
-//   4. The first-visit intro card copy + its once-per-browser flag
-//      (Aaron + Nova, 2026-12-02 voice call): the card explains Wander
-//      on first landing, is dismissible, and never comes back once
-//      dismissed. Auto-start is the rule — no tap needed to begin
-//      recording the trail.
+//   4. The how-to-card direction copy (Aaron, 2026-12-03): Wander is
+//      explained as one line on the page's own first-visit guide —
+//      one card, not a separate sequenced card. Auto-start is the
+//      rule — no tap needed to begin recording the trail.
+//   5. The Model 2 trail rule (Aaron, 2026-12-03): every band tap
+//      joins the trail — travelling to a band AND tapping one in
+//      place (including bands revealed by expanding a constellation).
+//      Person/member taps never count; repeat taps dedupe.
 // Plus structural guards: the module tag loads after the explorer, the
 // page hook exists, and the Wander CSS keeps the 12px text floor.
 
@@ -30,18 +33,16 @@ import {
   wanderPillText,
   addToTrail,
   removeFromTrail,
+  isBandNode,
+  wanderBandFromSelect,
   buildWanderShareUrl,
   parseWanderParam,
-  WANDER_INTRO_SEEN_KEY,
-  WANDER_INTRO_TITLE,
-  WANDER_INTRO_COPY,
-  wanderIntroSeen,
-  markWanderIntroSeen,
-  shouldShowWanderIntro,
+  WANDER_HOWTO_COPY,
 } from '../scripts/wander.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML = readFileSync(join(__dirname, '..', 'graph', 'index.html'), 'utf8');
+const WANDER_SRC = readFileSync(join(__dirname, '..', 'scripts', 'wander.mjs'), 'utf8');
 
 // --- priority order ---------------------------------------------------------
 
@@ -122,6 +123,64 @@ test('removeFromTrail drops one band and keeps the rest in order', () => {
   assert.deepEqual(removeFromTrail(trail, 'missing').map(t => t.id), ['A', 'B', 'C']);
 });
 
+// --- Model 2 trail rule (Aaron, 2026-12-03) -----------------------------------
+// The handler records wanderBandFromSelect(detail) through addToTrail;
+// these pins compose the helpers the same way so the rule itself is
+// covered, and a structural guard keeps the handler from regrowing a
+// "must follow a travel" gate.
+
+function recordSelect(trail, detail) {
+  const bandId = wanderBandFromSelect(detail);
+  return bandId ? addToTrail(trail, { id: bandId, name: bandId }) : trail;
+}
+
+test('Model 2: a band tap without any travel joins the trail', () => {
+  // Aaron's scenario: expand Mammoth, tap a band never heard of.
+  let trail = [];
+  trail = recordSelect(trail, { id: 'Electric Son', type: 'band' });
+  assert.deepEqual(trail.map(t => t.id), ['Electric Son']);
+});
+
+test('Model 2: person/member taps never join the trail', () => {
+  let trail = [];
+  trail = recordSelect(trail, { id: 'Some Singer', type: 'member' });
+  trail = recordSelect(trail, { id: 'Some Drummer', type: 'person' });
+  trail = recordSelect(trail, { id: 'No Type' });
+  trail = recordSelect(trail, null);
+  trail = recordSelect(trail, undefined);
+  assert.deepEqual(trail, []);
+});
+
+test('Model 2: repeat taps on the same band dedupe, order is first-visit', () => {
+  let trail = [];
+  trail = recordSelect(trail, { id: 'Mammoth', type: 'band' });
+  trail = recordSelect(trail, { id: 'Electric Son', type: 'band' });
+  trail = recordSelect(trail, { id: 'Mammoth', type: 'band' });
+  trail = recordSelect(trail, { id: 'Electric Son', type: 'band' });
+  assert.deepEqual(trail.map(t => t.id), ['Mammoth', 'Electric Son']);
+});
+
+test('Model 2: search-travel still counts (travel anchors gate on band nodes)', () => {
+  // The travel path records the anchor only when its node is a band.
+  assert.equal(isBandNode({ id: 'Mammoth', type: 'band' }), true);
+  assert.equal(isBandNode({ id: 'Some Singer', type: 'member' }), false);
+  assert.equal(isBandNode(null), false);
+  assert.equal(isBandNode(undefined), false);
+  assert.equal(isBandNode({ id: 'Mystery' }), false);
+  // And the travel listener is still wired to the pending-anchor record.
+  assert.match(WANDER_SRC, /addEventListener\('rbft:sigma-travel'/, 'travel listener exists');
+  assert.match(WANDER_SRC, /tryRecordPending\(\)/, 'travel path still records via lookup');
+});
+
+test('Model 2: the select handler records without requiring a preceding travel', () => {
+  assert.match(WANDER_SRC, /wanderBandFromSelect\(detail\)/, 'handler uses the Model 2 decision helper');
+  assert.doesNotMatch(
+    WANDER_SRC,
+    /!pendingAnchor \|\| detail\.id !== pendingAnchor/,
+    'the old travel-first gate is gone'
+  );
+});
+
 // --- share-link round trip ----------------------------------------------------
 
 test('share URL carries plain band names in the wander param', () => {
@@ -144,51 +203,24 @@ test('empty trail builds the bare graph URL; missing param parses empty', () => 
   assert.deepEqual(parseWanderParam('?wander='), []);
 });
 
-// --- first-visit intro (copy pinned verbatim, once per browser) ---------------
+// --- directions on the how-to card (copy pinned verbatim) --------------------
 
-function fakeStorage() {
-  const map = new Map();
-  return {
-    getItem: key => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-  };
-}
-
-test('intro copy is pinned verbatim', () => {
-  assert.equal(WANDER_INTRO_TITLE, 'Your wander');
+test('how-to direction copy is pinned verbatim', () => {
   assert.equal(
-    WANDER_INTRO_COPY,
-    "Wander the graph — every band you visit joins your trail. When you're ready, tap 'Your wander' up top and we'll turn your trail into a playlist."
+    WANDER_HOWTO_COPY,
+    "Your wander: every band you visit joins your trail. Tap 'Your wander' up top to turn it into a playlist."
   );
 });
 
-test('intro shows on first visit and never again after dismissal', () => {
-  const storage = fakeStorage();
-  assert.equal(wanderIntroSeen(storage), false);
-  assert.equal(shouldShowWanderIntro(storage), true);
-  markWanderIntroSeen(storage);
-  assert.equal(storage.getItem(WANDER_INTRO_SEEN_KEY), '1');
-  assert.equal(wanderIntroSeen(storage), true);
-  assert.equal(shouldShowWanderIntro(storage), false);
+test('the module appends the direction to the how-to card list', () => {
+  assert.match(WANDER_SRC, /#graph-howto-popover \.graph-howto-card ul/, 'targets the how-to card list');
+  assert.match(WANDER_SRC, /wander-howto-item/, 'marks the injected line so it is added once');
+  assert.match(INDEX_HTML, /id="graph-howto-popover"/, 'the how-to card exists on the page');
 });
 
-test('intro stays out of the way on a shared-link landing, flag untouched', () => {
-  const storage = fakeStorage();
-  assert.equal(shouldShowWanderIntro(storage, { seededFromLink: true }), false);
-  assert.equal(wanderIntroSeen(storage), false);
-  assert.equal(shouldShowWanderIntro(storage, { seededFromLink: false }), true);
-});
-
-test('intro flag helpers survive missing or throwing storage', () => {
-  const broken = {
-    getItem: () => { throw new Error('blocked'); },
-    setItem: () => { throw new Error('blocked'); },
-  };
-  assert.equal(wanderIntroSeen(broken), false);
-  assert.equal(wanderIntroSeen(null), false);
-  assert.equal(wanderIntroSeen(undefined), false);
-  assert.doesNotThrow(() => markWanderIntroSeen(broken));
-  assert.doesNotThrow(() => markWanderIntroSeen(null));
+test('no standalone intro card remains', () => {
+  assert.doesNotMatch(WANDER_SRC, /wander-intro/, 'module builds no intro card');
+  assert.doesNotMatch(INDEX_HTML, /\.wander-intro/, 'page carries no intro card CSS');
 });
 
 // --- structural guards --------------------------------------------------------
@@ -207,10 +239,10 @@ test('the page exposes the band-links hook Wander reuses', () => {
 });
 
 test('Wander CSS keeps the 12px text floor', () => {
-  const start = INDEX_HTML.indexOf('.wander-pill {');
+  const start = INDEX_HTML.indexOf('button.wander-pill {');
   assert.ok(start !== -1, 'wander CSS block exists');
   // Bound the slice at the next section comment so the whole Wander
-  // block (pill, panel, intro card, 900px media query) is covered and
+  // block (in-bar pill, panel, media queries) is covered and
   // unrelated CSS can't leak in.
   const endAt = INDEX_HTML.indexOf('/* Sign-up / signed-in UI', start);
   assert.ok(endAt !== -1, 'wander CSS block is complete');
@@ -223,12 +255,24 @@ test('Wander CSS keeps the 12px text floor', () => {
   }
 });
 
-test('intro card CSS exists with a 44px dismiss target', () => {
-  const start = INDEX_HTML.indexOf('.wander-intro {');
-  assert.ok(start !== -1, 'intro card CSS exists');
-  const closeAt = INDEX_HTML.indexOf('.wander-intro-close {', start);
-  assert.ok(closeAt !== -1, 'intro close-button CSS exists');
-  const closeRule = INDEX_HTML.slice(closeAt, INDEX_HTML.indexOf('}', closeAt));
-  assert.match(closeRule, /width:\s*44px/, 'intro close target is 44px wide');
-  assert.match(closeRule, /height:\s*44px/, 'intro close target is 44px tall');
+test('the pill sits in the search-bar row, right of the burger', () => {
+  // The module appends the pill to .sigma-prompt (after the form, whose
+  // last zone is the burger) and flags the prompt as a row.
+  assert.match(WANDER_SRC, /querySelector\('\.sigma-prompt'\)/, 'pill targets the search-bar row');
+  assert.match(WANDER_SRC, /classList\.add\('wander-in-bar'\)/, 'prompt becomes a row');
+  const rowAt = INDEX_HTML.indexOf('.sigma-prompt.wander-in-bar {');
+  assert.ok(rowAt !== -1, 'in-bar row CSS exists');
+  const rowRule = INDEX_HTML.slice(rowAt, INDEX_HTML.indexOf('}', rowAt));
+  assert.match(rowRule, /flex-direction:\s*row/, 'prompt lays out as a row');
+  const formAt = INDEX_HTML.indexOf('.sigma-prompt.wander-in-bar form {');
+  assert.ok(formAt !== -1, 'in-bar form CSS exists');
+  const formRule = INDEX_HTML.slice(formAt, INDEX_HTML.indexOf('}', formAt));
+  assert.match(formRule, /min-width:\s*0/, 'form can shrink without blowing out the row');
+});
+
+test('pill CSS keeps a 44px tap target in the bar', () => {
+  const start = INDEX_HTML.indexOf('button.wander-pill {');
+  assert.ok(start !== -1, 'pill CSS exists');
+  const pillRule = INDEX_HTML.slice(start, INDEX_HTML.indexOf('}', start));
+  assert.match(pillRule, /min-height:\s*44px/, 'pill target is at least 44px tall');
 });
