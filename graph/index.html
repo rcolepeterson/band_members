@@ -713,6 +713,254 @@ body {
   }
 }
 
+/* ---- Wander (visited-band trail + listen list) ----
+   The pill is inserted by scripts/wander.mjs into the sigma hero's
+   search row (the page toolbar is hidden in sigma mode, so the hero
+   is the search-bar row a visitor actually sees). The panel is a
+   fixed-centered glass card on the edit-person-panel pattern: the
+   pill lives inside a transformed hero, so the panel must NOT be a
+   hero descendant or position:fixed would anchor to the hero box.
+   Band blue (#27b8ff) is the graph's band colour; gold stays members. */
+.wander-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(39, 184, 255, 0.45);
+  background: rgba(9, 11, 17, 0.72);
+  color: var(--color-text);
+  font-size: 0.9rem;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.wander-pill:hover,
+.wander-pill:focus-visible {
+  border-color: rgba(39, 184, 255, 0.85);
+  color: #fff;
+}
+.wander-pill-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #27b8ff;
+  box-shadow: 0 0 8px rgba(39, 184, 255, 0.9);
+  flex: none;
+}
+.wander-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 6, 10, 0.55);
+  z-index: 470;
+}
+.wander-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(430px, calc(100vw - 2rem));
+  max-height: min(85vh, 640px);
+  overflow-y: auto;
+  padding: 1.15rem 1.15rem 1rem;
+  z-index: 480;
+  background: linear-gradient(180deg, rgba(214,239,251,0.18), rgba(148,183,209,0.08));
+  border: 1px solid rgba(225, 244, 255, 0.24);
+  border-radius: var(--radius-card); corner-shape: squircle;
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  box-shadow: 0 16px 34px rgba(0,0,0,0.4);
+  color: var(--color-text);
+}
+.wander-panel-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.55rem;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.wander-panel-close:hover,
+.wander-panel-close:focus-visible { color: #fff; }
+.wander-panel-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  padding-right: 2.5rem;
+  margin-bottom: 0.35rem;
+}
+.wander-panel-copy {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin: 0 0 0.8rem;
+}
+.wander-rows { display: flex; flex-direction: column; }
+.wander-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid rgba(225, 244, 255, 0.14);
+}
+.wander-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+.wander-row-name:hover,
+.wander-row-name:focus-visible { color: #27b8ff; }
+.wander-row-listen {
+  flex: none;
+  max-width: 48%;
+  text-align: right;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+.wander-listen-link {
+  color: #27b8ff;
+  text-decoration: none;
+}
+.wander-listen-link:hover,
+.wander-listen-link:focus-visible { text-decoration: underline; }
+.wander-gap-label { color: var(--color-text-muted); }
+.wander-row-remove {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.wander-row-remove:hover,
+.wander-row-remove:focus-visible { color: #fff; }
+.wander-empty {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  margin: 0.4rem 0 0.2rem;
+}
+.wander-panel-footer {
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(225, 244, 255, 0.14);
+}
+.wander-share-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  margin-bottom: 0.35rem;
+}
+.wander-share-row { display: flex; gap: 0.5rem; }
+.wander-share-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  background: rgba(7,12,18,0.55);
+  border: 1px solid rgba(225, 244, 255, 0.24);
+  border-radius: var(--radius-control); corner-shape: squircle;
+  color: var(--color-text);
+  font-size: 0.8rem;
+}
+.wander-copy-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(39, 184, 255, 0.55);
+  background: rgba(39, 184, 255, 0.14);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.wander-copy-btn:hover,
+.wander-copy-btn:focus-visible { border-color: rgba(39, 184, 255, 0.9); color: #fff; }
+.wander-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.6rem;
+}
+.wander-clear-btn {
+  min-height: 44px;
+  padding: 0 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.wander-clear-btn:hover,
+.wander-clear-btn:focus-visible { color: #fff; }
+.wander-feedback { font-size: 0.8rem; color: var(--color-text-muted); }
+/* First-visit intro card: same glass as the panel, gold edge, pinned to
+   the bottom so it never covers the hero or the search row. Dismissed
+   by its ×, any outside tap, or Escape — there is no backdrop. */
+.wander-intro {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  width: min(430px, calc(100vw - 2rem));
+  padding: 0.9rem 1rem 0.85rem;
+  z-index: 460;
+  background: linear-gradient(180deg, rgba(214,239,251,0.18), rgba(148,183,209,0.08));
+  border: 1px solid rgba(255, 180, 84, 0.45);
+  border-radius: var(--radius-card); corner-shape: squircle;
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  box-shadow: 0 16px 34px rgba(0,0,0,0.4);
+  color: var(--color-text);
+}
+.wander-intro-close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.4rem;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.wander-intro-close:hover,
+.wander-intro-close:focus-visible { color: #fff; }
+.wander-intro-title {
+  font-size: 1rem;
+  font-weight: 700;
+  padding-right: 2.5rem;
+  margin-bottom: 0.3rem;
+}
+.wander-intro-copy {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .wander-panel { width: calc(100vw - 1.7rem); }
+  .wander-row-listen { font-size: 0.8rem; }
+  .wander-intro { width: calc(100vw - 1.7rem); }
+}
+
 /* Sign-up / signed-in UI inside the Add-your-band popover (PR 2:
    Signup + Attribution). The popover hosts two sibling sections
    toggled by JS: [data-signup-only] shows for anonymous visitors
@@ -8800,6 +9048,13 @@ function downloadPngBlob(blob) {
       return bandLinksByBandId.get(bandId) || {};
     }
 
+    // Wander (scripts/wander.mjs) reuses this lookup so its listen list
+    // reads the same in-memory badge map as the band card instead of
+    // refetching bands the page already knows. The closure reads the
+    // current bandLinksByBandId binding, so later reassignments of the
+    // map stay visible through this one hook.
+    window.RBFT_BAND_LINKS_FOR = bandLinksForNode;
+
     // Reads the nine link inputs (idPrefix + platform id), validates each
     // non-empty value inline, marks failures with .field-error, and
     // returns { ok, links, error }. `links` holds only the non-empty
@@ -14333,5 +14588,10 @@ function downloadPngBlob(blob) {
        routes ?game= / ?invite= / ?match= to /daily and ?band= / ?anchor= /
        ?node= here to /graph. This page no longer redirects game links. -->
 <script type="module" src="/scripts/signup-attribution.mjs"></script>
+  <!-- Wander: visited-band trail + listen list (scripts/wander.mjs).
+       Loads last, after the boot script and the explorer module, per the
+       module-order rule; it only listens for the explorer's travel/select
+       events and inserts its pill into the sigma hero once that exists. -->
+  <script type="module" src="/scripts/wander.mjs"></script>
 </body>
 </html>
