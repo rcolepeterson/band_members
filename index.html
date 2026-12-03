@@ -291,9 +291,56 @@
       a.row:hover .row-arrow { transform: translateX(3px); color: var(--ink); }
       .row-arrow svg { width: 18px; height: 18px; display: block; }
 
-      /* V3 (2026-12-03): the follow strip and footer bars are gone —
-         no header or footer, everything floats over the star field.
-         Their CSS went with the markup. */
+      /* ---------- footer info (V4: floats over the stars, 2026-12-03) ----------
+         The V2.1 follow links and footer line, back as floating chrome
+         in the footer area — no band, no background bar on the
+         container. In flow after the fallback list when the sky can't
+         run; fixed over the star field when it can, lifted above the
+         hint / sound-pill baseline so nothing collides. */
+      .sky-foot {
+        margin-top: auto;
+        padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        text-align: center;
+      }
+      .sky-foot section { margin-bottom: 0; }
+      .sky-foot .section-label { text-align: center; margin: 0 0 8px; }
+      .social-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+      a.social {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 8px 14px;
+        box-sizing: border-box;
+        background: var(--panel);
+        border: 1px solid var(--hairline-strong);
+        border-radius: 999px;
+        color: var(--ink);
+        text-decoration: none;
+        backdrop-filter: blur(6px);
+      }
+      a.social:hover, a.social:focus-visible { border-color: var(--blue); }
+      a.social:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+      a.social svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--ink-dim); }
+      a.social .s-name { font-size: 15px; font-weight: 600; display: block; text-align: left; }
+      a.social .s-sub { font-size: 12.5px; color: var(--ink-faint); display: block; margin-top: 1px; text-align: left; }
+      .sky-foot-line { font-size: 13px; color: var(--ink-faint); margin: 10px 0 0; }
+      .sky-foot-line .f-mark { font-weight: 700; letter-spacing: 0.3em; color: var(--ink-dim); }
+      .sky-foot-line a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--hairline-strong); }
+      .sky-foot-line a:hover { color: var(--ink); }
+      html.sky-live .sky-foot {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        z-index: 3;
+        margin: 0;
+        padding: 0 12px;
+        pointer-events: none;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.9);
+      }
+      html.sky-live .sky-foot a { pointer-events: auto; }
+      html.sky-live .sky-foot .section-label { display: none; }
 
       /* ---------- sky (V3: full-screen stars, 2026-12-03) ----------
          Hidden unless the head gate proved a working 2D canvas
@@ -545,6 +592,14 @@
           font-size: 13px; line-height: 1.3;
           display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
         }
+        /* FOLLOW becomes icon badges on mobile: same links, circular
+           buttons, no subtitles; slogan hides like V2.1's mobile footer. */
+        .sky-foot { padding: 14px 12px calc(14px + env(safe-area-inset-bottom, 0px)); }
+        .social-row { flex-wrap: nowrap; }
+        a.social { width: 44px; height: 44px; padding: 0; justify-content: center; flex: 0 0 auto; }
+        a.social span { display: none; }
+        .sky-foot-line { font-size: 12px; }
+        .sky-foot-line .f-slogan { display: none; }
       }
     </style>
   </head>
@@ -752,10 +807,44 @@
         </section>
 
       </main>
-      <!-- V3 (2026-12-03): follow strip + footer removed — no header
-           or footer bars; the title, nodes, hint, sound pill and
-           popovers float over the full-screen star field. -->
+      <!-- ============ FOOTER INFO (V4: floats over the stars) ============
+           The V2.1 follow links and footer line, back in the footer
+           area as floating chrome — no band. In flow after the
+           fallback list when the sky can't run; fixed over the star
+           field when it can. -->
+      <div class="sky-foot">
+        <section class="sky-follow" aria-labelledby="lbl-follow">
+          <h2 class="section-label" id="lbl-follow">Follow</h2>
+          <div class="social-row">
+            <a class="social" href="https://www.instagram.com/sixdegreesofrock" aria-label="Instagram">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor"/></svg>
+              <span><span class="s-name">Instagram</span><span class="s-sub">Daily chains, scores &amp; reels</span></span>
+            </a>
+            <!-- No plain-text address or mailto in the source: the address is
+                 assembled by script on tap so harvester bots can't scrape it. -->
+            <a class="social" id="email-link" href="#" rel="nofollow" aria-label="Email">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+              <span><span class="s-name">Email</span><span class="s-sub">Say hello</span></span>
+            </a>
+            <a class="social" href="https://www.facebook.com/groups/3634155073429202" aria-label="Facebook Group">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H13a3.5 3.5 0 0 0-3.5 3.5V9H7v3h2.5v9H13v-9h2.6l.4-3H13V6.9c0-.8.5-1.4 1.3-1.4h1.2z"/></svg>
+              <span><span class="s-name">Facebook Group</span><span class="s-sub">Chains, scores, and chain talk</span></span>
+            </a>
+          </div>
+        </section>
+        <p class="sky-foot-line"><span class="f-mark">6*</span> &middot; <a href="/">sixdegreesofrock.com</a> &middot; <a href="/daily">Daily Chain &amp; games</a> <span class="f-slogan">&middot; Every band is closer than you think.</span></p>
+      </div>
     </div>
+
+    <script>
+      // Build the mailto only when a human taps the Email card, so the
+      // address never appears whole anywhere in the page source.
+      document.getElementById('email-link').addEventListener('click', function (e) {
+        e.preventDefault();
+        var parts = ['aaron', 'sixdegreesofrock', 'com'];
+        window.location.href = 'mailto:' + parts[0] + '@' + parts[1] + '.' + parts[2];
+      });
+    </script>
 
     <script>
       // Query router (2026-10-24 migration): the root is the hub, so deep
