@@ -729,18 +729,33 @@ body {
    must NOT be a hero descendant or position:fixed would anchor to
    the hero box. Band blue (#27b8ff) is the graph's band colour;
    gold stays members. */
-/* With the pill inside, the form's flex gap eases 6px -> 4px so the
-   search field keeps enough room for its full placeholder at 390px
-   (the input is the only flexible zone, so it gains every saved px).
-   Page CSS only — the explorer's own zones and spacing rules are
-   otherwise untouched. */
+/* With the pill inside, the form's flex gap eases 6px -> 2px and the
+   fixed zones trim their spare margin so the search field keeps
+   enough room for its full placeholder at 390px (the input is the
+   only flexible zone, so it gains every saved px; Aaron's saucer at
+   his drawn 1.258x-bar-height proportion is wider than the old icon,
+   and the saucer never shrinks — the spacing absorbs it). Page CSS
+   only — the explorer's own zones and spacing rules are otherwise
+   untouched. */
 #sigma-stage .sigma-prompt form:has(> .wander-pill) {
-  gap: 4px;
+  gap: 2px;
+}
+#sigma-stage .sigma-prompt form:has(> .wander-pill) .sigma-brand-mark {
+  width: 32px;
+  margin-left: 0;
+}
+#sigma-stage .sigma-prompt form:has(> .wander-pill) button[type="submit"],
+#sigma-stage .sigma-prompt form:has(> .wander-pill) .sigma-menu-toggle {
+  margin-right: 2px;
 }
 /* Scoped past the explorer's "#stage .sigma-prompt button" rule, which
-   would otherwise shrink the pill to a 36px icon circle. The pill is
-   kept compact (slim padding, small negative left margin eating into
-   the burger's spare right margin) for the same placeholder reason. */
+   would otherwise shrink the pill to a 36px icon circle. The saucer
+   floats BARE — no border, no background, no circle (Aaron,
+   2026-12-03: his artwork has the saucer bare in the bar; the old
+   bordered pill read as a circle around it). The 44px tap target
+   comes from min-height + the saucer's own width. The small negative
+   left margin eats into the burger's spare right margin so the
+   saucer sits where Aaron drew it, right of the burger. */
 #sigma-stage .sigma-prompt button.wander-pill {
   display: inline-flex;
   align-items: center;
@@ -750,27 +765,29 @@ body {
   height: auto;
   min-height: 44px;
   margin: 0 0 0 -6px;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  border: 1px solid rgba(39, 184, 255, 0.45);
-  background: rgba(9, 11, 17, 0.72);
+  /* Right padding puts the disc's right tip inside the bar's edge at
+     Aaron's drawn inset (0.285x bar height, less the form's own 4px
+     padding), tracking the bar via the same clamp(). */
+  padding: 0 calc(clamp(44px, 5.4vw, 58px) * 0.19) 0 0;
+  border: none;
+  border-radius: 0;
+  background: none;
   color: var(--color-text);
   font-size: 0.9rem;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 #sigma-stage .sigma-prompt button.wander-pill:hover,
 #sigma-stage .sigma-prompt button.wander-pill:focus-visible {
-  border-color: rgba(39, 184, 255, 0.85);
   color: #fff;
-  background: rgba(9, 11, 17, 0.72);
 }
 .wander-pill-icon {
-  /* Wide flat saucer (32x24 viewBox) with the count inside the disc —
-     rendered 27x20 so the number stays legible at pill size. */
-  width: 27px;
-  height: 20px;
+  /* Aaron's own saucer vector at his drawn proportion: disc width
+     1.258x the bar height (537.12 of his 426.86-unit bar), height
+     0.638x — scaled off the same clamp() the form itself uses, so
+     the saucer tracks the bar at every viewport. Count sits inside
+     the disc. */
+  width: calc(clamp(44px, 5.4vw, 58px) * 1.258);
+  height: calc(clamp(44px, 5.4vw, 58px) * 0.638);
   flex: none;
   display: block;
   /* Silver like the snowflake brand mark (.sigma-brand-mark #e8eef6) —
