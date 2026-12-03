@@ -120,14 +120,28 @@
         min-height: 100dvh;
       }
 
-      /* ---------- compact header bar (V2: sky gets the room) ---------- */
-      .topbar {
+      /* ---------- title (V3: floats over the full-screen sky) ----------
+         No header bar: in the no-canvas fallback the title sits in
+         flow like the old compact header; when the sky is live it
+         floats transparent over the stars (the graph page's
+         sigma-hero chrome) and never blocks a tap. */
+      .sky-title {
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 12px;
         padding: 12px 16px 10px;
         text-align: left;
+      }
+      html.sky-live .sky-title {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 3;
+        pointer-events: none;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.9);
       }
 
       .mark {
@@ -191,14 +205,18 @@
         border: 0;
       }
       html.sky-live .fallback:focus-within {
-        position: static;
+        /* Keyboard reveal: paint the list solid over the fixed sky,
+           clear of the floating title. */
+        position: relative;
+        z-index: 5;
         width: 100%;
         height: auto;
         margin: 0 auto;
-        padding: 24px 20px 8px;
+        padding: 92px 20px 8px;
         overflow: visible;
         clip-path: none;
         white-space: normal;
+        background: var(--bg-deep);
       }
 
       /* ---------- link rows ---------- */
@@ -273,60 +291,21 @@
       a.row:hover .row-arrow { transform: translateX(3px); color: var(--ink); }
       .row-arrow svg { width: 18px; height: 18px; display: block; }
 
-      /* ---------- socials ---------- */
-      .social-row { display: flex; gap: 12px; flex-wrap: wrap; }
-      a.social {
-        flex: 1 1 160px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 14px 16px;
-        border: 1px solid var(--hairline);
-        border-radius: var(--radius); corner-shape: squircle;
-        background: var(--panel);
-        color: var(--ink);
-        text-decoration: none;
-        transition: border-color 160ms ease, background 160ms ease;
-      }
-      a.social:hover, a.social:focus-visible { border-color: var(--hairline-strong); background: rgba(19, 34, 56, 0.82); }
-      a.social:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-      a.social svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--ink-dim); }
-      a.social .s-name { font-size: 15px; font-weight: 600; display: block; }
-      a.social .s-sub { font-size: 12.5px; color: var(--ink-faint); display: block; margin-top: 1px; }
+      /* V3 (2026-12-03): the follow strip and footer bars are gone —
+         no header or footer, everything floats over the star field.
+         Their CSS went with the markup. */
 
-
-      /* ---------- follow strip (V2: slim, always visible) ---------- */
-      .follow-strip {
-        width: 100%;
-        max-width: 640px;
-        margin: 0 auto;
-        padding: 12px 20px 4px;
-        box-sizing: border-box;
-      }
-      .follow-strip .section-label { text-align: center; margin: 0 0 8px; }
-      .follow-strip .social-row { justify-content: center; }
-      .follow-strip a.social { flex: 0 1 auto; padding: 10px 14px; }
-
-      /* ---------- footer ---------- */
-      footer {
-        text-align: center;
-        margin-top: 10px;
-        padding: 12px 16px 18px;
-        border-top: 1px solid var(--hairline);
-      }
-      footer .f-mark { font-size: 15px; font-weight: 700; letter-spacing: 0.3em; text-indent: 0.3em; color: var(--ink-dim); margin: 0 0 8px; }
-      footer p { font-size: 13px; color: var(--ink-faint); margin: 0 0 6px; }
-      footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--hairline-strong); }
-      footer a:hover { color: var(--ink); }
-
-      /* ---------- sky (V2: the sky IS the page, 2026-12-02) ----------
+      /* ---------- sky (V3: full-screen stars, 2026-12-03) ----------
          Hidden unless the head gate proved a working 2D canvas
-         (html.sky-live); otherwise the fallback list is the page. */
-      .sky-hero {
-        display: none;
-        position: relative;
-        flex: 1 1 auto;
-        min-height: 440px;
+         (html.sky-live); otherwise the fallback list is the page.
+         When live, the sky is the whole viewport, edge to edge —
+         title, nodes, hint, sound pill and popovers all float
+         over it. */
+      .sky-hero { display: none; }
+      html.sky-live .sky-hero {
+        display: block;
+        position: fixed;
+        inset: 0;
         margin: 0;
         overflow: hidden;
         background:
@@ -334,7 +313,6 @@
           radial-gradient(700px 460px at 78% 72%, rgba(255, 180, 84, 0.06), transparent 62%),
           linear-gradient(180deg, #050a15 0%, #03060d 100%);
       }
-      html.sky-live .sky-hero { display: block; }
 
       /* ---------- game nodes: the doors, as labelled stars ----------
          Real links positioned over the canvas at fixed hand-placed
@@ -408,7 +386,7 @@
       .sky-hint {
         position: absolute;
         left: 14px;
-        bottom: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
         margin: 0;
         font-size: 13px;
         color: var(--ink-faint);
@@ -417,7 +395,10 @@
       .sky-sound {
         position: absolute;
         right: 12px;
-        bottom: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
         font: inherit;
         font-size: 13px;
         font-weight: 600;
@@ -533,10 +514,6 @@
       }
       .sky-pop-close:hover { color: var(--ink); }
 
-      @media (max-width: 480px) {
-        .sky-hero { min-height: 420px; }
-      }
-
       @media (prefers-reduced-motion: reduce) {
         a.row, .row-arrow { transition: none; }
         a.row:hover { transform: none; }
@@ -545,15 +522,14 @@
       }
 
       @media (max-width: 480px) {
-        .topbar { padding: 10px 12px 8px; gap: 9px; }
+        .sky-title { padding: 10px 12px 8px; gap: 9px; }
+        html.sky-live .sky-title { padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 6px; }
         .mark { width: 32px; height: 32px; }
         h1 { font-size: 18px; }
         .tagline { font-size: 10.5px; }
         .sky-node .node-label { font-size: 12px; }
         .sky-node.node-daily .node-label { font-size: 13.5px; }
         .sky-node .node-sub { font-size: 11px; }
-        .follow-strip a.social { width: 40px; height: 40px; padding: 0; flex: 0 0 auto; }
-        .follow-strip .social-row { flex-wrap: nowrap; }
         .sky-hint { font-size: 12px; }
         .sky-hint .hint-more { display: none; }
         .fallback { padding: 16px 16px 4px; }
@@ -569,18 +545,6 @@
           font-size: 13px; line-height: 1.3;
           display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
         }
-        /* FOLLOW becomes icon badges on mobile: same links, circular
-           buttons like the burger menu, no card boxes or subtitles. */
-        .social-row { flex-wrap: nowrap; gap: 10px; justify-content: center; }
-        a.social {
-          flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
-          border-radius: 50%; justify-content: center;
-        }
-        a.social svg { width: 20px; height: 20px; }
-        a.social span { display: none; }
-        footer { margin-top: 12px; padding-top: 10px; }
-        footer p { font-size: 12px; }
-        footer p:last-child { display: none; } /* mobile only: slogan hides so the footer clears the browser bar */
       }
     </style>
   </head>
@@ -588,7 +552,7 @@
     <div class="stars" aria-hidden="true"></div>
 
     <div class="wrap">
-      <header class="topbar">
+      <header class="sky-title">
         <!-- 6* mark: a gold node with six hairline rays -->
         <svg class="mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
           <circle cx="40" cy="40" r="37" stroke="rgba(148,190,233,0.35)" stroke-width="1"/>
@@ -617,11 +581,12 @@
         </div>
       </header>
 
-      <!-- ============ SKY (V2: the sky is the page, 2026-12-02) ============
-           The doors are labelled nodes in the constellation at fixed
-           hand-placed spots; the band stars around them are shortcuts
-           into the graph. Positions are hand-placed at phone width
-           first (portrait sky) and scale up to desktop. -->
+      <!-- ============ SKY (V3: full-screen stars, 2026-12-03) ============
+           The sky is the whole viewport; the doors are labelled nodes
+           in the constellation at fixed hand-placed spots, the band
+           stars around them are shortcuts into the graph, and the
+           title floats over it all. Positions are hand-placed at
+           phone width first (portrait sky) and scale up to desktop. -->
       <section class="sky-hero" id="sky-hero" aria-label="The constellation — tap a node to play, tap a star to explore a band">
         <canvas id="sky-canvas" aria-hidden="true"></canvas>
         <nav class="sky-nodes" aria-label="Games and explore">
@@ -787,44 +752,10 @@
         </section>
 
       </main>
-
-      <!-- ============ FOLLOW (slim strip, always visible) ============ -->
-      <section class="follow-strip" aria-labelledby="lbl-follow">
-          <h2 class="section-label" id="lbl-follow">Follow</h2>
-          <div class="social-row">
-            <a class="social" href="https://www.instagram.com/sixdegreesofrock" aria-label="Instagram">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor"/></svg>
-              <span><span class="s-name">Instagram</span><span class="s-sub">Daily chains, scores &amp; reels</span></span>
-            </a>
-            <!-- No plain-text address or mailto in the source: the address is
-                 assembled by script on tap so harvester bots can't scrape it. -->
-            <a class="social" id="email-link" href="#" rel="nofollow" aria-label="Email">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
-              <span><span class="s-name">Email</span><span class="s-sub">Say hello</span></span>
-            </a>
-            <a class="social" href="https://www.facebook.com/groups/3634155073429202" aria-label="Facebook Group">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H13a3.5 3.5 0 0 0-3.5 3.5V9H7v3h2.5v9H13v-9h2.6l.4-3H13V6.9c0-.8.5-1.4 1.3-1.4h1.2z"/></svg>
-              <span><span class="s-name">Facebook Group</span><span class="s-sub">Chains, scores, and chain talk</span></span>
-            </a>
-          </div>
-      </section>
-
-      <footer>
-        <p class="f-mark">6*</p>
-        <p><a href="/">sixdegreesofrock.com</a> &middot; <a href="/daily">Daily Chain &amp; games</a></p>
-        <p>Every band is closer than you think.</p>
-      </footer>
+      <!-- V3 (2026-12-03): follow strip + footer removed — no header
+           or footer bars; the title, nodes, hint, sound pill and
+           popovers float over the full-screen star field. -->
     </div>
-
-    <script>
-      // Build the mailto only when a human taps the Email card, so the
-      // address never appears whole anywhere in the page source.
-      document.getElementById('email-link').addEventListener('click', function (e) {
-        e.preventDefault();
-        var parts = ['aaron', 'sixdegreesofrock', 'com'];
-        window.location.href = 'mailto:' + parts[0] + '@' + parts[1] + '.' + parts[2];
-      });
-    </script>
 
     <script>
       // Query router (2026-10-24 migration): the root is the hub, so deep
