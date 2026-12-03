@@ -263,17 +263,23 @@ test('the pill sits inside the search pill, right of the burger', () => {
   assert.doesNotMatch(INDEX_HTML, /wander-in-bar/, 'page carries no in-bar row CSS');
 });
 
-test('the pill is a UFO icon plus count, named by aria-label', () => {
+test('the pill is a UFO with the count inside its disc, named by aria-label', () => {
   // Aaron, 2026-12-03: an icon takes way less space than a text label,
   // at every width — no phone/desktop label split. The icon is a UFO
-  // (dome + disc + portholes), NO surrounding circle, silver like the
-  // snowflake brand mark (.sigma-brand-mark #e8eef6).
+  // (dome + wide flat disc), NO surrounding circle, silver like the
+  // snowflake brand mark (.sigma-brand-mark #e8eef6). Aaron's own
+  // artwork (2026-12-03): the trail count sits INSIDE the disc, an
+  // SVG <text> centered under the dome — no sibling count span, no
+  // porthole dots (the number lives where they were).
   assert.match(WANDER_SRC, /class="wander-pill-icon"/, 'pill carries the UFO icon');
   const iconMatch = WANDER_SRC.match(/WANDER_PILL_ICON = '([^']+)'/);
   assert.ok(iconMatch, 'icon constant exists');
   const icon = iconMatch[1];
-  assert.match(icon, /<ellipse cx="12" cy="13\.5" rx="9"/, 'icon has the saucer disc');
-  assert.match(icon, /<path d="M8 10\.5 a4 4 0 0 1 8 0"\/>/, 'icon has the dome');
+  assert.match(icon, /<ellipse cx="16" cy="14\.5" rx="14\.5"/, 'icon has the wide saucer disc');
+  assert.match(icon, /<path d="M11 10 a5 5 0 0 1 10 0"\/>/, 'icon has the dome');
+  assert.match(icon, /<text class="wander-pill-count" x="16" y="14\.5" text-anchor="middle"/, 'count renders inside the disc');
+  assert.doesNotMatch(icon, /<circle/, 'no porthole dots — the count replaced them');
+  assert.doesNotMatch(WANDER_SRC, /<span class="wander-pill-count"/, 'no sibling count span beside the icon');
   // Aaron, 2026-12-03: lighter line weight to match the snowflake
   // brand mark's fine strokes (1.2 — its spokes and satellite rings),
   // same style and look as the rest of the search bar.
