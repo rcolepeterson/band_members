@@ -50,6 +50,13 @@
     .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
     .crumb a{color:var(--ink-dim);text-decoration:none}
     .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
+    .topbar-right{display:flex;gap:8px;align-items:center;flex:none}
+    .suggest-pill{font-size:13px;font-weight:800;border:1px solid var(--hinge-original);border-radius:999px;padding:8px 14px;color:var(--hinge-original);background:transparent;cursor:pointer;font-family:inherit}
+    dialog#suggest-dialog{border:1px solid var(--hairline-strong);border-radius:20px;background:#0b1026;color:var(--ink);max-width:min(520px,92vw);width:100%;padding:22px}
+    dialog#suggest-dialog::backdrop{background:rgba(2,6,18,.72)}
+    .dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+    .dialog-head h2{margin:0;font-size:22px}
+    .dialog-close{border:1px solid var(--hairline-strong);background:transparent;color:var(--ink);border-radius:999px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none}
     .back-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink);margin:0 0 14px}
     .more-hinges{margin-top:22px}
     .more-hinges h3{font-size:15px;margin:0 0 10px}
@@ -79,6 +86,7 @@
     .hinge-core .line{flex:1;height:2px;background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
     .hinge-core .core{min-width:68px;min-height:68px;border-radius:999px;background:#0b1026;border:2px solid var(--hinge-original);color:var(--hinge-original);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;text-align:center;line-height:1.15;padding:10px 14px;flex:none;max-width:180px}
     .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
+    .delta-note{text-align:center;font-size:12px;color:var(--ink-faint);margin-top:4px}
     .dials{margin-top:16px;display:grid;gap:12px}
     .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
     .dial-track{position:relative;height:16px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
@@ -150,7 +158,8 @@
       <p>The version everyone knew: tight, dark, stadium-ready. Over 22 million copies worldwide.</p>
     </div>
       <div class="hinge-core"><div class="line"></div><div class="core">METALLICA</div><div class="line"></div></div>
-      <div class="hinge-delta">Δ 52 — how far the vibe traveled</div>
+      <div class="hinge-delta">Δ 45 — how far the vibe traveled</div>
+      <div class="delta-note">Δ is our editorial score — the average movement across the dials below.</div>
       <div class="era changed">
       <div class="when">Changed · June 4, 1996</div>
       <h2>Load</h2>
@@ -212,11 +221,12 @@
       <div class="more-hinges">
         <h3>More hinges</h3>
         <div class="more-list">
-        <a href="/hinge/devin-townsend.html"><span>Devin Townsend<br><span class="m-head">Same guy. Five months apart. Opposite universes.</span></span><span class="m-delta">Δ 83</span></a>
-<a href="/hinge/robert-trujillo.html"><span>Robert Trujillo<br><span class="m-head">The funk kid who outlasted them all.</span></span><span class="m-delta">Δ 68</span></a>
-<a href="/hinge/pantera.html"><span>Pantera<br><span class="m-head">The glam band that buried itself and became groove metal.</span></span><span class="m-delta">Δ 88</span></a>
-<a href="/hinge/radiohead.html"><span>Radiohead<br><span class="m-head">The guitar band that deleted the guitars.</span></span><span class="m-delta">Δ 79</span></a>
-<a href="/hinge/fleetwood-mac.html"><span>Fleetwood Mac<br><span class="m-head">A British blues band becomes the biggest pop band on earth.</span></span><span class="m-delta">Δ 85</span></a>
+        <a href="/hinge/devin-townsend.html"><span>Devin Townsend<br><span class="m-head">Same guy. Five months apart. Opposite universes.</span></span><span class="m-delta">Δ 75</span></a>
+<a href="/hinge/robert-trujillo.html"><span>Robert Trujillo<br><span class="m-head">The funk kid who outlasted them all.</span></span><span class="m-delta">Δ 44</span></a>
+<a href="/hinge/pantera.html"><span>Pantera<br><span class="m-head">The glam band that buried itself and became groove metal.</span></span><span class="m-delta">Δ 66</span></a>
+<a href="/hinge/radiohead.html"><span>Radiohead<br><span class="m-head">The guitar band that deleted the guitars.</span></span><span class="m-delta">Δ 60</span></a>
+<a href="/hinge/fleetwood-mac.html"><span>Fleetwood Mac<br><span class="m-head">A British blues band becomes the biggest pop band on earth.</span></span><span class="m-delta">Δ 60</span></a>
+<a href="/hinge/alice-in-chains.html"><span>Alice in Chains<br><span class="m-head">The heaviest band in Seattle went acoustic on a dream.</span></span><span class="m-delta">Δ 50</span></a>
         </div>
         <p><a href="/hinge/">← Back to all hinges</a></p>
       </div>
