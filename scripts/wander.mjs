@@ -30,7 +30,7 @@
 //     no sigma hero and no travel events, so Wander stays off.
 //   - The trail records automatically from the first travel — no tap
 //     needed to start. The explanation rides on the page's own
-//     first-visit guide (#graph-howto-popover) as one of its direction
+//     first-visit guide (#graph-howto-popover) as two of its direction
 //     lines — one card, not a separate sequenced card (Aaron,
 //     2026-12-03) — so it inherits that card's seen behaviour.
 //
@@ -154,13 +154,19 @@ export function parseWanderParam(search) {
 }
 
 // Wander directions ride on the page's own first-visit guide
-// (#graph-howto-popover) as one of its direction lines — one card, not
-// a separate sequenced card (Aaron, 2026-12-03). The line is appended
-// to the card's list when Wander activates, so it inherits the card's
+// (#graph-howto-popover) as two of its direction lines — one card, not
+// a separate sequenced card (Aaron, 2026-12-03). The lines are appended
+// to the card's list when Wander activates, so they inherit the card's
 // styling and its existing seen behaviour (shows on arrival until
 // "Don't show this again"; reopenable from the footer link). Copy is
-// pinned by tests.
-export const WANDER_HOWTO_COPY = "Your wander: every band you visit joins your trail. Tap 'Your wander' up top to turn it into a playlist.";
+// pinned by tests. Two lines (Aaron, 2026-12-04 finalize): the pill has
+// no visible text — it is the saucer with a count in the disc — so the
+// directions name what the user sees, and state that recording is
+// already on (no start button, no account).
+export const WANDER_HOWTO_COPY = [
+  'Your wander is already recording. Every band you tap or travel to joins the saucer up top — the number is your count.',
+  "When you're done exploring, tap the saucer. You'll get your bands in order, each with a listen link. No account needed.",
+];
 
 // ---------------------------------------------------------------------------
 // Browser wiring
@@ -387,17 +393,19 @@ function initWander() {
   }
 
   // --- directions on the how-to card ---------------------------------------
-  // One more line in the page's own first-visit guide, styled by the
+  // Two more lines in the page's own first-visit guide, styled by the
   // card itself. Added only when Wander activates (sigma mode), so the
   // SVG renderer never describes a pill it doesn't have. The card's
   // seen behaviour is the page's own — nothing Wander-specific to store.
   function addHowtoDirection() {
     const list = document.querySelector('#graph-howto-popover .graph-howto-card ul');
     if (!list || list.querySelector('.wander-howto-item')) return;
-    const item = document.createElement('li');
-    item.className = 'wander-howto-item';
-    item.textContent = WANDER_HOWTO_COPY;
-    list.appendChild(item);
+    for (const line of WANDER_HOWTO_COPY) {
+      const item = document.createElement('li');
+      item.className = 'wander-howto-item';
+      item.textContent = line;
+      list.appendChild(item);
+    }
   }
 
   // --- panel ---------------------------------------------------------------
@@ -419,10 +427,11 @@ function initWander() {
     panelEl.innerHTML = `
       <button class="wander-panel-close" type="button" aria-label="Close your wander">&times;</button>
       <div class="wander-panel-title">Your wander</div>
-      <p class="wander-panel-copy">The bands you visited this session, in order. Tap a name to jump back to it; tap a listen link to hear them.</p>
+      <p class="wander-panel-copy">The bands you visited, in the order you visited them. Tap a name to go back to it. Tap Listen to hear that band. Tap × to remove one.</p>
+      <p class="wander-panel-copy">Listen opens the band's page on that service. Work down the list top to bottom.</p>
       <div class="wander-rows" id="wander-rows"></div>
       <div class="wander-panel-footer">
-        <label class="wander-share-label" for="wander-share-url">Share this wander</label>
+        <label class="wander-share-label" for="wander-share-url">Send this wander to someone</label>
         <div class="wander-share-row">
           <input id="wander-share-url" type="text" readonly />
           <button class="wander-copy-btn" type="button" id="wander-copy-btn">Copy link</button>
@@ -572,7 +581,7 @@ function initWander() {
     if (!trail.length) {
       const empty = document.createElement('p');
       empty.className = 'wander-empty';
-      empty.textContent = 'No bands yet — tap a band and it lands here.';
+      empty.textContent = 'No bands yet. Tap any band in the graph and it will show up here.';
       rowsEl.appendChild(empty);
       return;
     }
