@@ -8,10 +8,13 @@
 //      with no listen badge reads "No streaming link yet".
 //   3. The share-link round trip (?wander=Name1|Name2), including band
 //      names that contain the separator or an ampersand.
-//   4. The how-to-card direction copy (Aaron, 2026-12-03): Wander is
-//      explained as one line on the page's own first-visit guide —
-//      one card, not a separate sequenced card. Auto-start is the
-//      rule — no tap needed to begin recording the trail.
+//   4. The how-to-card direction copy (Aaron, 2026-12-03; two lines
+//      since the 2026-12-04 finalize): Wander is explained on the
+//      page's own first-visit guide — one card, not a separate
+//      sequenced card. Auto-start is the rule — no tap needed to
+//      begin recording the trail. The lines name what the user sees
+//      (the saucer + count, no visible pill text) and say no account
+//      is needed.
 //   5. The Model 2 trail rule (Aaron, 2026-12-03): every band tap
 //      joins the trail — travelling to a band AND tapping one in
 //      place (including bands revealed by expanding a constellation).
@@ -199,17 +202,47 @@ test('empty trail builds the bare graph URL; missing param parses empty', () => 
 
 // --- directions on the how-to card (copy pinned verbatim) --------------------
 
-test('how-to direction copy is pinned verbatim', () => {
-  assert.equal(
-    WANDER_HOWTO_COPY,
-    "Your wander: every band you visit joins your trail. Tap 'Your wander' up top to turn it into a playlist."
-  );
+test('how-to direction copy is pinned verbatim (two lines)', () => {
+  assert.deepEqual(WANDER_HOWTO_COPY, [
+    'Your wander is already recording. Every band you tap or travel to joins the saucer up top — the number is your count.',
+    "When you're done exploring, tap the saucer. You'll get your bands in order, each with a listen link. No account needed.",
+  ]);
+  // The old single line named a text label the pill doesn't show
+  // ('Your wander' up top) — it must not come back.
+  assert.doesNotMatch(WANDER_SRC, /turn it into a playlist/, 'old how-to line is gone');
 });
 
 test('the module appends the direction to the how-to card list', () => {
   assert.match(WANDER_SRC, /#graph-howto-popover \.graph-howto-card ul/, 'targets the how-to card list');
   assert.match(WANDER_SRC, /wander-howto-item/, 'marks the injected line so it is added once');
   assert.match(INDEX_HTML, /id="graph-howto-popover"/, 'the how-to card exists on the page');
+});
+
+test('panel copy is pinned verbatim (2026-12-04 finalize)', () => {
+  // Sub-copy: order, tap-name, tap-Listen, tap-× — the four things a
+  // first-timer needs, in plain words.
+  assert.match(
+    WANDER_SRC,
+    /The bands you visited, in the order you visited them\. Tap a name to go back to it\. Tap Listen to hear that band\. Tap × to remove one\./,
+    'panel sub-copy'
+  );
+  // Honesty line: Listen opens a band page, not a song — said plainly
+  // so the list never overpromises playback.
+  assert.match(
+    WANDER_SRC,
+    /Listen opens the band's page on that service\. Work down the list top to bottom\./,
+    'panel honesty line'
+  );
+  assert.match(WANDER_SRC, />Send this wander to someone</, 'share label');
+  assert.match(
+    WANDER_SRC,
+    /No bands yet\. Tap any band in the graph and it will show up here\./,
+    'empty state'
+  );
+  // Old copy is gone.
+  assert.doesNotMatch(WANDER_SRC, /The bands you visited this session/, 'old sub-copy is gone');
+  assert.doesNotMatch(WANDER_SRC, />Share this wander</, 'old share label is gone');
+  assert.doesNotMatch(WANDER_SRC, /tap a band and it lands here/, 'old empty state is gone');
 });
 
 test('no standalone intro card remains', () => {
