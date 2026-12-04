@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E2SNSPFHGB"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    var gaConfig = {};
+    if (/[?&]ga_debug=1\b/.test(location.search)) gaConfig.debug_mode = true;
+    try {
+      if (/[?&]internal=1\b/.test(location.search)) localStorage.setItem('sdr-internal', '1');
+      if (/[?&]internal=0\b/.test(location.search)) localStorage.removeItem('sdr-internal');
+      if (localStorage.getItem('sdr-internal') === '1') gaConfig.traffic_type = 'internal';
+    } catch (e) {}
+    if (/[?&]s=1\b/.test(location.search)) {
+      gaConfig.page_location = location.origin + location.pathname + '?utm_source=share&utm_medium=social';
+    }
+    gtag('config', 'G-E2SNSPFHGB', gaConfig);
+  </script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="The heaviest band in Seattle went acoustic on a dream." />
+  <link rel="icon" href="/favicon-32.png" />
+  <meta property="og:title" content="The Hinge: Alice in Chains — Six Degrees of Rock" />
+  <meta property="og:description" content="The heaviest band in Seattle went acoustic on a dream." />
+  <meta property="og:image" content="https://sixdegreesofrock.com/og-image.png" />
+  <meta property="og:url" content="https://sixdegreesofrock.com/hinge/alice-in-chains.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <title>The Hinge: Alice in Chains — Six Degrees of Rock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --bg:#04070d; --bg-deep:#02040a; --panel:rgba(13,24,40,.72); --panel-solid:#0a1524;
+      --hairline:rgba(148,190,233,.16); --hairline-strong:rgba(148,190,233,.32);
+      --ink:#e8eef6; --ink-dim:#9fb2c6; --ink-faint:#7d93ab;
+      --hinge-original:#ffb454; --hinge-changed:#27b8ff;
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    html{background:var(--bg-deep)}
+    body{margin:0;color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;
+      background:radial-gradient(1100px 620px at 50% -140px,rgba(39,120,190,.20),transparent 62%),radial-gradient(700px 480px at 88% 30%,rgba(255,180,84,.05),transparent 60%),linear-gradient(180deg,#060b16 0%,var(--bg) 34%,var(--bg-deep) 100%)}
+    a{color:var(--hinge-changed)}
+    .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hairline);padding-bottom:14px}
+    .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
+    .crumb a{color:var(--ink-dim);text-decoration:none}
+    .home-link{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink)}
+    .topbar-right{display:flex;gap:8px;align-items:center;flex:none}
+    .suggest-pill{font-size:13px;font-weight:800;border:1px solid var(--hinge-original);border-radius:999px;padding:8px 14px;color:var(--hinge-original);background:transparent;cursor:pointer;font-family:inherit}
+    dialog#suggest-dialog{border:1px solid var(--hairline-strong);border-radius:20px;background:#0b1026;color:var(--ink);max-width:min(520px,92vw);width:100%;padding:22px}
+    dialog#suggest-dialog::backdrop{background:rgba(2,6,18,.72)}
+    .dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+    .dialog-head h2{margin:0;font-size:22px}
+    .dialog-close{border:1px solid var(--hairline-strong);background:transparent;color:var(--ink);border-radius:999px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none}
+    .back-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:8px 14px;color:var(--ink);margin:0 0 14px}
+    .more-hinges{margin-top:22px}
+    .more-hinges h3{font-size:15px;margin:0 0 10px}
+    .more-list{display:grid;gap:8px}
+    .more-list a{display:flex;align-items:center;gap:10px;text-decoration:none;border:1px solid var(--hairline);border-radius:14px;padding:10px 14px;color:var(--ink);font-size:14px;font-weight:700}
+    .more-list a .m-delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:13px;flex:none}
+    .more-list a .m-head{font-weight:500;color:var(--ink-dim);font-size:12px}
+    h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:18px 0 8px;letter-spacing:.01em}
+    .lede{font-size:16px;line-height:1.6;color:var(--ink-dim);max-width:44em;margin:0}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
+    .legend span{font-size:12px;font-weight:800;letter-spacing:.08em;border-radius:999px;padding:7px 12px;border:1px solid}
+    .legend .o{color:var(--hinge-original);border-color:var(--hinge-original)}
+    .legend .c{color:var(--hinge-changed);border-color:var(--hinge-changed)}
+    .grid{display:grid;grid-template-columns:1fr 1.15fr;gap:26px;margin-top:22px;align-items:start}
+    .hinge-col{position:sticky;top:18px}
+    .col-label{font-size:12px;letter-spacing:.18em;font-weight:800;text-transform:uppercase}
+    .col-label.o{color:var(--hinge-original)} .col-label.c{color:var(--hinge-changed)}
+    .era{border-radius:var(--radius);padding:16px;margin-top:10px;background:var(--panel);border:1px solid var(--hairline)}
+    .era.original{border-top:4px solid var(--hinge-original)}
+    .era.changed{border-top:4px solid var(--hinge-changed)}
+    .era .when{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+    .era h2{font-size:20px;margin:6px 0 8px;line-height:1.25}
+    .era ul{margin:0;padding:0;list-style:none}
+    .era li{font-size:13px;line-height:1.5;color:var(--ink-dim);padding:5px 0;border-top:1px solid var(--hairline)}
+    .era p{font-size:14px;line-height:1.6;color:var(--ink-dim);margin:10px 0 0}
+    .hinge-core{display:flex;align-items:center;gap:10px;margin:14px 0}
+    .hinge-core .line{flex:1;height:2px;background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .hinge-core .core{min-width:68px;min-height:68px;border-radius:999px;background:#0b1026;border:2px solid var(--hinge-original);color:var(--hinge-original);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;text-align:center;line-height:1.15;padding:10px 14px;flex:none;max-width:180px}
+    .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
+    .delta-note{text-align:center;font-size:12px;color:var(--ink-faint);margin-top:4px}
+    .dials{margin-top:16px;display:grid;gap:12px}
+    .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
+    .dial-track{position:relative;height:16px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
+    .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
+    .dial-dot{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
+    .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
+    .beats{margin-top:10px}
+    .beat{display:flex;gap:12px}
+    .beat-rail{display:flex;flex-direction:column;align-items:center}
+    .beat-dot{width:13px;height:13px;border-radius:50%;background:var(--hinge-changed);border:2px solid var(--ink);flex:none}
+    .beat.turning .beat-dot{width:17px;height:17px;background:var(--hinge-original);box-shadow:0 0 0 4px rgba(255,180,84,.22)}
+    .beat-line{width:3px;flex:1;min-height:16px;background:var(--hairline-strong);border-radius:2px}
+    .beat-body{padding-bottom:18px}
+    .beat-body h3{font-size:15px;margin:0 0 4px;line-height:1.35}
+    .beat-body p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0}
+    .turning-tag{font-size:12px;letter-spacing:.12em;color:var(--hinge-original);font-weight:800}
+    .payoff{margin-top:8px;border:1px solid var(--hinge-original);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
+    .payoff h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 8px}
+    .payoff p{font-size:14px;line-height:1.65;margin:0 0 8px}
+    .payoff p:last-child{margin-bottom:0}
+    .links{margin-top:16px;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel)}
+    .links h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 10px}
+    .links a{display:inline-block;font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--hairline-strong);border-radius:999px;padding:7px 12px;margin:0 6px 8px 0;color:var(--ink)}
+    .sources{font-size:12px;color:var(--ink-faint);line-height:1.7;margin-top:16px}
+    .card-list{display:grid;gap:12px;margin-top:18px}
+    .hinge-card{display:flex;gap:14px;align-items:center;border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;background:var(--panel);text-decoration:none;color:var(--ink)}
+    .hinge-card:hover{border-color:var(--hairline-strong)}
+    .swatches{display:flex;flex:none}
+    .swatches i{width:24px;height:40px;display:block}
+    .swatches i:first-child{background:var(--hinge-original);border-radius:7px 0 0 7px}
+    .swatches i:last-child{background:var(--hinge-changed);border-radius:0 7px 7px 0}
+    .hinge-card h2{font-size:17px;margin:0 0 3px}
+    .hinge-card p{font-size:13px;color:var(--ink-dim);margin:0;line-height:1.5}
+    .hinge-card .delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:15px;flex:none}
+    .suggest{margin-top:28px;border:1px solid var(--hairline-strong);border-radius:var(--radius);padding:20px;background:var(--panel-solid)}
+    .suggest h2{font-size:20px;margin:0 0 6px}
+    .suggest p{font-size:14px;line-height:1.65;color:var(--ink-dim);margin:0 0 14px}
+    .field{margin-bottom:12px}
+    .field label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:5px}
+    .field input,.field textarea{width:100%;padding:10px 12px;border:1px solid var(--hairline-strong);border-radius:10px;background:rgba(255,255,255,.03);color:var(--ink);font-size:14px;font-family:inherit}
+    .field textarea{min-height:80px;resize:vertical}
+    .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+    .submit{width:100%;min-height:50px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer}
+    .submit:disabled{opacity:.6}
+    #suggest-status{font-size:13px;min-height:1.2em;margin:0 0 10px}
+    #suggest-status.is-success{color:#9befcf} #suggest-status.is-error{color:#ff9b9b}
+    footer{margin-top:36px;border-top:1px solid var(--hairline);padding-top:16px;font-size:12px;color:var(--ink-faint);line-height:1.7}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.hinge-col{position:static}}
+    @media(max-height:1050px){.hinge-col{position:static}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="crumb"><a href="/">Six Degrees of Rock</a> · <a href="/hinge/">The Hinge</a> · Alice in Chains</div>
+    <a class="home-link" href="/graph/">Open the graph</a>
+  </div>
+  <a class="back-link" href="/hinge/">← All hinges</a>
+  <h1>Alice in Chains</h1>
+  <p class="lede">The heaviest band in Seattle went acoustic on a dream.</p>
+  <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
+  <div class="grid">
+    <div class="hinge-col">
+      <div class="col-label o">The hinge — stays put</div>
+      <div class="era original">
+      <div class="when">Original · Aug 1990</div>
+      <h2>Facelift</h2>
+      <ul><li>Heavy metal / grunge</li><li>Man in the Box · We Die Young</li><li>Layne Staley · Jerry Cantrell · Mike Starr · Sean Kinney</li></ul>
+      <p>The sludge debut. Marketed as metal, built like a wall.</p>
+    </div>
+      <div class="hinge-core"><div class="line"></div><div class="core">ALICE IN CHAINS</div><div class="line"></div></div>
+      <div class="hinge-delta">Δ 50 — how far the vibe traveled</div>
+      <div class="delta-note">Δ is our editorial score — the average movement across the dials below.</div>
+      <div class="era changed">
+      <div class="when">Changed · Feb 4, 1992</div>
+      <h2>Sap (EP)</h2>
+      <ul><li>Acoustic rock</li><li>Brother · Got Me Wrong · Am I Inside</li><li>Guests: Ann Wilson · Chris Cornell · Mark Arm</li></ul>
+      <p>Five mostly-acoustic songs, recorded in days, released with no promotion at all.</p>
+    </div>
+      <div class="dials"><div>
+      <div class="dial-head"><span>Heaviness</span><span>Δ 68</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:24%;width:68%"></div><div class="dial-dot o" style="left:92%"></div><div class="dial-dot c" style="left:24%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Speed / attack</span><span>Δ 60</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:28%;width:60%"></div><div class="dial-dot o" style="left:88%"></div><div class="dial-dot c" style="left:28%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Melody / space</span><span>Δ 58</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:30%;width:58%"></div><div class="dial-dot o" style="left:30%"></div><div class="dial-dot c" style="left:88%"></div></div>
+    </div>
+<div>
+      <div class="dial-head"><span>Darkness</span><span>Δ 15</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:70%;width:15%"></div><div class="dial-dot o" style="left:85%"></div><div class="dial-dot c" style="left:70%"></div></div>
+    </div></div>
+    </div>
+    <div>
+      <div class="col-label c">The story — scrolls</div>
+      <div class="beats"><div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>1990 — Facelift</h3><p>Columbia signs them as a metal band. Facelift lands heavy — “Man in the Box” breaks through on MTV a year later and the band tours with thrash acts.</p></div>
+    </div>
+<div class="beat turning">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>Nov 1991 — one song for Singles <span class="turning-tag">TURNING POINT</span></h3><p>In the studio to record “Would?” for the Cameron Crowe film, they demo about ten songs instead — including everything that became Sap, plus “Rooster.”</p></div>
+    </div>
+<div class="beat turning">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>Sean Kinney dreams an EP called Sap <span class="turning-tag">TURNING POINT</span></h3><p>The drummer literally dreams the title. The band decides “not to mess with fate” and records the acoustic songs in four or five days at London Bridge Studio.</p></div>
+    </div>
+<div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div><div class="beat-line"></div></div>
+      <div class="beat-body"><h3>Feb 1992 — Sap slips out quietly</h3><p>No ads, no promotion, no video — the band just puts it in stores to see if anyone buys it. Jerry Cantrell sings lead for the first time; Ann Wilson, Chris Cornell and Mark Arm guest. It goes gold.</p></div>
+    </div>
+<div class="beat">
+      <div class="beat-rail"><div class="beat-dot"></div></div>
+      <div class="beat-body"><h3>Sep 1992 — Dirt</h3><p>Seven months later, the other pole: Dirt, their biggest record. Facelift → Sap → Dirt in two years — three different bands, same four guys.</p></div>
+    </div></div>
+      <div class="payoff">
+        <h3>Why this isn’t just a connection</h3>
+        <p><strong>What the graph alone says:</strong> Alice in Chains connects to Soundgarden, Heart and Mudhoney through shared members and guests — a Seattle thread.</p>
+        <p><strong>What the story adds:</strong> Between two of the heaviest records of the era, the band stopped, unplugged, and made an acoustic EP because the drummer dreamed its name. The graph shows who they knew. The story shows the nerve.</p>
+      </div>
+      <div class="links">
+        <h3>Branch off in the graph</h3>
+        <a href="/graph/?anchor=Alice%20in%20Chains">Alice in Chains</a><a href="/graph/?anchor=Jerry%20Cantrell">Jerry Cantrell</a><a href="/graph/?anchor=Layne%20Staley">Layne Staley</a><a href="/graph/?anchor=Soundgarden">Soundgarden</a><a href="/graph/?anchor=Heart">Heart</a><a href="/graph/?anchor=Mudhoney">Mudhoney</a>
+      </div>
+      <div class="more-hinges">
+        <h3>More hinges</h3>
+        <div class="more-list">
+        <a href="/hinge/devin-townsend.html"><span>Devin Townsend<br><span class="m-head">Same guy. Five months apart. Opposite universes.</span></span><span class="m-delta">Δ 75</span></a>
+<a href="/hinge/metallica.html"><span>Metallica<br><span class="m-head">Same four guys. Nobody left. The message left.</span></span><span class="m-delta">Δ 45</span></a>
+<a href="/hinge/robert-trujillo.html"><span>Robert Trujillo<br><span class="m-head">The funk kid who outlasted them all.</span></span><span class="m-delta">Δ 44</span></a>
+<a href="/hinge/pantera.html"><span>Pantera<br><span class="m-head">The glam band that buried itself and became groove metal.</span></span><span class="m-delta">Δ 66</span></a>
+<a href="/hinge/radiohead.html"><span>Radiohead<br><span class="m-head">The guitar band that deleted the guitars.</span></span><span class="m-delta">Δ 60</span></a>
+<a href="/hinge/fleetwood-mac.html"><span>Fleetwood Mac<br><span class="m-head">A British blues band becomes the biggest pop band on earth.</span></span><span class="m-delta">Δ 60</span></a>
+        </div>
+        <p><a href="/hinge/">← Back to all hinges</a></p>
+      </div>
+      <p class="sources">Sources: <a href="https://en.wikipedia.org/wiki/Sap_(EP)">Sap (EP)</a> · <a href="https://en.wikipedia.org/wiki/Alice_in_Chains_discography">Alice in Chains discography</a>. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
+    </div>
+  </div>
+  <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
+</div>
+</body>
+</html>
