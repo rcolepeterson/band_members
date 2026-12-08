@@ -1,6 +1,7 @@
-// Shared "create a band in Neon" write path, used by both bands_create.mjs
-// (the new POST /api/bands endpoint) and bands.mjs's legacy POST branch
-// (the migration bridge — see the big comment block in bands.mjs).
+// Shared "create a band in Neon" write path, used by bands_create.mjs
+// (the new POST /api/bands endpoint), bands.mjs's legacy POST branch
+// (the migration bridge — see the big comment block in bands.mjs), and
+// admin_band_apply.mjs (the admin bulk-apply endpoint, Option B).
 //
 // Why factor this out instead of duplicating: bands.mjs's legacy POST needs
 // to perform EXACTLY the same DB write bands_create.mjs does (insert band +
@@ -21,7 +22,8 @@
 // {
 //   name, city, state, country, genre, years_active, label, albums, bio,
 //   members: [ { id?, name?, instrument1, instrument2, tenure, weight, relation } ],
-//   userId,
+//   userId,       // signed-in actor id, or null for admin bulk apply (no
+//                 // contribution row, no counter bump, added_by stays null)
 // }
 //
 // Returns one of:
@@ -205,16 +207,6 @@ export async function createBandInNeon(sql, input) {
   }
 
   const metadata = { member_count: memberNamesForLog.length, member_names: memberNamesForLog };
-  const contributionPromise = sql`
-    insert into contributions (user_id, action, band_id, band_name, metadata)
-    values (${userId}, 'add_band', ${band.id}, ${band.name}, ${JSON.stringify(metadata)}::jsonb)
-    returning id
-  `;
-  const counterPromise = sql`
-    update users set bands_added = bands_added + 1, updated_at = now()
-    where id = ${userId}
-    returning bands_added
-  `;
 
   // Phase 3: link upserts join the same atomic transaction. Non-empty
   // values upsert; a null value would delete — no rows exist yet on
@@ -228,9 +220,30 @@ export async function createBandInNeon(sql, input) {
       do update set url = excluded.url, updated_at = now()
     `);
 
-  const txResults = membershipPromises.length
-    ? await sql.transaction([...membershipPromises, ...linkPromises, contributionPromise, counterPromise])
-    : await sql.transaction([...linkPromises, contributionPromise, counterPromise]);
+  // Audit queries (contribution log + per-user counter) exist only when
+  // there is an actor to attribute the create to. The admin bulk-apply
+  // path (admin_band_apply.mjs, Option B) passes userId null: there is no
+  // contributor to thank, and contributions.user_id is NOT NULL, so
+  // building these queries with a null user would fail the transaction.
+  // Bands applied without an actor land with added_by null — the same
+  // shape as seed_bands.mjs imports — so later link edits need the admin
+  // token, which the bulk path holds. Signed-in callers (bands_create.mjs,
+  // bands.mjs) always pass a userId and are unaffected.
+  const tx2Queries = [...membershipPromises, ...linkPromises];
+  if (userId) {
+    tx2Queries.push(sql`
+      insert into contributions (user_id, action, band_id, band_name, metadata)
+      values (${userId}, 'add_band', ${band.id}, ${band.name}, ${JSON.stringify(metadata)}::jsonb)
+      returning id
+    `);
+    tx2Queries.push(sql`
+      update users set bands_added = bands_added + 1, updated_at = now()
+      where id = ${userId}
+      returning bands_added
+    `);
+  }
+
+  const txResults = tx2Queries.length ? await sql.transaction(tx2Queries) : [];
 
   const membershipResultSets = membershipPromises.length ? txResults.slice(0, membershipPromises.length) : [];
   const membershipsCreated = membershipResultSets.filter(rows => rows && rows.length).length;

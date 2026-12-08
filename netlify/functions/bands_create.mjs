@@ -78,7 +78,10 @@ function normalizeStateCode(raw, country) {
 
 // Validate + normalize the request body. Returns { ok:true, data } or
 // { ok:false, error }.
-function validateCreateBody(payload) {
+// Exported: admin_band_apply.mjs (the bulk-apply endpoint) validates each
+// record in a batch through this exact function, so the bulk path can never
+// drift from the single-create rules.
+export function validateCreateBody(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, error: 'request body must be a JSON object' };
   }
