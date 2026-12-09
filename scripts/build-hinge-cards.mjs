@@ -4,7 +4,7 @@
 // ~/workspace/your_files/hinge-cards/ for posting.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HINGES, HINGE_COLORS } from './hinge-data.mjs';
+import { HINGES, HINGE_COLORS, deltaOf } from './hinge-data.mjs';
 
 const OUT = process.argv[2] || '/tmp/hinge-cards-html';
 const GOLD = HINGE_COLORS.original;
@@ -53,8 +53,9 @@ for (const h of HINGES.filter((x) => x.published)) {
     <div class="era o"><div class="when">Original · ${esc(h.original.date)}</div><h2>${esc(h.original.label)}</h2><p>${esc(h.original.blurb)}</p></div>
     <div class="era c"><div class="when">Changed · ${esc(h.changed.date)}</div><h2>${esc(h.changed.label)}</h2><p>${esc(h.changed.blurb)}</p></div>
   </div>
+  <svg width="936" height="46" viewBox="0 0 936 46" style="margin:26px 0 6px"><polyline points="0,23 90,8 180,38 270,10 360,36 450,12 540,38 630,8 720,36 810,12 936,23" fill="none" stroke="${GOLD}" stroke-width="4" stroke-linejoin="round"/></svg>
   <div class="core"><div class="line"></div><div class="pill">${esc(h.name.toUpperCase())}</div><div class="line"></div></div>
-  <div class="delta">Δ ${h.delta} — how far the vibe traveled</div>
+  <div class="delta">Δ ${deltaOf(h)} — how far the vibe traveled</div>
   <div class="dials">${dials}</div>
   <div class="beats">${beats}</div>
   <div class="foot"><b>Full story + graph → link in bio</b><span>sixdegreesofrock.com/hinge/${h.slug}.html</span></div>
