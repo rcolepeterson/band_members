@@ -16,15 +16,17 @@ test('hinge colors are locked: gold is always original, blue is always changed',
     assert.match(html, /ORIGINAL — the side everyone knew/);
     assert.match(html, /CHANGED — the other side/);
     // No per-album color overrides: era cards use the two locked classes only.
-    assert.match(html, /class="era original"/);
-    assert.match(html, /class="era changed"/);
+    assert.match(html, /class="fault-card left"/);
+    assert.match(html, /class="fault-card right"/);
+    assert.match(html, /class="fault-svg"/);
+    assert.match(html, /class="fault-node delta"/);
   }
 });
 
 test('launch set is exactly six published hinges with complete data', () => {
-  assert.equal(published.length, 6);
+  assert.equal(published.length, 7);
   const slugs = new Set(published.map((h) => h.slug));
-  assert.equal(slugs.size, 6);
+  assert.equal(slugs.size, 7);
   for (const h of published) {
     assert.ok(h.original.label && h.original.date, `${h.slug} original`);
     assert.ok(h.changed.label && h.changed.date, `${h.slug} changed`);
