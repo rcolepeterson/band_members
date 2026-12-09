@@ -692,6 +692,41 @@ export default async (req) => {
     `;
     results.push('trigger band_links_set_updated_at ready');
 
+    // member_links table -------------------------------------------------------
+    // Member cards, mirroring band_links (same 9 platforms, same CHECK).
+    // One row per (member, platform) holding the member's official link
+    // for that platform. The platform CHECK mirrors LINK_PLATFORMS in
+    // _links.mjs — keep the two in sync. Domain validation happens in
+    // _links.mjs at write time, not in the schema. Composite PK gives the
+    // uniqueness with no extra index; the member_id index serves the read
+    // path (bands_neon.mjs selects the whole table in one go; graph-card
+    // selects one member's rows).
+    await sql`
+      create table if not exists member_links (
+        member_id  uuid not null references band_members(id) on delete cascade,
+        platform   text not null check (platform in ('spotify','apple_music','youtube','bandcamp','instagram','tiktok','facebook','x','website')),
+        url        text not null,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now(),
+        primary key (member_id, platform)
+      )
+    `;
+    results.push('table member_links ready');
+
+    await sql`
+      create index if not exists member_links_member_id_idx
+      on member_links (member_id)
+    `;
+    results.push('index member_links_member_id_idx ready');
+
+    await sql`drop trigger if exists member_links_set_updated_at on member_links`;
+    await sql`
+      create trigger member_links_set_updated_at
+      before update on member_links
+      for each row execute function set_updated_at()
+    `;
+    results.push('trigger member_links_set_updated_at ready');
+
     // daily_snapshots table ---------------------------------------------------
     // Growth dashboard: one row per day capturing graph + social metrics.
     // Backfilled from Aaron's manual spreadsheet (Aug 31 2026 →), then
