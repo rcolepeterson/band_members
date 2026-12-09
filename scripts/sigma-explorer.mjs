@@ -1465,6 +1465,14 @@ export function initSigmaExplorer({
   // can only ever come from setGovernorView's server view. Legacy and
   // travel paths pass nothing here and paint exactly as before.
   skipFirstPaint = false,
+  // ROTATING OPENING CONSTELLATION (news-cycle v1): the opening anchor the
+  // boot path resolved for today (highlight cycle > daily band_a), passed
+  // through to resolveAnchor at the first paint. Null means "no pick" and
+  // the Aaron fallback is unchanged. The governor path still resolves it
+  // here (against the view-only master, which contains the anchor node) so
+  // state.openingAnchorId — and therefore goHome() — lands on today's
+  // band instead of Aaron.
+  openingAnchor = null,
 } = {}) {
   if (!doc || !master || !Array.isArray(master.nodes) || !master.nodes.length) return null;
 
@@ -4284,7 +4292,12 @@ export function initSigmaExplorer({
 
   // -- first paint ----------------------------------------------------------
 
-  const resolved = resolveAnchor({ search, nodes: master.nodes, links: master.links, adjacency });
+  // Rotating opening constellation (news-cycle v1): the boot path resolves
+  // today's pick (highlight cycle > daily band_a) and hands it in as
+  // openingAnchor; it sits between a runtime request and the Aaron
+  // fallback in resolveAnchor. Local boot without a pick passes null and
+  // the fallback is unchanged.
+  const resolved = resolveAnchor({ search, nodes: master.nodes, links: master.links, adjacency, openingAnchor });
   state.anchorSource = resolved.source;
   if (!resolved.anchorId) return null;
   state.openingAnchorId = resolved.anchorId;
@@ -4394,7 +4407,7 @@ export function bootFromPage(win = typeof window !== 'undefined' ? window : null
   const start = () => {
     const master = win.RBFT_MASTER_GRAPH;
     if (!master) return false;
-    win.RBFT_SIGMA = initSigmaExplorer({ master, search: win.location.search, win });
+    win.RBFT_SIGMA = initSigmaExplorer({ master, search: win.location.search, win, openingAnchor: win.RBFT_OPENING_ANCHOR || null });
     return Boolean(win.RBFT_SIGMA);
   };
   // GOVERNOR boot: the page never publishes a full master graph, so the
@@ -4421,6 +4434,9 @@ export function bootFromPage(win = typeof window !== 'undefined' ? window : null
         search: win.location.search,
         win,
         skipFirstPaint: true,
+        // Rotating opening constellation (news-cycle v1): the boot path set
+        // win.RBFT_OPENING_ANCHOR when today's pick resolved.
+        openingAnchor: win.RBFT_OPENING_ANCHOR || null,
       });
       if (!controller) return false;
       win.RBFT_SIGMA = controller;
