@@ -1264,6 +1264,19 @@ function buildStage(doc, mount) {
       </div>
     </div>
     <div class="sigma-footer">
+      <!-- HIGHLIGHT STRIP (highlight-strip-bottom-v1): the day's story,
+           quiet and gold in the footer above the intro line. Shown by the
+           boot path when today's pick is a highlight story; the Aaron chip
+           shows on any non-Aaron opening landing so his constellation stays
+           one tap away. Hidden by default. Headline is set via textContent
+           by renderOpeningStrip in graph/index.html — feed text never
+           becomes HTML. -->
+      <div class="opening-strip" id="opening-strip" hidden>
+        <span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:</span>
+        <span id="opening-strip-headline"></span>
+        <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth</a>
+        <a class="opening-aaron-chip" id="opening-aaron-chip" href="/graph?anchor=Aaron%20McRae" hidden>Aaron McRae</a>
+      </div>
       <!-- The introduction reads BEFORE the numbers. A visitor who has just been
            dropped on a stranger's node needs to know why before being told how
            many degrees out it is. -->
@@ -1481,6 +1494,14 @@ export function initSigmaExplorer({
 
   injectStyles(doc);
   const stage = buildStage(doc, host);
+  // HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip lives in the
+  // footer template built above, but renderOpeningStrip ran during the
+  // boot pick — before this stage existed. Re-apply the stored pick now
+  // that the strip element is in the DOM. No stored pick (deep link)
+  // means the strip stays hidden, as before.
+  if (win && typeof win.renderOpeningStrip === 'function' && win.__openingStripPick !== undefined) {
+    win.renderOpeningStrip(win.__openingStripPick);
+  }
   const canvasHost = stage.querySelector('.sigma-canvas-host');
   const starfield = stage.querySelector('.sigma-starfield');
   const homeStarEl = stage.querySelector('.sigma-home-star');
