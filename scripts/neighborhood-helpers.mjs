@@ -380,8 +380,11 @@ export const ANCHOR_PARAMS = ['node', 'band', 'member', 'person', 'anchor'];
  *      context is authoritative — someone who clicked a link about Mudhoney
  *      must land on Mudhoney, never on Aaron.
  *   2. An explicit runtime anchor (e.g. the node a search just selected).
- *   3. The Aaron McRae fallback for direct/home visits.
- *   4. The highest-degree node in the data, so a graph without Aaron in it
+ *   3. The rotating opening anchor (the Blabbermouth news cycle or today's
+ *      daily-game band), passed in as `openingAnchor` by the boot path that
+ *      resolved it. Beats the fallback, loses to a link or a runtime request.
+ *   4. The Aaron McRae fallback for direct/home visits.
+ *   5. The highest-degree node in the data, so a graph without Aaron in it
  *      (a filtered scene, a fresh database, a test fixture) still opens on
  *      something meaningful instead of nothing.
  *
@@ -392,6 +395,7 @@ export function resolveAnchor({
   nodes = [],
   links = [],
   requested = null,
+  openingAnchor = null,
   fallback = NEIGHBORHOOD_BUDGET.DEFAULT_ANCHOR,
   adjacency = null,
 } = {}) {
@@ -419,6 +423,15 @@ export function resolveAnchor({
   const runtime = match(requested);
   if (runtime) return { anchorId: runtime, source: 'requested', param: null, requestedByLink };
 
+  // Rotating opening constellation (news-cycle v1): today's pick, resolved
+  // by the boot path from /api/game-daily. Sits between the runtime request
+  // and the Aaron fallback — a visitor who opened the front door with no
+  // link lands on today's band, while a shared link still wins outright.
+  // An opening name that is not in this graph (renamed band, stale list)
+  // falls through to the fallback instead of landing on nothing.
+  const opening = match(openingAnchor);
+  if (opening) return { anchorId: opening, source: 'opening', param: null, requestedByLink };
+
   const fallbackHit = match(fallback);
   if (fallbackHit) return { anchorId: fallbackHit, source: 'fallback', param: null, requestedByLink };
 
@@ -439,6 +452,109 @@ export function resolveAnchor({
 
 export function normalizeAnchorKey(value) {
   return String(value == null ? '' : value).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// ---------------------------------------------------------------------------
+// Rotating opening constellation — news-cycle pick
+// ---------------------------------------------------------------------------
+//
+// The opening anchor rotates through the day's Blabbermouth highlight list
+// (see netlify/functions/_highlight.mjs): one band per /graph load, so a
+// repeat visitor sees every story band across the day. The rotation is
+// PER-VISITOR, kept in localStorage — no per-load server write (a Blobs
+// counter per visit would race and write on every load).
+//
+// The cycle key carries the Pacific date from /api/game-daily, so the cycle
+// resets exactly when the day rolls: a first load on a new date starts at
+// index 0. The stored value is only ever a small integer; anything else
+// (missing key, garbage, a list that shrank below the stored index) reads
+// as "start at 0" rather than throwing.
+
+export const HIGHLIGHT_CYCLE_KEY_PREFIX = 'sixdegrees-highlight-cycle:';
+
+export function highlightCycleKey(date) {
+  return `${HIGHLIGHT_CYCLE_KEY_PREFIX}${date || ''}`;
+}
+
+// Pure index math for the cycle: first load of the day starts at 0, each
+// later load advances one step, wrapping to the start. Returns -1 when
+// there is nothing to cycle through.
+export function nextHighlightIndex({ length, lastIndex }) {
+  const n = Number(length) || 0;
+  if (n <= 0) return -1;
+  const last = Number.isInteger(lastIndex) ? lastIndex : null;
+  if (last === null || last < 0 || last >= n) return 0;
+  return (last + 1) % n;
+}
+
+function readStoredCycleIndex(storage, key) {
+  if (!storage || typeof storage.getItem !== 'function') return null;
+  let raw = null;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return null;
+  }
+  if (raw === null || raw === undefined) return null;
+  const parsed = Number.parseInt(String(raw), 10);
+  return Number.isInteger(parsed) ? parsed : null;
+}
+
+function writeStoredCycleIndex(storage, key, index) {
+  if (!storage || typeof storage.setItem !== 'function') return;
+  try {
+    storage.setItem(key, String(index));
+  } catch {
+    // Private mode / full storage: the cycle just restarts at 0 next load.
+  }
+}
+
+// Advance the per-visitor cycle for today's highlight list and return the
+// story to open on, or null when the list is empty. `storage` defaults to
+// the browser's localStorage when available; tests pass a fake. A missing
+// or unusable storage degrades to index 0 on every load (still the right
+// band, just no rotation).
+export function pickHighlightItem(list, date, storage) {
+  const items = Array.isArray(list) ? list : [];
+  if (!items.length) return null;
+  const store = storage !== undefined
+    ? storage
+    : (typeof globalThis !== 'undefined' && globalThis.localStorage) || null;
+  const key = highlightCycleKey(date);
+  const lastIndex = readStoredCycleIndex(store, key);
+  const index = nextHighlightIndex({ length: items.length, lastIndex });
+  if (index < 0) return null;
+  writeStoredCycleIndex(store, key, index);
+  return { item: items[index], index };
+}
+
+// True when the URL carries a deep/shared link anchor (?node=, ?band=,
+// ?member=, ?person=, ?anchor=). The boot paths use it to decide whether
+// the rotating opening pick applies at all: a deep link always wins and
+// must not burn a cycle step or show the article strip for a band the
+// visitor is not looking at.
+export function hasDeepLinkAnchor(search) {
+  if (typeof search !== 'string' || !search) return false;
+  const params = new URLSearchParams(search);
+  return ANCHOR_PARAMS.some((param) => {
+    const value = params.get(param);
+    return Boolean(value && value.trim());
+  });
+}
+
+// Resolve the opening pick from one /api/game-daily response. Priority:
+// the highlight cycle (when a non-empty list exists) > today's daily-game
+// band_a > null (the caller falls back to Aaron McRae). The returned story
+// is the highlight item driving the anchor, or null for daily/Aaron picks
+// (the article strip only shows for highlight-driven landings).
+export function resolveOpeningPick({ highlight, bandAName, date, storage } = {}) {
+  const picked = pickHighlightItem(highlight, date, storage);
+  if (picked) {
+    return { anchor: picked.item.name, story: picked.item, source: 'highlight' };
+  }
+  const band = typeof bandAName === 'string' ? bandAName.trim() : '';
+  if (band) return { anchor: band, story: null, source: 'daily' };
+  return null;
 }
 
 // ---------------------------------------------------------------------------
