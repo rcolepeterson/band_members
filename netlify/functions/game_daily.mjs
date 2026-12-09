@@ -34,6 +34,7 @@ import {
 } from './_daily.mjs';
 import { famousIdsFrom, HEADLINER_BANDS } from './_famous.mjs';
 import { loadGameExclusions, withoutExcludedBands } from './_game_exclusions.mjs';
+import { HIGHLIGHT_STORE_NAME, readHighlightList } from './_highlight.mjs';
 
 // Famous dailies stay short: par 3 or 4.
 const FAMOUS_MAX_HOPS = 4;
@@ -236,12 +237,26 @@ export default async (req) => {
     };
   }
 
+  // Rotating opening constellation (news-cycle v1): today's Blabbermouth
+  // highlight list, read fresh on every request — never baked into the
+  // cached chain object above, so a 10am write shows up on the next load.
+  // Best-effort by design: a missing key, a malformed blob, or a Blobs
+  // error all read as "no highlight today" and the daily pair wins.
+  let highlight = null;
+  try {
+    const store = getStore({ name: HIGHLIGHT_STORE_NAME, consistency: 'strong' });
+    highlight = await readHighlightList(store, date);
+  } catch {
+    highlight = null;
+  }
+
   return ok({
     date: chain.date,
     band_a: bandA,
     band_b: bandB,
     optimal_hops: chain.optimal_hops,
     you,
+    highlight,
   });
 };
 
