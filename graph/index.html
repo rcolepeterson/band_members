@@ -13906,15 +13906,18 @@ function downloadPngBlob(blob) {
       return openingPickPromise;
     }
 
-    // Renders the article strip for a pick: the story headline + the
-    // "via Blabbermouth" article link when the pick is highlight-driven,
-    // and the Aaron McRae chip on any non-Aaron opening landing so his
-    // constellation stays one tap away. A null pick (Aaron fallback, or a
-    // stale pick that 404d) hides the strip. Headline is set via
-    // textContent — feed text never becomes HTML.
+    // Renders the article strip for a highlight pick only: the story
+    // headline + the "via Blabbermouth" article link, with the Aaron
+    // McRae chip alongside so his constellation stays one tap away.
+    // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip is the
+    // article strip — it appears only when today's pick carries a story.
+    // A daily pick, the Aaron fallback, a null pick (a stale pick that
+    // 404d), or a deep link hides the strip entirely; the chip never
+    // renders alone. Headline is set via textContent — feed text never
+    // becomes HTML.
     function renderOpeningStrip(pick) {
-      // HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip lives in
-      // the Sigma footer template, which only exists once the stage is
+      // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip lives
+      // in the Sigma footer template, which only exists once the stage is
       // built — but this runs during the boot pick, before init. Remember
       // the pick so initSigmaExplorer can re-apply it once the strip
       // element exists. A null pick (404 retry) clears it the same way.
@@ -13922,24 +13925,23 @@ function downloadPngBlob(blob) {
       const strip = document.getElementById('opening-strip');
       if (!strip) return;
       const story = pick && pick.source === 'highlight' ? pick.story : null;
-      const showChip = Boolean(pick && pick.anchor);
-      if (!story && !showChip) {
+      if (!story) {
         strip.hidden = true;
+        const chip = document.getElementById('opening-aaron-chip');
+        if (chip) chip.hidden = true;
         return;
       }
       const label = document.getElementById('opening-strip-label');
       const headline = document.getElementById('opening-strip-headline');
       const link = document.getElementById('opening-strip-link');
       const chip = document.getElementById('opening-aaron-chip');
-      if (story) {
-        if (label) label.hidden = false;
-        if (headline) headline.textContent = story.headline;
-        if (link) {
-          link.href = story.articleUrl;
-          link.hidden = false;
-        }
+      if (label) label.hidden = false;
+      if (headline) headline.textContent = story.headline;
+      if (link) {
+        link.href = story.articleUrl;
+        link.hidden = false;
       }
-      if (chip) chip.hidden = !showChip;
+      if (chip) chip.hidden = false;
       strip.hidden = false;
     }
 
