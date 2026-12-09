@@ -4880,6 +4880,20 @@ main.layout { padding: 0 !important; gap: 0 !important; }
                     payload.links.forEach(link => { if (link.platform && link.url) badgeMap[link.platform] = link.url; });
                     if (entity.id) bandLinksByBandId.set(entity.id, badgeMap);
                   }
+                  // Member badges, mirroring the band fold above: seed the
+                  // member map from the graph-card payload, and keep a
+                  // rawBandsData.members row so memberLinksForNode's
+                  // name fallback can resolve this member later.
+                  if (type === 'member' && Array.isArray(payload.links)) {
+                    if (!rawBandsData) rawBandsData = { bands: [], members: [], member_links: [] };
+                    if (!Array.isArray(rawBandsData.members)) rawBandsData.members = [];
+                    if (entity.id && !rawBandsData.members.find(m => m.id === entity.id)) {
+                      rawBandsData.members.push({ id: entity.id, name: entity.name });
+                    }
+                    const badgeMap = {};
+                    payload.links.forEach(link => { if (link.platform && link.url) badgeMap[link.platform] = link.url; });
+                    if (entity.id) memberLinksByMemberId.set(entity.id, badgeMap);
+                  }
                 }
               }
             } catch (error) {
@@ -7490,12 +7504,16 @@ function downloadPngBlob(blob) {
         // Phase 3: fold the band_links array into a per-band lookup for
         // the node card (badge row + website name link).
         bandLinksByBandId = buildBandLinksMap(data.band_links);
+        // Member badges: same fold for the member_links array, so the
+        // person card reads the member's own links.
+        memberLinksByMemberId = buildMemberLinksMap(data.member_links);
         return normalizeNeonToRows(data);
       } catch (error) {
         console.warn('Falling back to CSV load; /api/bands failed:', error);
         rawBandsData = null;
         // No backend ids on the CSV path, so no links either.
         bandLinksByBandId = new Map();
+        memberLinksByMemberId = new Map();
         // The only use of d3 on the constellation path, and only when the API is
         // unreachable -- so it is fetched here rather than on every load.
         await ensureD3();
@@ -9034,6 +9052,23 @@ function downloadPngBlob(blob) {
       return map;
     }
 
+    // Folds the /api/bands member_links array into a Map of
+    // member_id -> { platform: url }. Pure; extracted by tests. Mirrors
+    // buildBandLinksMap (same shape, the member_id key instead of band_id).
+    function buildMemberLinksMap(linkRows) {
+      const map = new Map();
+      for (const row of linkRows || []) {
+        if (!row || !row.member_id || !row.platform) continue;
+        let entry = map.get(row.member_id);
+        if (!entry) {
+          entry = {};
+          map.set(row.member_id, entry);
+        }
+        entry[row.platform] = row.url;
+      }
+      return map;
+    }
+
     // The link map for a band node ({ platform: url }), or {} for person
     // nodes, unknown bands, and bands with no links.
     function bandLinksForNode(node) {
@@ -9046,6 +9081,30 @@ function downloadPngBlob(blob) {
       }
       if (!bandId || !bandLinksByBandId) return {};
       return bandLinksByBandId.get(bandId) || {};
+    }
+
+    // The link map for a person node ({ platform: url }), or {} for band
+    // nodes, unknown members, and members with no links. Mirrors
+    // bandLinksForNode: the governor bridge sets node.uuid from the
+    // graph-card entity, so that wins; otherwise resolve via the
+    // /api/bands members payload (rawBandsData.members) by name — the
+    // same first-name-match fallback the band side uses for colliding
+    // names, so same-name members share the caveat.
+    function memberLinksForNode(node) {
+      if (!node || node.type !== 'person') return {};
+      let memberId = null;
+      if (node.uuid) {
+        memberId = node.uuid;
+      } else {
+        try {
+          const raw = findRawMemberByName(nodeName(node));
+          memberId = raw ? raw.id : null;
+        } catch (e) {
+          memberId = null;
+        }
+      }
+      if (!memberId || !memberLinksByMemberId) return {};
+      return memberLinksByMemberId.get(memberId) || {};
     }
 
     // Wander (scripts/wander.mjs) reuses this lookup so its listen list
@@ -9090,6 +9149,7 @@ function downloadPngBlob(blob) {
     // /api/bands band_links array. Empty when the CSV fallback served the
     // graph (no backend ids, no links).
     let bandLinksByBandId = new Map();
+    let memberLinksByMemberId = new Map();
 
     const nodeCardState = {
       node: null,          // the currently anchored graph node (has .x/.y)
@@ -9158,11 +9218,12 @@ function downloadPngBlob(blob) {
       // same visual affordance as the clickable member threads) when the
       // band has one; plain text otherwise. The badge row below the name
       // renders one quiet monochrome circle per linked platform (website
-      // excluded — the name IS the website link). Person cards and bands
-      // without links get a plain name and an empty badge row.
-      const bandLinks = bandLinksForNode(node);
-      renderBandNameLink(nodeCardName, nodeName(node), bandLinks.website);
-      renderBandBadges(nodeCardBadges, bandLinks, BAND_BADGE_PLATFORMS);
+      // excluded — the name IS the website link). Member cards get the
+      // same treatment from their own links (member badges); cards with
+      // no links get a plain name and an empty badge row.
+      const cardLinks = node.type === 'band' ? bandLinksForNode(node) : memberLinksForNode(node);
+      renderBandNameLink(nodeCardName, nodeName(node), cardLinks.website);
+      renderBandBadges(nodeCardBadges, cardLinks, BAND_BADGE_PLATFORMS);
       nodeCardSub.textContent = '';
       nodeCardRows.innerHTML = '';
       nodeCardConn.innerHTML = '';
