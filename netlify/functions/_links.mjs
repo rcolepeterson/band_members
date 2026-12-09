@@ -1,10 +1,16 @@
-// Social/streaming links for bands (Phase 3).
+// Social/streaming links for bands AND members (Phase 3 + member badges).
 //
 // One shared module for everything link-shaped so the allowlist, the domain
 // validation, and the permission rule live in exactly one place:
-//   - migrate.mjs creates the band_links table (platform CHECK mirrors
-//     LINK_PLATFORMS below — keep the two in sync).
-//   - bands_create.mjs / bands_edit.mjs validate + write through here.
+//   - migrate.mjs creates the band_links and member_links tables
+//     (platform CHECK mirrors LINK_PLATFORMS below — keep the two in sync).
+//   - bands_create.mjs / bands_edit.mjs validate + write band links
+//     through here; admin_member_apply.mjs writes member links through
+//     the parallel member helpers below (same upsert/delete shape, the
+//     member_links table). The band and member helpers are intentionally
+//     parallel, not one parameterized writer: the band path is
+//     load-bearing and must not regress because a member feature
+//     refactored it.
 //   - index.html mirrors the domain lists client-side for inline form
 //     validation (see linkUrlValidForPlatform); the server is the enforcer.
 //
@@ -160,6 +166,56 @@ export async function writeBandLinks(sql, bandId, links) {
 // callers can tell a real link edit from a no-op resubmission. currentRows
 // are { platform, url } rows as selected from band_links.
 export function diffBandLinks(currentRows, desired) {
+  const current = new Map((currentRows || []).map((r) => [r.platform, r.url]));
+  const changed = {};
+  for (const [platform, url] of Object.entries(desired || {})) {
+    if (!LINK_PLATFORMS.includes(platform)) continue;
+    const before = current.has(platform) ? current.get(platform) : undefined;
+    const after = url || null;
+    if ((before || null) !== after) changed[platform] = after;
+  }
+  return changed;
+}
+
+// --- Member links: parallel to the band helpers above ---------------------
+// Same upsert/delete shape, same validation (normalizeLinksInput), the
+// member_links table instead of band_links. Deliberately separate
+// functions — see the module header — so the band path stays untouched.
+
+// Build the write queries for a member's link map WITHOUT executing them,
+// so callers can fold them into an existing transaction. Non-empty values
+// upsert; null values delete. Returns an array of sql`` promises.
+export function memberLinkWriteQueries(sql, memberId, links) {
+  const queries = [];
+  for (const [platform, url] of Object.entries(links || {})) {
+    if (!LINK_PLATFORMS.includes(platform)) continue; // validated upstream; skip defensively
+    if (url) {
+      queries.push(sql`
+        insert into member_links (member_id, platform, url)
+        values (${memberId}, ${platform}, ${url})
+        on conflict (member_id, platform)
+        do update set url = excluded.url, updated_at = now()
+      `);
+    } else {
+      queries.push(sql`
+        delete from member_links where member_id = ${memberId} and platform = ${platform}
+      `);
+    }
+  }
+  return queries;
+}
+
+// Standalone write: upsert + delete a member's links in one transaction.
+// No-op when the map is empty.
+export async function writeMemberLinks(sql, memberId, links) {
+  const queries = memberLinkWriteQueries(sql, memberId, links);
+  if (queries.length) await sql.transaction(queries);
+}
+
+// Compare a member's current link rows against a desired map ({ platform:
+// url|null }). Returns the subset that actually changed (same shape).
+// currentRows are { platform, url } rows as selected from member_links.
+export function diffMemberLinks(currentRows, desired) {
   const current = new Map((currentRows || []).map((r) => [r.platform, r.url]));
   const changed = {};
   for (const [platform, url] of Object.entries(desired || {})) {

@@ -6,7 +6,8 @@
 // DELETE exist but no read. The governor client therefore needs a way to
 // fetch exactly the card for the node the visitor picked, without the full
 // /api/bands corpus. This is that endpoint, built from the same Neon tables
-// bands_neon.mjs reads (bands, band_members, memberships, band_links).
+// bands_neon.mjs reads (bands, band_members, memberships, band_links,
+// member_links).
 // bands.mjs is the legacy submissions endpoint and is NOT used here.
 //
 // Freshness choice (documented, deliberate): a single row is read DIRECTLY
@@ -39,7 +40,7 @@
 //   member: { ok, type:'member', entity: { id, name, city, state, country,
 //             instrument1, instrument2, years_active, bio,
 //             popularity_score }, memberships: [{ band_id, band_name,
-//             tenure, weight, relation }], links: [] }
+//             tenure, weight, relation }], links: [{ platform, url }] }
 // Never any other bands/members beyond the requested entity's own
 // memberships. Unknown id -> 404 { ok:false, error:'not found' }.
 // Public read, same trust as /api/bands; no auth.
@@ -159,6 +160,11 @@ async function memberCard(sql, entity) {
     `;
     namesById = new Map((rows || []).map((r) => [r.id, r.name]));
   }
+  // Member links live in member_links (mirrors band_links); members with
+  // no links return an empty array, exactly as before.
+  const links = await sql`
+    select platform, url from member_links where member_id = ${entity.id}
+  `;
   return {
     ok: true,
     type: 'member',
@@ -170,8 +176,7 @@ async function memberCard(sql, entity) {
       weight: m.weight ?? null,
       relation: m.relation ?? null,
     })),
-    // Members carry no links: band_links is keyed by band_id only.
-    links: [],
+    links: (links || []).map((l) => ({ platform: l.platform, url: l.url })),
   };
 }
 
