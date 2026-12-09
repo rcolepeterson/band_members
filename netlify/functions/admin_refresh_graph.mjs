@@ -71,8 +71,16 @@ function isAdminAuthorized(req) {
   return provided === expected;
 }
 
-async function rebuildBands(sql, store) {
-  const [bands, members, memberships, band_links] = await Promise.all([
+// Exported for tests: pure DB logic (sql + store), same pattern as
+// applyOneMember in admin_member_apply.mjs.
+// NOTE — keep this payload in sync with bands_neon.mjs buildPayload: both
+// build the api-bands payload, and a drift here silently overwrites the
+// live blob with the stale shape (Dec 8, 2026: this builder lacked
+// member_links, so a refresh after the member-links merge overwrote the
+// current-version blob with a payload missing the key, and /api/bands
+// served it until the version changed again).
+export async function rebuildBands(sql, store) {
+  const [bands, members, memberships, band_links, member_links] = await Promise.all([
     sql`
       select id, name, city, state, country, genre, years_active, label, albums, bio, csv_origin, created_at,
              added_by
@@ -93,13 +101,19 @@ async function rebuildBands(sql, store) {
       select band_id, platform, url
       from band_links
     `,
+    // Member badges (Dec 8, 2026): same shape as band_links, folded into a
+    // per-member lookup on the client — see bands_neon.mjs.
+    sql`
+      select member_id, platform, url
+      from member_links
+    `,
   ]);
-  const payload = { ok: true, bands, members, memberships, band_links };
+  const payload = { ok: true, bands, members, memberships, band_links, member_links };
   const version = await getDataVersion(sql, BANDS_TABLES);
   const key = blobKeyFor('api-bands', version);
   await store.setJSON(key, payload);
   await store.setJSON('api-bands-meta', { version, builtAt: Date.now() });
-  return { key, rows: bands.length + members.length + memberships.length + band_links.length };
+  return { key, rows: bands.length + members.length + memberships.length + band_links.length + member_links.length };
 }
 
 async function rebuildGameGraph(sql, store) {
