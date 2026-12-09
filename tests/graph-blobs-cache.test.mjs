@@ -89,8 +89,8 @@ test('blobKeyFor is stable for the same version and differs across versions', ()
   assert.ok(blobKeyFor('api-bands', v1).startsWith('api-bands-v'));
 });
 
-test('BANDS_TABLES includes band_links; GAME_TABLES does not', () => {
-  assert.deepEqual([...BANDS_TABLES].sort(), ['band_links', 'band_members', 'bands', 'memberships']);
+test('BANDS_TABLES includes band_links and member_links; GAME_TABLES has neither', () => {
+  assert.deepEqual([...BANDS_TABLES].sort(), ['band_links', 'band_members', 'bands', 'member_links', 'memberships']);
   assert.deepEqual([...GAME_TABLES].sort(), ['band_members', 'bands', 'memberships']);
   assert.equal(MAX_BLOB_AGE_MS, 24 * 60 * 60 * 1000);
 });
