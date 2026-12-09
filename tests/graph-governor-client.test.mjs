@@ -553,3 +553,95 @@ test('governor hub groups: cycle function, footer row, and hubGroup fetch param'
   assert.match(EXPLORER, /state\.hubGroup = 0;/);
   assert.match(EXPLORER, /state\.hubGroupInfo = view\.hubGroupInfo/);
 });
+
+// ---------------------------------------------------------------------------
+// Rotating opening constellation — news-cycle v1
+// ---------------------------------------------------------------------------
+//
+// The boot path resolves today's pick from one /api/game-daily fetch
+// (highlight cycle > daily band_a > Aaron) when the visit did not arrive
+// on a deep link, opens the graph on it, and shows the article strip +
+// the Aaron chip. The pick itself (cycle math, priority) is pure logic in
+// scripts/neighborhood-helpers.mjs — see neighborhood-helpers.test.mjs.
+// These tests pin the page/module wiring: the fetch, the strip markup,
+// the 404→Aaron retry, and the openingAnchor thread into the explorer.
+
+test('opening pick: the page fetches /api/game-daily once and resolves the pick from it', () => {
+  assert.match(INDEX_HTML, /async function fetchOpeningPick\(\)/);
+  assert.match(INDEX_HTML, /fetch\('\/api\/game-daily'/);
+  assert.match(INDEX_HTML, /OPENING_FETCH_TIMEOUT_MS = 8000/);
+  // Memoised: the governor and local boots share one request per load.
+  assert.match(INDEX_HTML, /if \(openingPickPromise\) return openingPickPromise;/);
+  // The pure pick logic is reached by dynamic import, never an inline copy.
+  assert.match(INDEX_HTML, /await import\('\.\.\/scripts\/neighborhood-helpers\.mjs'\)/);
+  assert.match(INDEX_HTML, /resolveOpeningPick\(\{/);
+  assert.match(INDEX_HTML, /highlight: Array\.isArray\(data\.highlight\) \? data\.highlight : null/);
+  assert.match(INDEX_HTML, /bandAName: data\.band_a && typeof data\.band_a === 'object' \? data\.band_a\.name : null/);
+  // A failed pick never blocks the graph: null means the Aaron fallback.
+  assert.match(INDEX_HTML, /Could not resolve the opening pick; falling back to Aaron McRae\./);
+});
+
+test('opening pick: governorBoot resolves the pick only when no deep link arrived', () => {
+  assert.match(INDEX_HTML, /if \(!anchor\) \{\s*\n\s*openingPick = await fetchOpeningPick\(\);/);
+  assert.match(INDEX_HTML, /window\.RBFT_OPENING_ANCHOR = openingPick\.anchor;/);
+  assert.match(INDEX_HTML, /renderOpeningStrip\(openingPick\);/);
+});
+
+test('opening pick: a stale rotation anchor 404 retries once with Aaron', () => {
+  assert.match(INDEX_HTML, /if \(viewRes\.status === 404 && openingPick && openingPick\.anchor === anchor\) \{/);
+  assert.match(INDEX_HTML, /delete window\.RBFT_OPENING_ANCHOR;/);
+  assert.match(INDEX_HTML, /renderOpeningStrip\(null\);/);
+  // The retry is scoped to the rotation pick: a deep link keeps the
+  // existing behaviour (retry banner + stale-link prompt).
+  assert.doesNotMatch(INDEX_HTML, /if \(viewRes\.status === 404 && anchor !== 'Aaron McRae'\)/);
+});
+
+test('opening pick: the local boot resolves the pick before the master publishes', () => {
+  const localBoot = INDEX_HTML.slice(INDEX_HTML.indexOf('rendererReady.then(loadGraphData)'));
+  const pickAt = localBoot.indexOf('fetchOpeningPick()');
+  const publishAt = localBoot.indexOf('publishMasterGraph(master);');
+  assert.ok(pickAt >= 0 && publishAt > pickAt, 'the pick must resolve before publishMasterGraph fires rbft:graph-ready');
+  // Only when no deep link arrived — a link must not burn a cycle step.
+  assert.match(localBoot, /if \(!helpers\.hasDeepLinkAnchor\(window\.location\.search\)\) \{/);
+  assert.match(localBoot, /window\.RBFT_OPENING_ANCHOR = openingPick\.anchor;/);
+});
+
+test('article strip: markup sits between the panel head and the graph stage, hidden by default', () => {
+  const panelAt = INDEX_HTML.indexOf('<article class="graph-panel">');
+  const stripAt = INDEX_HTML.indexOf('id="opening-strip"');
+  const stageAt = INDEX_HTML.indexOf('<div class="graph-stage"');
+  assert.ok(panelAt >= 0 && stripAt > panelAt && stageAt > stripAt, 'strip lives inside the panel, above the stage');
+  assert.match(INDEX_HTML, /<div class="opening-strip" id="opening-strip" hidden>/);
+  assert.match(INDEX_HTML, /<span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:<\/span>/);
+  assert.match(INDEX_HTML, /<span id="opening-strip-headline"><\/span>/);
+  assert.match(INDEX_HTML, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth<\/a>/);
+});
+
+test('article strip: the Aaron chip links to his constellation and is hidden by default', () => {
+  assert.match(INDEX_HTML, /<a class="opening-aaron-chip" id="opening-aaron-chip" href="\/graph\?anchor=Aaron%20McRae" hidden>Aaron McRae<\/a>/);
+});
+
+test('article strip: renderOpeningStrip shows the story and chip, hides on a null pick', () => {
+  assert.match(INDEX_HTML, /function renderOpeningStrip\(pick\)/);
+  assert.match(INDEX_HTML, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);
+  assert.match(INDEX_HTML, /headline\.textContent = story\.headline;/);
+  assert.match(INDEX_HTML, /link\.href = story\.articleUrl;/);
+  assert.match(INDEX_HTML, /if \(chip\) chip\.hidden = !showChip;/);
+});
+
+test('article strip: quiet styling at --text-sm (15-17px, above the 12px legibility floor)', () => {
+  assert.match(INDEX_HTML, /\.opening-strip \{/);
+  assert.match(INDEX_HTML, /\.opening-strip \{\s*\n\s*display: flex;/);
+  assert.match(INDEX_HTML, /font-size: var\(--text-sm\);/);
+  assert.match(INDEX_HTML, /\.opening-strip\[hidden\] \{ display: none; \}/);
+});
+
+test('opening anchor: initSigmaExplorer threads openingAnchor into the first paint', () => {
+  assert.match(EXPLORER, /openingAnchor = null,/);
+  assert.match(EXPLORER, /resolveAnchor\(\{ search, nodes: master\.nodes, links: master\.links, adjacency, openingAnchor \}\)/);
+});
+
+test('opening anchor: bootFromPage passes RBFT_OPENING_ANCHOR on both boot paths', () => {
+  assert.match(EXPLORER, /initSigmaExplorer\(\{ master, search: win\.location\.search, win, openingAnchor: win\.RBFT_OPENING_ANCHOR \|\| null \}\)/);
+  assert.match(EXPLORER, /openingAnchor: win\.RBFT_OPENING_ANCHOR \|\| null,/);
+});

@@ -232,3 +232,25 @@ test('/api/bands is cached briefly, errors are not, and writes bypass it client-
   assert.match(html, /return \['\/api\/bands\?v=' \+ changedAt, \{ cache: 'no-store' \}\];/);
   assert.match(html, /if \(method !== 'GET' && method !== 'HEAD' && BAND_WRITE_PATH\.test\(path\)\)/);
 });
+
+// Rotating opening constellation — news-cycle v1: /api/game-daily carries
+// an additive `highlight` field with today's Blabbermouth list, read fresh
+// on every request (never baked into the cached chain object), so a 10am
+// write shows up on the next load. The read is best-effort: a missing key,
+// a malformed blob, or a Blobs error all read as null and the daily pair
+// wins. No change to the deal, the pair, optimal_hops, or any existing
+// field. The validation/read/write rules live in _highlight.mjs — see
+// highlight-store.test.mjs.
+test('GET /api/game-daily carries an additive highlight field (read fresh, best-effort)', () => {
+  const daily = src('netlify/functions/game_daily.mjs');
+  assert.match(daily, /import \{ HIGHLIGHT_STORE_NAME, readHighlightList \} from '\.\/_highlight\.mjs'/);
+  assert.match(daily, /const store = getStore\(\{ name: HIGHLIGHT_STORE_NAME, consistency: 'strong' \}\)/);
+  assert.match(daily, /highlight = await readHighlightList\(store, date\)/);
+  assert.match(daily, /highlight,/);
+  // The highlight read sits after the chain resolution and never touches
+  // the cached chain object — a mid-day write shows up on the next load.
+  const chainAt = daily.indexOf('return ok({');
+  const highlightAt = daily.indexOf('readHighlightList(store, date)');
+  assert.ok(highlightAt >= 0 && highlightAt < chainAt, 'highlight is read before the response is built');
+  assert.doesNotMatch(daily, /chain\.highlight/);
+});

@@ -34,6 +34,12 @@ import {
   getNeighborhood,
   getConnectedComponents,
   resolveAnchor,
+  hasDeepLinkAnchor,
+  HIGHLIGHT_CYCLE_KEY_PREFIX,
+  highlightCycleKey,
+  nextHighlightIndex,
+  pickHighlightItem,
+  resolveOpeningPick,
   classifyNode,
   NODE_KINDS,
   HOME_STAR_STYLE,
@@ -1169,4 +1175,196 @@ test('classifyNode stays fast at full scale and sees links added after load', ()
   assert.notEqual(classifyNode(person, { adjacency, links }), NODE_KINDS.CONSTELLATION);
   links.push({ source: 'Band 1', target: 'Person 0-0', relation: 'member' });
   assert.equal(classifyNode(person, { adjacency, links }), NODE_KINDS.CONSTELLATION);
+});
+
+// ---------------------------------------------------------------------------
+// Rotating opening constellation — news-cycle v1
+// ---------------------------------------------------------------------------
+//
+// What this locks in:
+//
+//   1. The opening tier in resolveAnchor: the rotating pick (Blabbermouth
+//      highlight cycle, or today's daily-game band) beats the Aaron
+//      fallback and loses to a deep link and to a runtime request. An
+//      opening name that is not in this graph falls through to the
+//      fallback instead of landing on nothing.
+//   2. The per-visitor cycle: first load of the day starts at index 0,
+//      each later load advances one step, wrapping to the start; a new day
+//      starts at 0 again. Garbage or out-of-range stored values read as 0.
+//      Missing or broken storage degrades to index 0, never a throw.
+//   3. The pick priority: a non-empty highlight list wins over today's
+//      daily band_a, which wins over nothing (Aaron fallback). The story
+//      travels with a highlight pick and is null otherwise.
+
+function fakeStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => { data.set(key, String(value)); },
+  };
+}
+
+const HIGHLIGHT_LIST = [
+  { name: 'Band Alpha', headline: 'BAND ALPHA ANNOUNCE TOUR', articleUrl: 'https://blabbermouth.net/news/band-alpha-tour' },
+  { name: 'Band Beta', headline: 'BAND BETA NEW ALBUM', articleUrl: 'https://blabbermouth.net/news/band-beta-album' },
+  { name: 'Band Gamma', headline: 'BAND GAMMA REUNITE', articleUrl: 'https://blabbermouth.net/news/band-gamma-reunion' },
+];
+
+test('the rotating opening anchor beats the Aaron fallback', () => {
+  const { nodes, links } = fixture();
+  const resolved = resolveAnchor({ nodes, links, openingAnchor: 'Band Gamma' });
+  assert.equal(resolved.anchorId, 'Band Gamma');
+  assert.equal(resolved.source, 'opening');
+});
+
+test('the rotating opening anchor loses to a deep link', () => {
+  const { nodes, links } = fixture();
+  const resolved = resolveAnchor({ search: '?band=Band Alpha', nodes, links, openingAnchor: 'Band Gamma' });
+  assert.equal(resolved.anchorId, 'Band Alpha');
+  assert.equal(resolved.source, 'deep-link');
+});
+
+test('the rotating opening anchor loses to a runtime request', () => {
+  const { nodes, links } = fixture();
+  const resolved = resolveAnchor({ nodes, links, requested: 'Band Beta', openingAnchor: 'Band Gamma' });
+  assert.equal(resolved.anchorId, 'Band Beta');
+  assert.equal(resolved.source, 'requested');
+});
+
+test('an opening anchor not in the graph falls through to Aaron', () => {
+  const { nodes, links } = fixture();
+  const resolved = resolveAnchor({ nodes, links, openingAnchor: 'Not In The Tree' });
+  assert.equal(resolved.anchorId, 'Aaron McRae');
+  assert.equal(resolved.source, 'fallback');
+});
+
+test('opening-anchor matching ignores case and stray whitespace', () => {
+  const { nodes, links } = fixture();
+  const resolved = resolveAnchor({ nodes, links, openingAnchor: '  band   gamma ' });
+  assert.equal(resolved.anchorId, 'Band Gamma');
+  assert.equal(resolved.source, 'opening');
+});
+
+test('a deep link to a missing band still lands on the opening anchor (and reports the miss)', () => {
+  const { nodes, links } = fixture();
+  const resolved = resolveAnchor({ search: '?band=Not In The Tree', nodes, links, openingAnchor: 'Band Gamma' });
+  assert.equal(resolved.anchorId, 'Band Gamma');
+  assert.equal(resolved.source, 'opening');
+  assert.equal(resolved.requestedByLink, 'Not In The Tree');
+});
+
+test('hasDeepLinkAnchor spots every anchor param and nothing else', () => {
+  assert.equal(hasDeepLinkAnchor(''), false);
+  assert.equal(hasDeepLinkAnchor('?renderer=svg'), false);
+  assert.equal(hasDeepLinkAnchor('?foo=bar'), false);
+  assert.equal(hasDeepLinkAnchor('?band='), false);
+  assert.equal(hasDeepLinkAnchor('?band=  '), false);
+  for (const param of ['node', 'band', 'member', 'person', 'anchor']) {
+    assert.equal(hasDeepLinkAnchor(`?${param}=Band%20Gamma`), true, `?${param}=`);
+  }
+});
+
+test('nextHighlightIndex starts at 0, advances, and wraps', () => {
+  assert.equal(nextHighlightIndex({ length: 0, lastIndex: null }), -1);
+  assert.equal(nextHighlightIndex({ length: 9, lastIndex: null }), 0);
+  assert.equal(nextHighlightIndex({ length: 9, lastIndex: 0 }), 1);
+  assert.equal(nextHighlightIndex({ length: 9, lastIndex: 8 }), 0);
+  assert.equal(nextHighlightIndex({ length: 3, lastIndex: 2 }), 0);
+});
+
+test('nextHighlightIndex treats garbage or out-of-range stored values as 0', () => {
+  assert.equal(nextHighlightIndex({ length: 3, lastIndex: 99 }), 0);
+  assert.equal(nextHighlightIndex({ length: 3, lastIndex: -1 }), 0);
+  assert.equal(nextHighlightIndex({ length: 3, lastIndex: 'banana' }), 0);
+  assert.equal(nextHighlightIndex({ length: 3, lastIndex: 1.5 }), 0);
+});
+
+test('highlightCycleKey is one key per Pacific day', () => {
+  assert.equal(highlightCycleKey('2026-12-08'), `${HIGHLIGHT_CYCLE_KEY_PREFIX}2026-12-08`);
+  assert.notEqual(highlightCycleKey('2026-12-08'), highlightCycleKey('2026-12-09'));
+});
+
+test('pickHighlightItem returns null for an empty list', () => {
+  assert.equal(pickHighlightItem([], '2026-12-08', fakeStorage()), null);
+  assert.equal(pickHighlightItem(null, '2026-12-08', fakeStorage()), null);
+  assert.equal(pickHighlightItem('nope', '2026-12-08', fakeStorage()), null);
+});
+
+test('the cycle advances one step per load and wraps', () => {
+  const storage = fakeStorage();
+  const picks = [];
+  for (let i = 0; i < 4; i += 1) {
+    picks.push(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage));
+  }
+  assert.deepEqual(picks.map((p) => p.index), [0, 1, 2, 0]);
+  assert.deepEqual(picks.map((p) => p.item.name), ['Band Alpha', 'Band Beta', 'Band Gamma', 'Band Alpha']);
+  assert.equal(storage.data.get('sixdegrees-highlight-cycle:2026-12-08'), '0');
+});
+
+test('a new day starts the cycle at index 0 again', () => {
+  const storage = fakeStorage();
+  pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
+  pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
+  const nextDay = pickHighlightItem(HIGHLIGHT_LIST, '2026-12-09', storage);
+  assert.equal(nextDay.index, 0);
+  assert.equal(nextDay.item.name, 'Band Alpha');
+});
+
+test('a garbage stored value reads as index 0', () => {
+  const storage = fakeStorage({ 'sixdegrees-highlight-cycle:2026-12-08': 'banana' });
+  const picked = pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
+  assert.equal(picked.index, 0);
+});
+
+test('a stored index past a shrunken list reads as index 0', () => {
+  const storage = fakeStorage({ 'sixdegrees-highlight-cycle:2026-12-08': '8' });
+  const picked = pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
+  assert.equal(picked.index, 0);
+});
+
+test('a missing or broken storage degrades to index 0 without throwing', () => {
+  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', null).index, 0);
+  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', undefined).index, 0);
+  const broken = {
+    getItem: () => { throw new Error('denied'); },
+    setItem: () => { throw new Error('denied'); },
+  };
+  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', broken).index, 0);
+});
+
+test('resolveOpeningPick prefers the highlight cycle over the daily band', () => {
+  const storage = fakeStorage();
+  const picked = resolveOpeningPick({
+    highlight: HIGHLIGHT_LIST,
+    bandAName: 'Band Beta',
+    date: '2026-12-08',
+    storage,
+  });
+  assert.equal(picked.anchor, 'Band Alpha');
+  assert.equal(picked.source, 'highlight');
+  assert.deepEqual(picked.story, HIGHLIGHT_LIST[0]);
+});
+
+test('resolveOpeningPick advances the cycle across loads', () => {
+  const storage = fakeStorage();
+  const first = resolveOpeningPick({ highlight: HIGHLIGHT_LIST, bandAName: 'Band Beta', date: '2026-12-08', storage });
+  const second = resolveOpeningPick({ highlight: HIGHLIGHT_LIST, bandAName: 'Band Beta', date: '2026-12-08', storage });
+  assert.equal(first.anchor, 'Band Alpha');
+  assert.equal(second.anchor, 'Band Beta');
+});
+
+test('resolveOpeningPick falls back to the daily band when the list is empty', () => {
+  for (const highlight of [[], null, undefined]) {
+    const picked = resolveOpeningPick({ highlight, bandAName: 'Band Beta', date: '2026-12-08', storage: fakeStorage() });
+    assert.equal(picked.anchor, 'Band Beta');
+    assert.equal(picked.source, 'daily');
+    assert.equal(picked.story, null);
+  }
+});
+
+test('resolveOpeningPick returns null when there is no highlight and no daily band', () => {
+  assert.equal(resolveOpeningPick({ highlight: null, bandAName: null, date: '2026-12-08', storage: fakeStorage() }), null);
+  assert.equal(resolveOpeningPick({ highlight: [], bandAName: '   ', date: '2026-12-08', storage: fakeStorage() }), null);
+  assert.equal(resolveOpeningPick({}, ), null);
 });
