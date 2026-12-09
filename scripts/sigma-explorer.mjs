@@ -1264,15 +1264,15 @@ function buildStage(doc, mount) {
       </div>
     </div>
     <div class="sigma-footer">
-      <!-- HIGHLIGHT STRIP (highlight-strip-bottom-v1): the day's story,
+      <!-- HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the day's story,
            quiet and gold in the footer above the intro line. Shown by the
-           boot path when today's pick is a highlight story; the Aaron chip
-           shows on any non-Aaron opening landing so his constellation stays
-           one tap away. Hidden by default. Headline is set via textContent
+           boot path only when today's pick carries a highlight story; the
+           Aaron chip rides alongside the story and never renders alone.
+           Hidden by default. Headline is set via textContent
            by renderOpeningStrip in graph/index.html — feed text never
            becomes HTML. -->
       <div class="opening-strip" id="opening-strip" hidden>
-        <span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:</span>
+        <span class="opening-strip-label" id="opening-strip-label" hidden>Blabbermouth article here:</span>
         <span id="opening-strip-headline"></span>
         <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth</a>
         <a class="opening-aaron-chip" id="opening-aaron-chip" href="/graph?anchor=Aaron%20McRae" hidden>Aaron McRae</a>
