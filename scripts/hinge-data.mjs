@@ -4,6 +4,12 @@
 // every hinge, forever. Gold is ALWAYS the original side — the version
 // everyone knew. Blue is ALWAYS the changed side. No per-album colors.
 // A reader learns the legend once and can read every hinge at a glance.
+// Δ RULE (Aaron, 2026-12-04): Δ is COMPUTED — the rounded average of
+// the dial spans. The `delta` field on each hinge is legacy/editorial
+// reference only; pages and cards display deltaOf(h).
+export const deltaOf = (h) =>
+  Math.round(h.dials.reduce((s, d) => s + Math.abs(d.original - d.changed), 0) / h.dials.length);
+
 export const HINGE_COLORS = {
   original: '#ffb454', // gold — the original side everyone knew
   changed: '#27b8ff',  // blue — the changed side
@@ -312,6 +318,56 @@ export const HINGES = [
     sources: [
       { label: 'Fleetwood Mac — Britannica', url: 'https://www.britannica.com/topic/Fleetwood-Mac' },
       { label: 'Fleetwood Mac — AllMusic biography', url: 'https://www.allmusic.com/artist/fleetwood-mac-mn0000182900' },
+    ],
+    published: true,
+  },
+  {
+    slug: 'alice-in-chains',
+    name: 'Alice in Chains',
+    kind: 'band',
+    headline: 'The heaviest band in Seattle went acoustic on a dream.',
+    delta: 76,
+    original: {
+      label: 'Facelift',
+      date: 'Aug 1990',
+      tags: ['Heavy metal / grunge', 'Man in the Box · We Die Young', 'Layne Staley · Jerry Cantrell · Mike Starr · Sean Kinney'],
+      blurb: 'The sludge debut. Marketed as metal, built like a wall.',
+    },
+    changed: {
+      label: 'Sap (EP)',
+      date: 'Feb 4, 1992',
+      tags: ['Acoustic rock', 'Brother · Got Me Wrong · Am I Inside', 'Guests: Ann Wilson · Chris Cornell · Mark Arm'],
+      blurb: 'Five mostly-acoustic songs, recorded in days, released with no promotion at all.',
+    },
+    dials: [
+      { label: 'Heaviness', original: 92, changed: 24 },
+      { label: 'Speed / attack', original: 88, changed: 28 },
+      { label: 'Melody / space', original: 30, changed: 88 },
+      { label: 'Darkness', original: 85, changed: 70 },
+    ],
+    beats: [
+      { title: '1990 — Facelift', text: 'Columbia signs them as a metal band. Facelift lands heavy — “Man in the Box” breaks through on MTV a year later and the band tours with thrash acts.' },
+      { title: 'Nov 1991 — one song for Singles', turning: true, text: 'In the studio to record “Would?” for the Cameron Crowe film, they demo about ten songs instead — including everything that became Sap, plus “Rooster.”' },
+      { title: 'Sean Kinney dreams an EP called Sap', turning: true, text: 'The drummer literally dreams the title. The band decides “not to mess with fate” and records the acoustic songs in four or five days at London Bridge Studio.' },
+      { title: 'Feb 1992 — Sap slips out quietly', text: 'No ads, no promotion, no video — the band just puts it in stores to see if anyone buys it. Jerry Cantrell sings lead for the first time; Ann Wilson, Chris Cornell and Mark Arm guest. It goes gold.' },
+      { title: 'Sep 1992 — Dirt', text: 'Seven months later, the other pole: Dirt, their biggest record. Facelift → Sap → Dirt in two years — three different bands, same four guys.' },
+    ],
+    payoff: {
+      graphSays: 'Alice in Chains connects to Soundgarden, Heart and Mudhoney through shared members and guests — a Seattle thread.',
+      storyAdds: 'Between two of the heaviest records of the era, the band stopped, unplugged, and made an acoustic EP because the drummer dreamed its name. The graph shows who they knew. The story shows the nerve.',
+    },
+    graphLinks: [
+      { label: 'Alice in Chains', anchor: 'Alice in Chains' },
+      { label: 'Jerry Cantrell', anchor: 'Jerry Cantrell' },
+      { label: 'Layne Staley', anchor: 'Layne Staley' },
+      { label: 'Soundgarden', anchor: 'Soundgarden' },
+      { label: 'Heart', anchor: 'Heart' },
+      { label: 'Mudhoney', anchor: 'Mudhoney' },
+    ],
+    graphGaps: [],
+    sources: [
+      { label: 'Sap (EP)', url: 'https://en.wikipedia.org/wiki/Sap_(EP)' },
+      { label: 'Alice in Chains discography', url: 'https://en.wikipedia.org/wiki/Alice_in_Chains_discography' },
     ],
     published: true,
   },

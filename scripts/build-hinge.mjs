@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HINGES, HINGE_COLORS } from './hinge-data.mjs';
+import { HINGES, HINGE_COLORS, deltaOf } from './hinge-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GOLD = HINGE_COLORS.original;
@@ -88,6 +88,7 @@ const CSS = `
     .hinge-core .line{flex:1;height:2px;background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
     .hinge-core .core{min-width:68px;min-height:68px;border-radius:999px;background:#0b1026;border:2px solid var(--hinge-original);color:var(--hinge-original);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;text-align:center;line-height:1.15;padding:10px 14px;flex:none;max-width:180px}
     .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
+    .delta-note{text-align:center;font-size:12px;color:var(--ink-faint);margin-top:4px}
     .dials{margin-top:16px;display:grid;gap:12px}
     .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
     .dial-track{position:relative;height:16px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
@@ -137,6 +138,39 @@ const CSS = `
     footer{margin-top:36px;border-top:1px solid var(--hairline);padding-top:16px;font-size:12px;color:var(--ink-faint);line-height:1.7}
     @media(max-width:760px){.grid{grid-template-columns:1fr}.hinge-col{position:static}}
     @media(max-height:1050px){.hinge-col{position:static}}
+    /* FAULT-LINE LOOK (Aaron, 2026-12-09): the jagged line down the middle
+       IS the hinge. Eras, beats and hinges hang off it as nodes; the Δ
+       badge is a node on the crack. Graph colors, no list rows. */
+    .fault{position:relative;margin-top:26px}
+    .fault-svg{position:absolute;left:50%;top:0;width:60px;height:100%;margin-left:-30px;z-index:0}
+    .fault-svg polyline{fill:none;stroke:var(--hinge-original);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+    .fault-row{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:0;margin-bottom:18px;position:relative;z-index:1}
+    .fault-card{border-radius:var(--radius);padding:16px;background:var(--panel);border:1px solid var(--hairline)}
+    .fault-card.left{grid-column:1;border-right:4px solid var(--hinge-original)}
+    .fault-card.right{grid-column:3;border-left:4px solid var(--hinge-changed)}
+    .fault-card h2{font-size:19px;margin:6px 0 8px;line-height:1.25}
+    .fault-card .when{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+    .fault-card ul{margin:0;padding:0;list-style:none}
+    .fault-card li{font-size:13px;line-height:1.5;color:var(--ink-dim);padding:5px 0;border-top:1px solid var(--hairline)}
+    .fault-card p{font-size:14px;line-height:1.6;color:var(--ink-dim);margin:10px 0 0}
+    .fault-card .beat-title{font-size:15px;margin:0 0 4px;line-height:1.35}
+    .fault-node{grid-column:2;justify-self:center;width:16px;height:16px;border-radius:50%;background:var(--hinge-changed);border:2px solid var(--ink);flex:none}
+    .fault-node.o{background:var(--hinge-original)}
+    .fault-node.delta{width:64px;height:64px;background:var(--hinge-original);border:2px solid var(--hinge-original);color:#17130a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px}
+    .fault-full{grid-column:1 / -1}
+    .fault-note{text-align:center;font-size:12px;color:var(--ink-faint);margin:6px 0 18px;position:relative;z-index:1}
+    .tl-card h2{font-size:17px;margin:0 0 3px}
+    .tl-card p{font-size:13px;color:var(--ink-dim);margin:0;line-height:1.5}
+    .tl-card .tl-head{font-weight:500;color:var(--ink-dim);font-size:12px}
+    @media(max-width:760px){
+      .fault-svg{left:26px;margin-left:-30px}
+      .fault-row{grid-template-columns:52px 1fr}
+      .fault-card.left,.fault-card.right{grid-column:2;border-right:0;border-left:4px solid var(--hinge-changed)}
+      .fault-card.left{border-left-color:var(--hinge-original)}
+      .fault-node{grid-column:1;grid-row:1}
+      .fault-node.delta{width:52px;height:52px;font-size:15px}
+      .fault-full{grid-column:2}
+    }
 `;
 
 function head({ title, description, url }) {
@@ -180,13 +214,25 @@ function eraHtml(e, cls, legend) {
     </div>`;
 }
 
+// Jagged polyline for the fault spine: one zigzag vertex per row.
+function faultSvg(rows) {
+  const pts = [];
+  for (let i = 0; i < rows; i++) {
+    const y = rows === 1 ? 500 : Math.round((i / (rows - 1)) * 1000);
+    const x = i % 2 === 0 ? 18 : 42;
+    pts.push(`${i === 0 || i === rows - 1 ? 30 : x},${y}`);
+  }
+  return `<svg class="fault-svg" viewBox="0 0 60 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.join(' ')}" /></svg>`;
+}
+
 function hingePage(h, published) {
   const title = `The Hinge: ${h.name} — Six Degrees of Rock`;
   const url = `https://sixdegreesofrock.com/hinge/${h.slug}.html`;
-  const beats = h.beats.map((b, i) => `<div class="beat${b.turning ? ' turning' : ''}">
-      <div class="beat-rail"><div class="beat-dot"></div>${i < h.beats.length - 1 ? '<div class="beat-line"></div>' : ''}</div>
-      <div class="beat-body"><h3>${esc(b.title)}${b.turning ? ' <span class="turning-tag">TURNING POINT</span>' : ''}</h3><p>${esc(b.text)}</p></div>
-    </div>`).join('\n');
+  const beatRows = h.beats.map((b, i) => {
+    const side = i % 2 === 0 ? 'left' : 'right';
+    return `<div class="fault-row"><div class="fault-card ${side}"><h3 class="beat-title">${esc(b.title)}${b.turning ? ' <span class="turning-tag">TURNING POINT</span>' : ''}</h3><p>${esc(b.text)}</p></div><div class="fault-node${b.turning ? ' o' : ''}"></div><div></div></div>`;
+  }).join('\n');
+  const faultRows = 2 + 1 + h.beats.length; // original + delta + changed + beats
   return `${head({ title, description: h.headline, url })}
 <body>
 <div class="wrap">
@@ -198,36 +244,31 @@ function hingePage(h, published) {
   <h1>${esc(h.name)}</h1>
   <p class="lede">${esc(h.headline)}</p>
   <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
-  <div class="grid">
-    <div class="hinge-col">
-      <div class="col-label o">The hinge — stays put</div>
-      ${eraHtml(h.original, 'original', 'Original')}
-      <div class="hinge-core"><div class="line"></div><div class="core">${esc(h.name.toUpperCase())}</div><div class="line"></div></div>
-      <div class="hinge-delta">Δ ${h.delta} — how far the vibe traveled</div>
-      ${eraHtml(h.changed, 'changed', 'Changed')}
-      <div class="dials">${h.dials.map(dialHtml).join('\n')}</div>
-    </div>
-    <div>
-      <div class="col-label c">The story — scrolls</div>
-      <div class="beats">${beats}</div>
-      <div class="payoff">
+  <div class="fault">
+    ${faultSvg(faultRows)}
+    <div class="fault-row"><div class="fault-card left"><div class="when">Original · ${esc(h.original.date)}</div><h2>${esc(h.original.label)}</h2><ul>${h.original.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p>${esc(h.original.blurb)}</p></div><div class="fault-node o"></div><div></div></div>
+    <div class="fault-row"><div></div><div class="fault-node delta">Δ${deltaOf(h)}</div><div></div></div>
+    <div class="fault-note">Δ ${deltaOf(h)} — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below.</div>
+    <div class="fault-row"><div></div><div class="fault-node"></div><div class="fault-card right"><div class="when">Changed · ${esc(h.changed.date)}</div><h2>${esc(h.changed.label)}</h2><ul>${h.changed.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p>${esc(h.changed.blurb)}</p></div></div>
+    ${beatRows}
+    <div class="fault-row"><div class="fault-full"><div class="dials">${h.dials.map(dialHtml).join('\n')}</div></div></div>
+    <div class="fault-row"><div class="fault-full"><div class="payoff">
         <h3>Why this isn’t just a connection</h3>
         <p><strong>What the graph alone says:</strong> ${esc(h.payoff.graphSays)}</p>
         <p><strong>What the story adds:</strong> ${esc(h.payoff.storyAdds)}</p>
-      </div>
-      <div class="links">
+      </div></div></div>
+    <div class="fault-row"><div class="fault-full"><div class="links">
         <h3>Branch off in the graph</h3>
         ${h.graphLinks.map((l) => `<a href="${anchorHref(l.anchor)}">${esc(l.label)}</a>`).join('')}
-      </div>
-      <div class="more-hinges">
+      </div></div></div>
+    <div class="fault-row"><div class="fault-full"><div class="more-hinges">
         <h3>More hinges</h3>
         <div class="more-list">
-        ${published.filter((o) => o.slug !== h.slug).map((o) => `<a href="/hinge/${o.slug}.html"><span>${esc(o.name)}<br><span class="m-head">${esc(o.headline)}</span></span><span class="m-delta">Δ ${o.delta}</span></a>`).join('\n')}
+        ${published.filter((o) => o.slug !== h.slug).map((o) => `<a href="/hinge/${o.slug}.html"><span>${esc(o.name)}<br><span class="m-head">${esc(o.headline)}</span></span><span class="m-delta">Δ ${deltaOf(o)}</span></a>`).join('\n')}
         </div>
         <p><a href="/hinge/">← Back to all hinges</a></p>
       </div>
-      <p class="sources">Sources: ${h.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(' · ')}. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
-    </div>
+      <p class="sources">Sources: ${h.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(' · ')}. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p></div></div>
   </div>
   <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
 </div>
@@ -239,11 +280,11 @@ function hingePage(h, published) {
 function indexPage(published) {
   const title = 'The Hinge — Six Degrees of Rock';
   const url = 'https://sixdegreesofrock.com/hinge/';
-  const cards = published.map((h) => `<a class="hinge-card" href="/hinge/${h.slug}.html">
-      <span class="swatches" aria-hidden="true"><i></i><i></i></span>
-      <span><h2>${esc(h.name)}</h2><p>${esc(h.original.label)} → ${esc(h.changed.label)}</p></span>
-      <span class="delta">Δ ${h.delta}</span>
-    </a>`).join('\n');
+  const newestFirst = [...published].reverse();
+  const rows = newestFirst.map((h, i) => {
+    const side = i % 2 === 0 ? 'left' : 'right';
+    return `<div class="fault-row"><div class="fault-card tl-card ${side}"><a href="/hinge/${h.slug}.html" style="text-decoration:none;color:inherit;display:block"><h2>${esc(h.name)}</h2><p>${esc(h.original.label)} → ${esc(h.changed.label)}</p><p class="tl-head">${esc(h.headline)}</p></a></div><div class="fault-node delta" style="width:56px;height:56px;font-size:16px">Δ${deltaOf(h)}</div><div></div></div>`;
+  }).join('\n');
   return `${head({ title, description: 'The Hinge: a weekly story about one band that changed its sound completely. One side is the old sound, the other is the new sound — the band is the hinge in the middle.', url })}
 <body>
 <!-- Netlify form registration: this hidden duplicate lets Netlify register
@@ -267,7 +308,11 @@ function indexPage(published) {
   <h1>The Hinge</h1>
   <p class="lede">A weekly story about one band that changed its sound completely. You don’t play it — you read it. One side is the old sound. The other side is the new sound. The band is the hinge in the middle. One new band each week.</p>
   <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
-  <div class="card-list">${cards}</div>
+  <div class="fault">
+    ${faultSvg(newestFirst.length)}
+    ${rows}
+  </div>
+  <p class="fault-note">One new hinge a week — the line keeps growing.</p>
 
   <dialog id="suggest-dialog" aria-labelledby="suggest-title">
     <div class="dialog-head">
