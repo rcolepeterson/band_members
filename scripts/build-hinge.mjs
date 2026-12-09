@@ -47,7 +47,7 @@ const CSS = `
     body{margin:0;color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;
       background:radial-gradient(1100px 620px at 50% -140px,rgba(39,120,190,.20),transparent 62%),radial-gradient(700px 480px at 88% 30%,rgba(255,180,84,.05),transparent 60%),linear-gradient(180deg,#060b16 0%,var(--bg) 34%,var(--bg-deep) 100%)}
     a{color:var(--hinge-changed)}
-    .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+    .wrap{max-width:1080px;margin:0 auto;padding:14px 20px 40px}
     .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hairline);padding-bottom:14px}
     .crumb{font-size:12px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase}
     .crumb a{color:var(--ink-dim);text-decoration:none}
@@ -66,9 +66,9 @@ const CSS = `
     .more-list a{display:flex;align-items:center;gap:10px;text-decoration:none;border:1px solid var(--hairline);border-radius:14px;padding:10px 14px;color:var(--ink);font-size:14px;font-weight:700}
     .more-list a .m-delta{margin-left:auto;font-weight:900;color:var(--hinge-original);font-size:13px;flex:none}
     .more-list a .m-head{font-weight:500;color:var(--ink-dim);font-size:12px}
-    h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:18px 0 8px;letter-spacing:.01em}
+    h1{font-size:clamp(26px,4vw,36px);line-height:1.08;margin:10px 0 6px;letter-spacing:.01em}
     .lede{font-size:16px;line-height:1.6;color:var(--ink-dim);max-width:44em;margin:0}
-    .legend{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 2px}
     .legend span{font-size:12px;font-weight:800;letter-spacing:.08em;border-radius:999px;padding:7px 12px;border:1px solid}
     .legend .o{color:var(--hinge-original);border-color:var(--hinge-original)}
     .legend .c{color:var(--hinge-changed);border-color:var(--hinge-changed)}
@@ -89,11 +89,11 @@ const CSS = `
     .hinge-core .core{min-width:68px;min-height:68px;border-radius:999px;background:#0b1026;border:2px solid var(--hinge-original);color:var(--hinge-original);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;text-align:center;line-height:1.15;padding:10px 14px;flex:none;max-width:180px}
     .hinge-delta{text-align:center;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:.04em}
     .delta-note{text-align:center;font-size:12px;color:var(--ink-faint);margin-top:4px}
-    .dials{margin-top:16px;display:grid;gap:12px}
+    .dials{margin-top:4px;display:grid;gap:8px}
     .dial-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim)}
-    .dial-track{position:relative;height:16px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:4px}
+    .dial-track{position:relative;height:12px;background:rgba(148,190,233,.10);border:1px solid var(--hairline);border-radius:999px;margin-top:3px}
     .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
-    .dial-dot{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
+    .dial-dot{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
     .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
@@ -141,24 +141,25 @@ const CSS = `
     /* FAULT-LINE LOOK (Aaron, 2026-12-09): the jagged line down the middle
        IS the hinge. Eras, beats and hinges hang off it as nodes; the Δ
        badge is a node on the crack. Graph colors, no list rows. */
-    .fault{position:relative;margin-top:26px}
+    .fault{position:relative;margin-top:14px}
     .fault-svg{position:absolute;left:50%;top:0;width:60px;height:100%;margin-left:-30px;z-index:0}
     .fault-svg polyline{fill:none;stroke:var(--hinge-original);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-    .fault-row{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:0;margin-bottom:18px;position:relative;z-index:1}
-    .fault-card{border-radius:var(--radius);padding:16px;background:var(--panel);border:1px solid var(--hairline)}
+    .fault-row{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:0;margin-bottom:10px;position:relative;z-index:1}
+    .fault-card{border-radius:var(--radius);padding:10px 12px;background:var(--panel);border:1px solid var(--hairline)}
     .fault-card.left{grid-column:1;border-right:4px solid var(--hinge-original)}
     .fault-card.right{grid-column:3;border-left:4px solid var(--hinge-changed)}
-    .fault-card h2{font-size:19px;margin:6px 0 8px;line-height:1.25}
+    .fault-card h2{font-size:17px;margin:4px 0 6px;line-height:1.25}
     .fault-card .when{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
     .fault-card ul{margin:0;padding:0;list-style:none}
-    .fault-card li{font-size:13px;line-height:1.5;color:var(--ink-dim);padding:5px 0;border-top:1px solid var(--hairline)}
-    .fault-card p{font-size:14px;line-height:1.6;color:var(--ink-dim);margin:10px 0 0}
-    .fault-card .beat-title{font-size:15px;margin:0 0 4px;line-height:1.35}
+    .fault-card li{font-size:13px;line-height:1.45;color:var(--ink-dim);padding:3px 0;border-top:1px solid var(--hairline)}
+    .fault-card p{font-size:13px;line-height:1.5;color:var(--ink-dim);margin:6px 0 0}
+    .fault-card .tags{font-size:12px;color:var(--ink-dim);margin:6px 0 0;line-height:1.45}
+    .fault-card .beat-title{font-size:14px;margin:0 0 3px;line-height:1.3}
     .fault-node{grid-column:2;justify-self:center;width:16px;height:16px;border-radius:50%;background:var(--hinge-changed);border:2px solid var(--ink);flex:none}
     .fault-node.o{background:var(--hinge-original)}
     .fault-node.delta{width:64px;height:64px;background:var(--hinge-original);border:2px solid var(--hinge-original);color:#17130a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px}
     .fault-full{grid-column:1 / -1}
-    .fault-note{text-align:center;font-size:12px;color:var(--ink-faint);margin:6px 0 18px;position:relative;z-index:1}
+    .fault-note{text-align:center;font-size:12px;color:var(--ink-faint);margin:2px 0 10px;position:relative;z-index:1}
     .tl-card h2{font-size:17px;margin:0 0 3px}
     .tl-card p{font-size:13px;color:var(--ink-dim);margin:0;line-height:1.5}
     .tl-card .tl-head{font-weight:500;color:var(--ink-dim);font-size:12px}
@@ -170,6 +171,7 @@ const CSS = `
       .fault-node{grid-column:1;grid-row:1}
       .fault-node.delta{width:52px;height:52px;font-size:15px}
       .fault-full{grid-column:2}
+      .dials-payoff .payoff{grid-column:2;margin-top:10px}
     }
 `;
 
@@ -228,11 +230,17 @@ function faultSvg(rows) {
 function hingePage(h, published) {
   const title = `The Hinge: ${h.name} — Six Degrees of Rock`;
   const url = `https://sixdegreesofrock.com/hinge/${h.slug}.html`;
-  const beatRows = h.beats.map((b, i) => {
-    const side = i % 2 === 0 ? 'left' : 'right';
-    return `<div class="fault-row"><div class="fault-card ${side}"><h3 class="beat-title">${esc(b.title)}${b.turning ? ' <span class="turning-tag">TURNING POINT</span>' : ''}</h3><p>${esc(b.text)}</p></div><div class="fault-node${b.turning ? ' o' : ''}"></div><div></div></div>`;
-  }).join('\n');
-  const faultRows = 2 + 1 + h.beats.length; // original + delta + changed + beats
+  // TIGHT LAYOUT (Aaron, 2026-12-09): eras share one row, beats pair up
+  // two per row, so dials + payoff clear the fold. One beat per side.
+  const beatInner = (b) => `<h3 class="beat-title">${esc(b.title)}${b.turning ? ' <span class="turning-tag">TURNING POINT</span>' : ''}</h3><p>${esc(b.text)}</p>`;
+  const beatRows = [];
+  for (let i = 0; i < h.beats.length; i += 2) {
+    const a = h.beats[i];
+    const b = h.beats[i + 1];
+    const turning = a.turning || (b && b.turning);
+    beatRows.push(`<div class="fault-row"><div class="fault-card left">${beatInner(a)}</div><div class="fault-node${turning ? ' o' : ''}"></div>${b ? `<div class="fault-card right">${beatInner(b)}</div>` : '<div></div>'}</div>`);
+  }
+  const faultRows = 1 + 1 + beatRows.length + 3; // eras + delta + beat pairs + dials/payoff/links
   return `${head({ title, description: h.headline, url })}
 <body>
 <div class="wrap">
@@ -246,17 +254,14 @@ function hingePage(h, published) {
   <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
   <div class="fault">
     ${faultSvg(faultRows)}
-    <div class="fault-row"><div class="fault-card left"><div class="when">Original · ${esc(h.original.date)}</div><h2>${esc(h.original.label)}</h2><ul>${h.original.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p>${esc(h.original.blurb)}</p></div><div class="fault-node o"></div><div></div></div>
-    <div class="fault-row"><div></div><div class="fault-node delta">Δ${deltaOf(h)}</div><div></div></div>
+    <div class="fault-row"><div class="fault-card left"><div class="when">Original · ${esc(h.original.date)}</div><h2>${esc(h.original.label)}</h2><p class="tags">${h.original.tags.map(esc).join(' · ')}</p><p>${esc(h.original.blurb)}</p></div><div class="fault-node delta">Δ${deltaOf(h)}</div><div class="fault-card right"><div class="when">Changed · ${esc(h.changed.date)}</div><h2>${esc(h.changed.label)}</h2><p class="tags">${h.changed.tags.map(esc).join(' · ')}</p><p>${esc(h.changed.blurb)}</p></div></div>
     <div class="fault-note">Δ ${deltaOf(h)} — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below.</div>
-    <div class="fault-row"><div></div><div class="fault-node"></div><div class="fault-card right"><div class="when">Changed · ${esc(h.changed.date)}</div><h2>${esc(h.changed.label)}</h2><ul>${h.changed.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p>${esc(h.changed.blurb)}</p></div></div>
-    ${beatRows}
-    <div class="fault-row"><div class="fault-full"><div class="dials">${h.dials.map(dialHtml).join('\n')}</div></div></div>
-    <div class="fault-row"><div class="fault-full"><div class="payoff">
+    ${beatRows.join('\n')}
+    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials">${h.dials.map(dialHtml).join('\n')}</div></div><div class="fault-node o"></div><div class="payoff">
         <h3>Why this isn’t just a connection</h3>
         <p><strong>What the graph alone says:</strong> ${esc(h.payoff.graphSays)}</p>
         <p><strong>What the story adds:</strong> ${esc(h.payoff.storyAdds)}</p>
-      </div></div></div>
+      </div></div>
     <div class="fault-row"><div class="fault-full"><div class="links">
         <h3>Branch off in the graph</h3>
         ${h.graphLinks.map((l) => `<a href="${anchorHref(l.anchor)}">${esc(l.label)}</a>`).join('')}
