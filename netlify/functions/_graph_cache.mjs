@@ -25,7 +25,7 @@ import { getStore } from '@netlify/blobs';
 import { GENRE_TABLES } from './_genre_graph.mjs';
 
 // Tables whose changes invalidate the /api/bands payload.
-export const BANDS_TABLES = ['bands', 'band_members', 'memberships', 'band_links'];
+export const BANDS_TABLES = ['bands', 'band_members', 'memberships', 'band_links', 'member_links'];
 // Tables whose changes invalidate the /api/game-graph payload (no links).
 export const GAME_TABLES = ['bands', 'band_members', 'memberships'];
 

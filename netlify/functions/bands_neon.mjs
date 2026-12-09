@@ -57,7 +57,7 @@ export default async (req) => {
     // anyway (see normalizeNeonToRows() in index.html), and keeping them
     // separate avoids repeating every band/member column once per
     // membership row over the wire.
-    const [bands, members, memberships, band_links] = await Promise.all([
+    const [bands, members, memberships, band_links, member_links] = await Promise.all([
       // created_at powers the client's Recently-added filter. Selected for
       // every band rather than pushed down as a `where created_at > ...`
       // clause: the client already holds the whole graph in memory and
@@ -89,8 +89,15 @@ export default async (req) => {
         select band_id, platform, url
         from band_links
       `,
+      // Member badges: one row per (member, platform), mirroring
+      // band_links. The client folds it into a per-member lookup for the
+      // person card, same shape as the band side.
+      sql`
+        select member_id, platform, url
+        from member_links
+      `,
     ]);
-    return { ok: true, bands, members, memberships, band_links };
+    return { ok: true, bands, members, memberships, band_links, member_links };
   };
 
   const toResponse = (payload) => new Response(JSON.stringify(payload), {
