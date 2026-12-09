@@ -1998,6 +1998,39 @@ button.header-user-chip:focus-visible {
   gap: 0 !important;
 }
 
+/* Rotating opening constellation (news-cycle v1): the article strip. A
+   quiet one-liner under the panel head — headline, "via Blabbermouth"
+   link, plus the Aaron McRae chip that keeps his constellation one tap
+   away on highlight/daily landings. Hidden until the boot path decides to
+   show it. Font uses --text-sm (15-17px), safely above the 12px
+   text-legibility floor. */
+.opening-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0 clamp(1rem, 2vw, 1.75rem) 0.6rem;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.opening-strip[hidden] { display: none; }
+.opening-strip .opening-strip-label { font-weight: 700; color: var(--color-text); }
+.opening-strip a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
+.opening-strip .opening-aaron-chip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .graph-panel-head,
 .filter-row {
   padding-left: clamp(1rem, 2vw, 1.75rem);
@@ -3781,6 +3814,16 @@ main.layout { padding: 0 !important; gap: 0 !important; }
 
       <section id="graph-workspace" class="workspace" aria-label="Graph workspace">
         <article class="graph-panel">
+        <!-- Rotating opening constellation (news-cycle v1): the article
+             strip. Shown by the boot path when today's pick is a highlight
+             story; the Aaron chip shows on any non-Aaron opening landing so
+             his constellation stays one tap away. Hidden by default. -->
+        <div class="opening-strip" id="opening-strip" hidden>
+          <span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:</span>
+          <span id="opening-strip-headline"></span>
+          <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth</a>
+          <a class="opening-aaron-chip" id="opening-aaron-chip" href="/graph?anchor=Aaron%20McRae" hidden>Aaron McRae</a>
+        </div>
   <div class="graph-stage" aria-label="D3 graph visualization stage">
     <!-- Mobile-only hamburger button + slide-up menu sheet. Hidden on desktop via CSS. -->
     <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open filters and search menu" aria-expanded="false" aria-controls="mobile-menu-sheet" hidden>
@@ -13813,6 +13856,81 @@ function downloadPngBlob(blob) {
       banner.hidden = false;
     }
 
+    // -- Rotating opening constellation (news-cycle v1) --------------------
+    //
+    // The opening pick resolves from one /api/game-daily fetch: today's
+    // Blabbermouth highlight list (rotating one band per load, per visitor)
+    // beats today's daily-game band_a, which beats Aaron McRae. Deep links
+    // always win and never touch this path. The fetch is memoised so the
+    // governor and local boots share one request, and it never blocks the
+    // graph: on any failure the pick is null and the Aaron fallback runs.
+    // The pure pick/cycle logic lives in scripts/neighborhood-helpers.mjs
+    // (resolveOpeningPick); the classic script reaches it via dynamic
+    // import() because that module is dependency-free — never a hand-synced
+    // inline copy.
+    const OPENING_FETCH_TIMEOUT_MS = 8000;
+    let openingPickPromise = null;
+
+    async function fetchOpeningPick() {
+      if (openingPickPromise) return openingPickPromise;
+      openingPickPromise = (async () => {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), OPENING_FETCH_TIMEOUT_MS);
+          let response;
+          try {
+            response = await fetch('/api/game-daily', { signal: controller.signal });
+          } finally {
+            clearTimeout(timer);
+          }
+          if (!response.ok) return null;
+          const data = await response.json();
+          if (!data || typeof data !== 'object') return null;
+          const { resolveOpeningPick } = await import('../scripts/neighborhood-helpers.mjs');
+          return resolveOpeningPick({
+            highlight: Array.isArray(data.highlight) ? data.highlight : null,
+            bandAName: data.band_a && typeof data.band_a === 'object' ? data.band_a.name : null,
+            date: typeof data.date === 'string' ? data.date : null,
+          });
+        } catch (error) {
+          console.warn('Could not resolve the opening pick; falling back to Aaron McRae.', error);
+          return null;
+        }
+      })();
+      return openingPickPromise;
+    }
+
+    // Renders the article strip for a pick: the story headline + the
+    // "via Blabbermouth" article link when the pick is highlight-driven,
+    // and the Aaron McRae chip on any non-Aaron opening landing so his
+    // constellation stays one tap away. A null pick (Aaron fallback, or a
+    // stale pick that 404d) hides the strip. Headline is set via
+    // textContent — feed text never becomes HTML.
+    function renderOpeningStrip(pick) {
+      const strip = document.getElementById('opening-strip');
+      if (!strip) return;
+      const story = pick && pick.source === 'highlight' ? pick.story : null;
+      const showChip = Boolean(pick && pick.anchor);
+      if (!story && !showChip) {
+        strip.hidden = true;
+        return;
+      }
+      const label = document.getElementById('opening-strip-label');
+      const headline = document.getElementById('opening-strip-headline');
+      const link = document.getElementById('opening-strip-link');
+      const chip = document.getElementById('opening-aaron-chip');
+      if (story) {
+        if (label) label.hidden = false;
+        if (headline) headline.textContent = story.headline;
+        if (link) {
+          link.href = story.articleUrl;
+          link.hidden = false;
+        }
+      }
+      if (chip) chip.hidden = !showChip;
+      strip.hidden = false;
+    }
+
     async function governorBoot() {
       window.RBFT_GOVERNOR_MODE = true;
       const params = new URLSearchParams(window.location.search);
@@ -13826,9 +13944,40 @@ function downloadPngBlob(blob) {
           break;
         }
       }
-      if (!anchor) anchor = 'Aaron McRae';
+      // Rotating opening constellation (news-cycle v1): when the visit did
+      // not arrive on a deep link, resolve today's pick (highlight cycle >
+      // daily band_a > Aaron) and open on it. The pick is set on
+      // window.RBFT_OPENING_ANCHOR before the module boots so the first
+      // paint (and goHome()) land on it; the strip shows the story and the
+      // Aaron chip. Hops stay at the default 2 for a rotation anchor (the
+      // ?band= 1-hop rule is untouched). A failed pick leaves the anchor
+      // unset and the Aaron fallback runs unchanged.
+      let openingPick = null;
+      if (!anchor) {
+        openingPick = await fetchOpeningPick();
+        if (openingPick && openingPick.anchor) {
+          anchor = openingPick.anchor;
+          window.RBFT_OPENING_ANCHOR = openingPick.anchor;
+        } else {
+          anchor = 'Aaron McRae';
+        }
+        renderOpeningStrip(openingPick);
+      }
+      const viewUrl = () => `/api/graph-view?anchor=${encodeURIComponent(anchor)}&hops=${hops}&maxNodes=60&satelliteCap=7`;
       try {
-        const viewRes = await fetch(`/api/graph-view?anchor=${encodeURIComponent(anchor)}&hops=${hops}&maxNodes=60&satelliteCap=7`, { signal: AbortSignal.timeout(8000) });
+        let viewRes = await fetch(viewUrl(), { signal: AbortSignal.timeout(8000) });
+        // A rotation pick can go stale (band renamed or removed after the
+        // list was written): a 404 retries once with Aaron instead of
+        // landing on an empty view. The strip clears too — the visit is on
+        // Aaron now, not on a story. Deep links keep the existing behaviour
+        // (the retry banner + the stale-link prompt), so a shared link
+        // never silently lands on Aaron.
+        if (viewRes.status === 404 && openingPick && openingPick.anchor === anchor) {
+          anchor = 'Aaron McRae';
+          delete window.RBFT_OPENING_ANCHOR;
+          renderOpeningStrip(null);
+          viewRes = await fetch(viewUrl(), { signal: AbortSignal.timeout(8000) });
+        }
         if (viewRes.status === 202) throw new Error('Constellation still computing — tap to retry.');
         if (!viewRes.ok) throw new Error(`Graph view unavailable (${viewRes.status}).`);
         const view = await viewRes.json();
@@ -13914,6 +14063,23 @@ function downloadPngBlob(blob) {
       // Rebuild once more so instruments/genres from submissions become suggestible.
       rebuildInstrumentDatalist();
       rebuildGenreDatalist();
+      // Rotating opening constellation (news-cycle v1): same pick as the
+      // governor boot, for the local-data path (SVG renderer, or governor
+      // off). Only when the visit did not arrive on a deep link — a link
+      // must not burn a cycle step or show a strip for a band the visitor
+      // is not looking at. Set before publishMasterGraph: it fires
+      // rbft:graph-ready, and bootFromPage reads RBFT_OPENING_ANCHOR at
+      // init. A failed pick leaves the anchor unset (Aaron fallback).
+      {
+        const helpers = await import('../scripts/neighborhood-helpers.mjs');
+        if (!helpers.hasDeepLinkAnchor(window.location.search)) {
+          const openingPick = await fetchOpeningPick();
+          if (openingPick && openingPick.anchor) {
+            window.RBFT_OPENING_ANCHOR = openingPick.anchor;
+          }
+          renderOpeningStrip(openingPick);
+        }
+      }
       graphState = { master };
       publishMasterGraph(master);
       // Member-name autocomplete for the add-band form.
