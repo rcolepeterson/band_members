@@ -1998,37 +1998,47 @@ button.header-user-chip:focus-visible {
   gap: 0 !important;
 }
 
-/* Rotating opening constellation (news-cycle v1): the article strip. A
-   quiet one-liner under the panel head — headline, "via Blabbermouth"
-   link, plus the Aaron McRae chip that keeps his constellation one tap
-   away on highlight/daily landings. Hidden until the boot path decides to
-   show it. Font uses --text-sm (15-17px), safely above the 12px
-   text-legibility floor. */
+/* Rotating opening constellation (news-cycle v1): the article strip.
+   HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip moved down into
+   the Sigma footer, directly above the "You are viewing..." line — there
+   but quiet. One subtle footer line in the site's gold (#ffb454, the exact
+   value of the "Show next members" button in scripts/sigma-explorer.mjs),
+   footer-sized at 13px to match the .sigma-hint line below it, centered,
+   no background, no filled pill: the Aaron chip renders as plain gold
+   link text like everything else in the line. Hidden until the boot path
+   decides to show it. 13px stays above the 12px text-legibility floor. */
 .opening-strip {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0 clamp(1rem, 2vw, 1.75rem) 0.6rem;
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
+  justify-content: center;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  color: #ffb454;
 }
 .opening-strip[hidden] { display: none; }
-.opening-strip .opening-strip-label { font-weight: 700; color: var(--color-text); }
-.opening-strip a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
+.opening-strip .opening-strip-label { font-weight: 700; color: #ffb454; }
+.opening-strip a { color: #ffb454; text-decoration: underline; text-underline-offset: 2px; }
+.opening-strip a:hover { color: #ffc978; }
+.opening-strip a:focus-visible { outline: 2px solid rgba(255, 180, 84, 0.8); outline-offset: 2px; }
 .opening-strip .opening-aaron-chip {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  text-decoration: none;
-  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  min-height: 0;
+  display: inline;
+  font-size: inherit;
+  color: #ffb454;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: normal;
 }
 
 .graph-panel-head,
@@ -3518,6 +3528,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
     !important because the Sigma stage scopes these rules behind its stage id,
     which outranks a class selector on its own.
   */
+  body.node-card-sheet-open .sigma-footer .opening-strip,
   body.node-card-sheet-open .sigma-footer .sigma-hint,
   body.node-card-sheet-open .sigma-footer .sigma-context,
   body.node-card-sheet-open .sigma-footer .sigma-frontier,
@@ -3815,15 +3826,10 @@ main.layout { padding: 0 !important; gap: 0 !important; }
       <section id="graph-workspace" class="workspace" aria-label="Graph workspace">
         <article class="graph-panel">
         <!-- Rotating opening constellation (news-cycle v1): the article
-             strip. Shown by the boot path when today's pick is a highlight
-             story; the Aaron chip shows on any non-Aaron opening landing so
-             his constellation stays one tap away. Hidden by default. -->
-        <div class="opening-strip" id="opening-strip" hidden>
-          <span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:</span>
-          <span id="opening-strip-headline"></span>
-          <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth</a>
-          <a class="opening-aaron-chip" id="opening-aaron-chip" href="/graph?anchor=Aaron%20McRae" hidden>Aaron McRae</a>
-        </div>
+             strip moved to the Sigma footer (highlight-strip-bottom-v1) —
+             see the .sigma-footer template in scripts/sigma-explorer.mjs.
+             It renders directly above the "You are viewing..." line,
+             quiet and gold. -->
   <div class="graph-stage" aria-label="D3 graph visualization stage">
     <!-- Mobile-only hamburger button + slide-up menu sheet. Hidden on desktop via CSS. -->
     <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open filters and search menu" aria-expanded="false" aria-controls="mobile-menu-sheet" hidden>
@@ -13907,6 +13913,12 @@ function downloadPngBlob(blob) {
     // stale pick that 404d) hides the strip. Headline is set via
     // textContent — feed text never becomes HTML.
     function renderOpeningStrip(pick) {
+      // HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip lives in
+      // the Sigma footer template, which only exists once the stage is
+      // built — but this runs during the boot pick, before init. Remember
+      // the pick so initSigmaExplorer can re-apply it once the strip
+      // element exists. A null pick (404 retry) clears it the same way.
+      window.__openingStripPick = pick;
       const strip = document.getElementById('opening-strip');
       if (!strip) return;
       const story = pick && pick.source === 'highlight' ? pick.story : null;
