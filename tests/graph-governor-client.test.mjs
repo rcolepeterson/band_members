@@ -606,19 +606,23 @@ test('opening pick: the local boot resolves the pick before the master publishes
   assert.match(localBoot, /window\.RBFT_OPENING_ANCHOR = openingPick\.anchor;/);
 });
 
-test('article strip: markup sits between the panel head and the graph stage, hidden by default', () => {
-  const panelAt = INDEX_HTML.indexOf('<article class="graph-panel">');
-  const stripAt = INDEX_HTML.indexOf('id="opening-strip"');
-  const stageAt = INDEX_HTML.indexOf('<div class="graph-stage"');
-  assert.ok(panelAt >= 0 && stripAt > panelAt && stageAt > stripAt, 'strip lives inside the panel, above the stage');
-  assert.match(INDEX_HTML, /<div class="opening-strip" id="opening-strip" hidden>/);
-  assert.match(INDEX_HTML, /<span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:<\/span>/);
-  assert.match(INDEX_HTML, /<span id="opening-strip-headline"><\/span>/);
-  assert.match(INDEX_HTML, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth<\/a>/);
+test('article strip: markup lives in the Sigma footer, above the intro line, hidden by default', () => {
+  // HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip moved out of
+  // the panel (above the stage) and into the Sigma footer template, first
+  // child of .sigma-footer, directly above the "You are viewing..." line.
+  const footerAt = EXPLORER.indexOf('<div class="sigma-footer">');
+  const stripAt = EXPLORER.indexOf('id="opening-strip"', footerAt);
+  const hintAt = EXPLORER.indexOf('sigma-hint', footerAt);
+  assert.ok(footerAt >= 0 && stripAt > footerAt && hintAt > stripAt, 'strip is the first footer child, above the intro line');
+  assert.doesNotMatch(INDEX_HTML, /<div class="opening-strip" id="opening-strip" hidden>/, 'strip no longer sits in the panel above the stage');
+  assert.match(EXPLORER, /<div class="opening-strip" id="opening-strip" hidden>/);
+  assert.match(EXPLORER, /<span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:<\/span>/);
+  assert.match(EXPLORER, /<span id="opening-strip-headline"><\/span>/);
+  assert.match(EXPLORER, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth<\/a>/);
 });
 
 test('article strip: the Aaron chip links to his constellation and is hidden by default', () => {
-  assert.match(INDEX_HTML, /<a class="opening-aaron-chip" id="opening-aaron-chip" href="\/graph\?anchor=Aaron%20McRae" hidden>Aaron McRae<\/a>/);
+  assert.match(EXPLORER, /<a class="opening-aaron-chip" id="opening-aaron-chip" href="\/graph\?anchor=Aaron%20McRae" hidden>Aaron McRae<\/a>/);
 });
 
 test('article strip: renderOpeningStrip shows the story and chip, hides on a null pick', () => {
@@ -627,13 +631,38 @@ test('article strip: renderOpeningStrip shows the story and chip, hides on a nul
   assert.match(INDEX_HTML, /headline\.textContent = story\.headline;/);
   assert.match(INDEX_HTML, /link\.href = story\.articleUrl;/);
   assert.match(INDEX_HTML, /if \(chip\) chip\.hidden = !showChip;/);
+  // The strip element only exists once the stage is built, but this runs
+  // during the boot pick — before init. The pick is remembered so the
+  // stage boot can re-apply it (see the initSigmaExplorer test below).
+  assert.match(INDEX_HTML, /window\.__openingStripPick = pick;/);
 });
 
-test('article strip: quiet styling at --text-sm (15-17px, above the 12px legibility floor)', () => {
+test('article strip: the stage boot re-applies the stored pick once the footer exists', () => {
+  const init = EXPLORER.slice(EXPLORER.indexOf('const stage = buildStage(doc, host);'));
+  assert.match(init, /win\.renderOpeningStrip\(win\.__openingStripPick\)/);
+  // Only when a pick was stored: a deep link never called
+  // renderOpeningStrip, so the strip stays hidden as before.
+  assert.match(init, /win\.__openingStripPick !== undefined/);
+});
+
+test('article strip: quiet gold footer styling at 13px (above the 12px legibility floor)', () => {
   assert.match(INDEX_HTML, /\.opening-strip \{/);
   assert.match(INDEX_HTML, /\.opening-strip \{\s*\n\s*display: flex;/);
-  assert.match(INDEX_HTML, /font-size: var\(--text-sm\);/);
+  assert.match(INDEX_HTML, /\.opening-strip \{\s*[^}]*justify-content: center;/);
+  assert.match(INDEX_HTML, /\.opening-strip \{\s*[^}]*font-size: 13px;/);
+  // Gold is the exact value of the "Show next members" button
+  // (.sigma-hub-groups__btn) — the two footer golds must stay one value.
+  assert.match(INDEX_HTML, /\.opening-strip \{\s*[^}]*color: #ffb454;/);
+  assert.match(EXPLORER, /\.sigma-hub-groups__btn\{[^}]*color:#ffb454;/);
   assert.match(INDEX_HTML, /\.opening-strip\[hidden\] \{ display: none; \}/);
+  // The chip is un-pilled: plain gold link text, no border, background,
+  // or pushed-right margin.
+  assert.match(INDEX_HTML, /\.opening-strip \.opening-aaron-chip \{[^}]*border: 0;[^}]*background: none;/);
+  assert.match(INDEX_HTML, /\.opening-strip \.opening-aaron-chip \{[^}]*display: inline;/);
+  assert.doesNotMatch(INDEX_HTML, /\.opening-strip \.opening-aaron-chip \{[^}]*margin-left: auto/);
+  // While a node card sheet is open the strip hides with the other footer
+  // narration lines, so it cannot bleed out from under the card on phones.
+  assert.match(INDEX_HTML, /body\.node-card-sheet-open \.sigma-footer \.opening-strip,/);
 });
 
 test('opening anchor: initSigmaExplorer threads openingAnchor into the first paint', () => {
