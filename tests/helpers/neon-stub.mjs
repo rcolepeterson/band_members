@@ -11,6 +11,7 @@
 // Every query's normalized head is appended to state.queries, and every
 // band_links write is recorded in state.linkWrites as
 // { op: 'upsert'|'delete', platform, url? } — assertions target those.
+// member_links writes are recorded the same way in state.memberLinkWrites.
 
 let current = null;
 
@@ -22,17 +23,21 @@ export function freshStubState(overrides = {}) {
   return {
     queries: [],
     linkWrites: [],
+    memberLinkWrites: [],
     memberSeq: 0,
     usersByToken: {},
     bandNameCandidates: [],
     existingBand: null,
+    existingMember: null,
     currentLinks: [],
+    currentMemberLinks: [],
     newBand: null,
     updatedBand: null,
     bands: [],
     members: [],
     memberships: [],
     linkRows: [],
+    memberLinkRows: [],
     ...overrides,
   };
 }
@@ -58,6 +63,14 @@ function route(state, head, values) {
   // bands_edit current-links fetch
   if (head.startsWith('select platform, url from band_links')) {
     return state.currentLinks;
+  }
+  // graph-card memberCard links fetch
+  if (head.startsWith('select platform, url from member_links')) {
+    return state.currentMemberLinks;
+  }
+  // admin_member_apply existence check
+  if (head.startsWith('select id, name from band_members where id')) {
+    return state.existingMember ? [{ id: state.existingMember.id, name: state.existingMember.name }] : [];
   }
   // createBandInNeon transaction 1: band insert
   if (head.startsWith('insert into bands')) {
@@ -85,11 +98,23 @@ function route(state, head, values) {
     state.linkWrites.push({ op: 'delete', platform: values[1] });
     return [{}];
   }
-  // bands_neon.mjs read path
-  if (head.startsWith('select id, name, city, state')) return state.bands || [];
+  // member_links writes (admin_member_apply tx)
+  if (head.startsWith('insert into member_links')) {
+    state.memberLinkWrites.push({ op: 'upsert', platform: values[1], url: values[2] });
+    return [{}];
+  }
+  if (head.startsWith('delete from member_links')) {
+    state.memberLinkWrites.push({ op: 'delete', platform: values[1] });
+    return [{}];
+  }
+  // bands_neon.mjs read path — the members select MUST come first: its
+  // head also starts with 'select id, name, city, state', so the bands
+  // branch below would shadow it.
   if (head.startsWith('select id, name, city, state, country, instrument1')) return state.members || [];
+  if (head.startsWith('select id, name, city, state')) return state.bands || [];
   if (head.startsWith('select id, band_id, member_id')) return state.memberships || [];
   if (head.startsWith('select band_id, platform, url')) return state.linkRows || [];
+  if (head.startsWith('select member_id, platform, url')) return state.memberLinkRows || [];
   // Anything else (notify internals, etc.) resolves empty and harmless.
   return [];
 }
