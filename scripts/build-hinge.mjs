@@ -163,6 +163,8 @@ const CSS = `
     .tl-card h2{font-size:17px;margin:0 0 3px}
     .tl-card p{font-size:13px;color:var(--ink-dim);margin:0;line-height:1.5}
     .tl-card .tl-head{font-weight:500;color:var(--ink-dim);font-size:12px}
+    .tl-head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    .tl-delta{flex:none;background:var(--hinge-original);color:#17130a;font-weight:900;font-size:14px;border-radius:999px;padding:5px 10px}
     @media(max-width:760px){
       .fault-svg{left:26px;margin-left:-30px}
       .fault-row{grid-template-columns:52px 1fr}
@@ -240,7 +242,7 @@ function hingePage(h, published) {
     const turning = a.turning || (b && b.turning);
     beatRows.push(`<div class="fault-row"><div class="fault-card left">${beatInner(a)}</div><div class="fault-node${turning ? ' o' : ''}"></div>${b ? `<div class="fault-card right">${beatInner(b)}</div>` : '<div></div>'}</div>`);
   }
-  const faultRows = 1 + 1 + beatRows.length + 3; // eras + delta + beat pairs + dials/payoff/links
+  const faultRows = 1 + beatRows.length + 1; // eras + beat pairs + dials/payoff — line ends at the payoff, not the footer
   return `${head({ title, description: h.headline, url })}
 <body>
 <div class="wrap">
@@ -262,19 +264,19 @@ function hingePage(h, published) {
         <p><strong>What the graph alone says:</strong> ${esc(h.payoff.graphSays)}</p>
         <p><strong>What the story adds:</strong> ${esc(h.payoff.storyAdds)}</p>
       </div></div>
-    <div class="fault-row"><div class="fault-full"><div class="links">
-        <h3>Branch off in the graph</h3>
-        ${h.graphLinks.map((l) => `<a href="${anchorHref(l.anchor)}">${esc(l.label)}</a>`).join('')}
-      </div></div></div>
-    <div class="fault-row"><div class="fault-full"><div class="more-hinges">
-        <h3>More hinges</h3>
-        <div class="more-list">
-        ${published.filter((o) => o.slug !== h.slug).map((o) => `<a href="/hinge/${o.slug}.html"><span>${esc(o.name)}<br><span class="m-head">${esc(o.headline)}</span></span><span class="m-delta">Δ ${deltaOf(o)}</span></a>`).join('\n')}
-        </div>
-        <p><a href="/hinge/">← Back to all hinges</a></p>
-      </div>
-      <p class="sources">Sources: ${h.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(' · ')}. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p></div></div>
   </div>
+  <div class="links">
+    <h3>Branch off in the graph</h3>
+    ${h.graphLinks.map((l) => `<a href="${anchorHref(l.anchor)}">${esc(l.label)}</a>`).join('')}
+  </div>
+  <div class="more-hinges">
+    <h3>More hinges</h3>
+    <div class="more-list">
+    ${published.filter((o) => o.slug !== h.slug).map((o) => `<a href="/hinge/${o.slug}.html"><span>${esc(o.name)}<br><span class="m-head">${esc(o.headline)}</span></span><span class="m-delta">Δ ${deltaOf(o)}</span></a>`).join('\n')}
+    </div>
+    <p><a href="/hinge/">← Back to all hinges</a></p>
+  </div>
+  <p class="sources">Sources: ${h.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(' · ')}. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
   <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
 </div>
 </body>
@@ -288,7 +290,7 @@ function indexPage(published) {
   const newestFirst = [...published].reverse();
   const rows = newestFirst.map((h, i) => {
     const side = i % 2 === 0 ? 'left' : 'right';
-    return `<div class="fault-row"><div class="fault-card tl-card ${side}"><a href="/hinge/${h.slug}.html" style="text-decoration:none;color:inherit;display:block"><h2>${esc(h.name)}</h2><p>${esc(h.original.label)} → ${esc(h.changed.label)}</p><p class="tl-head">${esc(h.headline)}</p></a></div><div class="fault-node delta" style="width:56px;height:56px;font-size:16px">Δ${deltaOf(h)}</div><div></div></div>`;
+    return `<div class="fault-row"><div class="fault-card tl-card ${side}"><a href="/hinge/${h.slug}.html" style="text-decoration:none;color:inherit;display:block"><div class="tl-head-row"><h2>${esc(h.name)}</h2><span class="tl-delta">Δ${deltaOf(h)}</span></div><p>${esc(h.original.label)} → ${esc(h.changed.label)}</p><p class="tl-head">${esc(h.headline)}</p></a></div><div class="fault-node o"></div><div></div></div>`;
   }).join('\n');
   return `${head({ title, description: 'The Hinge: a weekly story about one band that changed its sound completely. One side is the old sound, the other is the new sound — the band is the hinge in the middle.', url })}
 <body>
