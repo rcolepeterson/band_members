@@ -616,7 +616,7 @@ test('article strip: markup lives in the Sigma footer, above the intro line, hid
   assert.ok(footerAt >= 0 && stripAt > footerAt && hintAt > stripAt, 'strip is the first footer child, above the intro line');
   assert.doesNotMatch(INDEX_HTML, /<div class="opening-strip" id="opening-strip" hidden>/, 'strip no longer sits in the panel above the stage');
   assert.match(EXPLORER, /<div class="opening-strip" id="opening-strip" hidden>/);
-  assert.match(EXPLORER, /<span class="opening-strip-label" id="opening-strip-label" hidden>Today in the news:<\/span>/);
+  assert.match(EXPLORER, /<span class="opening-strip-label" id="opening-strip-label" hidden>Blabbermouth article here:<\/span>/);
   assert.match(EXPLORER, /<span id="opening-strip-headline"><\/span>/);
   assert.match(EXPLORER, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth<\/a>/);
 });
@@ -625,12 +625,22 @@ test('article strip: the Aaron chip links to his constellation and is hidden by 
   assert.match(EXPLORER, /<a class="opening-aaron-chip" id="opening-aaron-chip" href="\/graph\?anchor=Aaron%20McRae" hidden>Aaron McRae<\/a>/);
 });
 
-test('article strip: renderOpeningStrip shows the story and chip, hides on a null pick', () => {
+test('article strip: renderOpeningStrip shows the strip only with a story, never a lone chip', () => {
   assert.match(INDEX_HTML, /function renderOpeningStrip\(pick\)/);
   assert.match(INDEX_HTML, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);
+  // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip is the
+  // article strip — no story, no strip. A daily pick carries an anchor
+  // but no story, so the whole strip (chip included) stays hidden.
+  assert.match(INDEX_HTML, /if \(!story\) \{/);
+  assert.match(INDEX_HTML, /strip\.hidden = true;/);
+  assert.match(INDEX_HTML, /if \(chip\) chip\.hidden = true;/);
+  assert.match(INDEX_HTML, /if \(chip\) chip\.hidden = false;/);
   assert.match(INDEX_HTML, /headline\.textContent = story\.headline;/);
   assert.match(INDEX_HTML, /link\.href = story\.articleUrl;/);
-  assert.match(INDEX_HTML, /if \(chip\) chip\.hidden = !showChip;/);
+  // The old lone-chip rule is gone: the chip no longer keys off the
+  // pick having an anchor.
+  assert.doesNotMatch(INDEX_HTML, /const showChip = Boolean\(pick && pick\.anchor\);/);
+  assert.doesNotMatch(INDEX_HTML, /chip\.hidden = !showChip/);
   // The strip element only exists once the stage is built, but this runs
   // during the boot pick — before init. The pick is remembered so the
   // stage boot can re-apply it (see the initSigmaExplorer test below).
