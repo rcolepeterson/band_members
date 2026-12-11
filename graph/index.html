@@ -23,6 +23,7 @@
     } catch (e) {}
     gtag('config', 'G-E2SNSPFHGB', gaConfig);
   </script>
+  <script src="/scripts/meta-pixel.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!--
@@ -8116,6 +8117,7 @@ function downloadPngBlob(blob) {
             try {
               const sa = (typeof window.signupAttribution === 'function') ? window.signupAttribution() : {};
               if (typeof window.gtag === 'function') window.gtag('event', 'reminder_signup', { game: 'daily', method: 'graph_toggle', signup_source: sa.source || '', signup_medium: sa.medium || '', signup_campaign: sa.campaign || '' });
+              if (typeof window.metaPixelMirror === 'function') window.metaPixelMirror('reminder_signup', { game: 'daily', method: 'graph_toggle', signup_source: sa.source || '', signup_medium: sa.medium || '', signup_campaign: sa.campaign || '' });
             } catch (_) {}
           }
         });
@@ -13753,6 +13755,7 @@ function downloadPngBlob(blob) {
             try {
               const sa = (typeof window.signupAttribution === 'function') ? window.signupAttribution() : {};
               if (typeof window.gtag === 'function') window.gtag('event', 'account_signup', { method: 'graph_signup', signup_source: sa.source || '', signup_medium: sa.medium || '', signup_campaign: sa.campaign || '' });
+              if (typeof window.metaPixelMirror === 'function') window.metaPixelMirror('account_signup', { method: 'graph_signup', signup_source: sa.source || '', signup_medium: sa.medium || '', signup_campaign: sa.campaign || '' });
             } catch (_) {}
           }
           if (signInOnly) closeBottomPopovers();
