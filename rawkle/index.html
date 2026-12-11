@@ -380,6 +380,38 @@
           .trim();
       }
 
+      /* Ad-landing prefill pattern (?prefill=, 2026-12-09): a board
+         form with "_" marking empty tiles, e.g. "PE_RL J_M" for
+         Pearl Jam — two empty tiles, both the letter A, six letters
+         in place. Must match the answer's word shape and letters at
+         every non-hole slot, have at least one hole and at least one
+         filled tile, and every hole must hold the SAME letter in the
+         answer — that is what makes the puzzle "one letter away": one
+         keystroke fills every hole at once. Anything else is null and
+         the caller ignores it. */
+      function parsePrefill(raw, answerBoard) {
+        var words = String(raw || "").toUpperCase().trim().split(/\s+/);
+        var ansWords = answerBoard.split(" ");
+        if (words.length !== ansWords.length) return null;
+        var flat = "", holes = [], holeLetter = "";
+        for (var w = 0; w < words.length; w++) {
+          if (words[w].length !== ansWords[w].length) return null;
+          for (var k = 0; k < words[w].length; k++) {
+            var ch = words[w][k];
+            if (ch === "_") {
+              if (!holeLetter) holeLetter = ansWords[w][k];
+              else if (ansWords[w][k] !== holeLetter) return null;
+              holes.push(flat.length);
+              flat += "_";
+            } else if (ch === ansWords[w][k]) {
+              flat += ch;
+            } else return null;
+          }
+        }
+        if (holes.length === 0 || holes.length >= flat.length) return null;
+        return { flat: flat, holes: holes };
+      }
+
       /* ---------- daily schedule (frozen 2026-10-23) ----------
          Days 1-199 are the launch order, frozen exactly as the
          original seeded shuffle dealt them (seed 20261023 over the
@@ -475,6 +507,7 @@
       var answer = boardName(answerDisplay);
       var guesses = [];      /* submitted board-form guesses */
       var current = "";      /* letters typed for the in-progress guess */
+      var patternHoles = null; /* flat tile indices left empty by ?prefill= (Pearl Jam ad) */
       var status = "playing"; /* "playing" | "won" | "lost" */
       var keyState = {};     /* letter -> "correct" | "present" | "absent" */
 
@@ -692,11 +725,12 @@
             if (letters[ti]) t.classList.add("filled", scored[ti]);
           });
         });
-        /* paint in-progress guess */
+        /* paint in-progress guess ("_" = a ?prefill= hole: empty tile) */
         if (status === "playing" && guesses.length < MAX_TRIES) {
           var curTiles = rows[guesses.length].querySelectorAll(".t");
           curTiles.forEach(function (t, ti) {
             var ch = current[ti] || "";
+            if (ch === "_") ch = "";
             t.textContent = ch;
             if (ch) t.classList.add("filled");
           });
@@ -743,18 +777,48 @@
         msgEl.className = dim ? "dim" : "";
       }
 
-      /* ---------- input ---------- */
+      /* ---------- input ----------
+         With a ?prefill= pattern active, one letter key fills EVERY
+         empty hole at once (the holes all hold the same letter, so
+         one keystroke is the one missing letter) and backspace undoes
+         that entry. Without a pattern, input is the plain append /
+         slice it always was. */
       function handleKey(action) {
         if (helpIsOpen()) return;
         if (status !== "playing") return;
         var total = lettersOf(answer).length;
         if (action === "enter") { submitGuess(); return; }
-        if (action === "back") { current = current.slice(0, -1); buildBoard(); return; }
-        if (/^[A-Z]$/.test(action) && current.length < total) {
-          current += action;
+        if (action === "back") {
+          if (patternHoles) {
+            var filled = [];
+            patternHoles.forEach(function (idx) {
+              if (current[idx] && current[idx] !== "_") filled.push(idx);
+            });
+            filled.forEach(function (idx) {
+              current = current.slice(0, idx) + "_" + current.slice(idx + 1);
+            });
+          } else {
+            current = current.slice(0, -1);
+          }
+          buildBoard(); return;
+        }
+        if (/^[A-Z]$/.test(action)) {
+          var popIdxs = [];
+          if (current.indexOf("_") >= 0) {
+            /* fill every hole with the typed letter, pop each one */
+            for (var hi = 0; hi < current.length; hi++) {
+              if (current[hi] === "_") {
+                current = current.slice(0, hi) + action + current.slice(hi + 1);
+                popIdxs.push(hi);
+              }
+            }
+          } else if (current.length < total) {
+            current += action;
+            popIdxs.push(current.length - 1);
+          } else return;
           buildBoard();
           var tiles = boardEl.children[guesses.length].querySelectorAll(".t");
-          if (tiles[current.length - 1]) tiles[current.length - 1].classList.add("pop");
+          popIdxs.forEach(function (pi) { if (tiles[pi]) tiles[pi].classList.add("pop"); });
         }
       }
       /* A clicked button keeps focus, and Enter/Space on a focused
@@ -776,11 +840,16 @@
 
       function submitGuess() {
         var total = lettersOf(answer).length;
-        if (current.length < total) {
+        var remaining = 0;
+        if (current.indexOf("_") >= 0) {
+          for (var ri = 0; ri < current.length; ri++) if (current[ri] === "_") remaining++;
+        } else {
+          remaining = total - current.length;
+        }
+        if (remaining > 0) {
           var rowEl = boardEl.children[guesses.length];
           if (rowEl) { rowEl.classList.remove("shake"); void rowEl.offsetWidth; rowEl.classList.add("shake"); }
-          var left = total - current.length;
-          message("Keep typing \u2014 " + left + (left === 1 ? " tile" : " tiles") + " to go. A guess has to fill the whole name.");
+          message("Keep typing \u2014 " + remaining + (remaining === 1 ? " tile" : " tiles") + " to go. A guess has to fill the whole name.");
           return;
         }
         /* rebuild the guess in board form: letters laid over the
@@ -803,6 +872,7 @@
         }
         updateKeys(guessBoard, scored);
         current = "";
+        patternHoles = null; /* the ?prefill= pattern is spent after the first guess */
         if (guessBoard === answer) {
           status = "won";
         } else if (guesses.length >= MAX_TRIES) {
@@ -891,6 +961,14 @@
           }
         }
         endEl.classList.add("show");
+        /* Ad-landing win signal: a round booted from ?practice= (an ad
+           landing page) tells its parent the moment it is won, so the
+           page can reveal its post-solve payoff. Wins only — a loss
+           posts nothing, and a daily round never posts. The parent
+           checks the answer before revealing anything. */
+        if (status === "won" && adPractice) {
+          try { window.parent.postMessage({ type: "rawkle-ad-win", answer: answerDisplay }, location.origin); } catch (e) {}
+        }
         preloadResultCard(rawkleShareCode());
         syncResultPill();
         message("");
@@ -1090,6 +1168,7 @@
         answer = boardName(display);
         guesses = [];
         current = "";
+        patternHoles = null;
         status = "playing";
         keyState = {};
         document.body.classList.toggle("practice", mode === "practice");
@@ -1148,6 +1227,38 @@
       updateCountLine();
       restoreDailyState();
       if (status !== "playing" && guesses.length === 0) status = "playing"; /* stale save from a pool change */
+      /* Ad-landing boot (?practice=<band>&prefill=<pattern>, 2026-12-09):
+         the Rawkle ad landing pages iframe the game with a fixed
+         practice answer (Green River, Pearl Jam) so the visitor solves
+         the ad's puzzle right there. Practice draws from the full band
+         list, but a forced answer need not be in the pool — Green
+         River has no Gold album, so pool membership is NOT required;
+         only a sane board shape is (3-22 letters, letters and spaces).
+         ?prefill= paints a board pattern — letters in place, "_" for
+         empty tiles, e.g. "PE_RL J_M" (Pearl Jam: two A tiles empty,
+         six letters in place, one letter to go). parsePrefill()
+         validates it against the answer; anything unparseable is
+         ignored and the round starts empty. Practice never touches
+         the daily save or stats. */
+      var adPractice = null, adPrefill = "";
+      try {
+        var adQuery = new URLSearchParams(location.search);
+        adPractice = adQuery.get("practice");
+        adPrefill = adQuery.get("prefill") || "";
+      } catch (e) {}
+      if (adPractice) {
+        var forcedDisplay = String(adPractice).trim();
+        var forcedBoard = boardName(forcedDisplay);
+        var forcedLetters = forcedBoard.replace(/ /g, "");
+        if (forcedLetters.length >= 3 && forcedLetters.length <= 22 && /^[A-Z ]+$/.test(forcedBoard)) {
+          startRound("practice", forcedDisplay);
+          var pre = parsePrefill(adPrefill, forcedBoard);
+          if (pre) {
+            current = pre.flat;
+            patternHoles = pre.holes;
+          }
+        }
+      }
       /* rebuild keyboard colours from restored guesses */
       guesses.forEach(function (g) { updateKeys(g, scoreGuess(g, answer)); });
       buildBoard();
@@ -1155,7 +1266,7 @@
       refit();
       showChallenge();
       if (status !== "playing") finishRound();
-      if (status === "playing" && guesses.length === 0 && !loadStats()) {
+      if (status === "playing" && guesses.length === 0 && !loadStats() && !adPractice) {
         message("Fill every tile with a band that fits the shape, then hit Enter.", true);
       }
       var hideHelp = false;
