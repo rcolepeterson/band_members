@@ -1,15 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-  <!-- Rawkle ad landing page — Pearl Jam puzzle (2026-12-09).
-       Same template as /rawkle/green-river/; only the puzzle config
-       differs. The visitor finishes the ad's puzzle right here: the
-       game below is a Rawkle practice round booted with the puzzle's
-       answer (?practice= in rawkle/index.html) and the board arriving
-       almost solved (?prefill=), so the answer is NEVER printed on
-       this page — not in the copy, not in the title, not in the OG
-       tags. The win confirms it; the flow then goes to today's actual
-       Rawkle and the reminder ask. -->
+  <!-- Stripped Rawkle ad landing: prompt, board, keyboard; payoff only after solve. -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-E2SNSPFHGB"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -32,13 +24,13 @@
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#05080d" />
     <script type="module" src="/scripts/signup-attribution.mjs"></script>
-    <meta name="description" content="Eight letters. Six filled. Two tiles to go — same letter, twice. Play the puzzle, then play today's Rawkle." />
+    <meta name="description" content="Eight letters. Six filled. Two tiles to go — same letter, twice. Name this band." />
     <link rel="canonical" href="https://sixdegreesofrock.com/rawkle/pearl-jam/" />
     <link rel="icon" href="/favicon-32.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Six Degrees of Rock" />
     <meta property="og:title" content="Rawkle — You almost know this one. Finish it." />
-    <meta property="og:description" content="Eight letters. Six filled. Two tiles to go — same letter, twice. Play now." />
+    <meta property="og:description" content="Eight letters. Six filled. Two tiles to go — same letter, twice. Name this band." />
     <meta property="og:url" content="https://sixdegreesofrock.com/rawkle/pearl-jam/" />
     <meta property="og:image" content="https://sixdegreesofrock.com/rawkle-pearl-jam-og.png" />
     <meta property="og:image:width" content="1200" />
@@ -46,314 +38,119 @@
     <meta property="og:image:alt" content="Rawkle — eight letters, six filled, two tiles to go — same letter, twice." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Rawkle — You almost know this one. Finish it." />
-    <meta name="twitter:description" content="Eight letters. Six filled. Two tiles to go — same letter, twice. Play now." />
+    <meta name="twitter:description" content="Eight letters. Six filled. Two tiles to go — same letter, twice. Name this band." />
     <meta name="twitter:image" content="https://sixdegreesofrock.com/rawkle-pearl-jam-og.png" />
     <title>Rawkle — You almost know this one. Finish it.</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600&display=swap" rel="stylesheet" />
     <style>
-      /* Same tokens as /rawkle/ — the landing is the game's front door. */
-      :root {
-        --bg: #04070d;
-        --bg-deep: #02040a;
-        --panel-solid: #0a1524;
-        --hairline: rgba(148, 190, 233, 0.16);
-        --hairline-strong: rgba(148, 190, 233, 0.32);
-        --ink: #e8eef6;
-        --ink-dim: #9fb2c6;
-        --ink-faint: #64788e;
-        --gold: #ffb454;
-        --blue: #27b8ff;
-        --absent: #1b2940;
-        --tile-border: rgba(148, 190, 233, 0.35);
-        --radius: 14px;
-      }
-      html { background: var(--bg-deep); }
-      body {
-        margin: 0;
-        background:
-          radial-gradient(1100px 620px at 50% -140px, rgba(39, 120, 190, 0.20), transparent 62%),
-          radial-gradient(700px 480px at 88% 30%, rgba(255, 180, 84, 0.05), transparent 60%),
-          linear-gradient(180deg, #060b16 0%, var(--bg) 34%, var(--bg-deep) 100%);
-        color: var(--ink);
-        font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
-        -webkit-font-smoothing: antialiased;
-        min-height: 100vh;
-        padding-bottom: 84px; /* room for the PLAY NOW bar */
-      }
-      body.played { padding-bottom: 0; }
-      .stars {
-        position: fixed; inset: 0; pointer-events: none; z-index: 0;
-        background-image:
-          radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.55) 50%, transparent 51%),
-          radial-gradient(1px 1px at 78% 9%, rgba(255,255,255,0.4) 50%, transparent 51%),
-          radial-gradient(1.5px 1.5px at 34% 42%, rgba(255,255,255,0.35) 50%, transparent 51%),
-          radial-gradient(1px 1px at 63% 58%, rgba(255,255,255,0.3) 50%, transparent 51%),
-          radial-gradient(1px 1px at 91% 44%, rgba(255,255,255,0.45) 50%, transparent 51%),
-          radial-gradient(1.5px 1.5px at 22% 71%, rgba(255,255,255,0.28) 50%, transparent 51%),
-          radial-gradient(1px 1px at 48% 84%, rgba(255,255,255,0.38) 50%, transparent 51%),
-          radial-gradient(1px 1px at 84% 78%, rgba(255,255,255,0.32) 50%, transparent 51%);
-      }
-      .wrap { position: relative; z-index: 1; max-width: 640px; margin: 0 auto; padding: 18px 16px 8px; box-sizing: border-box; }
-
-      header { text-align: center; margin-bottom: 4px; }
-      .mark { width: 38px; height: 38px; margin: 0 auto 4px; display: block; }
-      .wordmark { font-size: 12px; font-weight: 600; letter-spacing: 0.42em; text-indent: 0.42em; color: var(--ink-dim); text-transform: uppercase; margin: 0 0 8px; }
-      h1 { font-size: 31px; font-weight: 800; letter-spacing: 0.06em; margin: 0; line-height: 1.05; }
-      h1 .star { color: var(--gold); }
-      .byline { font-family: "Archivo Narrow", "Archivo", sans-serif; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-faint); margin: 6px 0 0; }
-
-      .kicker { text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin: 22px 0 6px; }
-      h2 { text-align: center; font-size: 27px; font-weight: 800; line-height: 1.15; margin: 0; }
-      .hook-sub { text-align: center; font-size: 15px; line-height: 1.5; color: var(--ink-dim); margin: 8px auto 0; max-width: 30em; }
-      .hook-sub strong { color: var(--ink); }
-
-      .candidates { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 16px auto 0; max-width: 560px; }
-      .candidate {
-        font-size: 13.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-        padding: 8px 14px; border-radius: 999px; border: 1px solid var(--hairline-strong);
-        background: rgba(19,34,56,0.82); color: var(--ink);
-      }
-      .candidates-note { text-align: center; font-size: 13px; color: var(--ink-faint); margin: 10px auto 0; max-width: 32em; line-height: 1.5; }
-
-      h3 { font-size: 20px; font-weight: 800; margin: 0; text-align: center; }
-      .section-sub { text-align: center; font-size: 14px; color: var(--ink-dim); margin: 6px auto 0; max-width: 32em; line-height: 1.5; }
-      .game-section { margin-top: 26px; }
-      #game-frame {
-        display: block; width: 100%; height: clamp(600px, 86dvh, 860px);
-        margin-top: 14px; border: 1px solid var(--hairline-strong); border-radius: 18px; corner-shape: squircle;
-        background: var(--panel-solid);
-      }
-      .frame-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
-      .frame-foot a { font-size: 13.5px; font-weight: 600; color: var(--gold); text-decoration: none; }
-      .frame-foot span { font-size: 12.5px; color: var(--ink-faint); }
-
-      .flow-section { margin-top: 34px; text-align: center; border-top: 1px solid var(--hairline); padding-top: 26px; }
-      .btn {
-        display: inline-block; border: 1px solid var(--hairline-strong); background: rgba(19,34,56,0.82); color: var(--ink);
-        font: inherit; font-size: 15px; font-weight: 600; padding: 12px 20px; border-radius: 999px; cursor: pointer; text-decoration: none;
-      }
-      .btn.gold { background: var(--gold); border-color: var(--gold); color: #23160a; font-weight: 700; }
-      .btn:hover { filter: brightness(1.12); }
-      .flow-btn { margin-top: 14px; font-size: 16px; padding: 13px 24px; }
-
-      /* Reminder strip — in-flow only, never a popup. Same pipe and copy
-         pattern as the game's end card (Save your streak / Remind me). */
-      .remind { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--hairline); text-align: center; }
-      .remind-head { font-size: 15px; font-weight: 700; color: var(--ink); margin: 0 0 2px; }
-      .remind-sub { font-size: 13.5px; color: var(--ink-dim); margin: 0 0 12px; }
-      .remind-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-      .remind-row input { flex: 1 1 200px; max-width: 260px; background: rgba(2,4,10,0.6); border: 1px solid var(--hairline-strong); border-radius: 999px; color: var(--ink); font: inherit; font-size: 14.5px; padding: 11px 16px; }
-      .remind-row input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
-      .remind-status { font-size: 13px; color: var(--ink-dim); margin: 8px 0 0; min-height: 18px; }
-      .remind-status.ok { color: var(--gold); }
-
-      .site-footer { text-align: center; font-size: 12px; color: var(--ink-faint); padding: 26px 0 4px; }
-      .site-footer a { color: var(--ink-dim); text-decoration: none; }
-
-      /* PLAY NOW bar — the sock ad's "Shop now" bar, in Rawkle's voice.
-         Fixed at the bottom until tapped; tapping scrolls to the game,
-         dismisses the game's first-visit help sheet inside the frame,
-         and retires the bar (it has done its job). */
-      #playbar {
-        position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-        background: linear-gradient(180deg, transparent, rgba(2,4,10,0.92) 45%);
-        display: flex; justify-content: center;
-      }
-      #playbar.hide { display: none; }
-      #play-now {
-        width: 100%; max-width: 480px; border: 0; border-radius: 999px; cursor: pointer;
-        background: var(--gold); color: #23160a; font: inherit; font-size: 17px; font-weight: 800;
-        letter-spacing: 0.08em; padding: 15px 20px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
-      }
-      #play-now:active { filter: brightness(1.15); }
-
-      @media (max-width: 480px) {
-        h1 { font-size: 28px; }
-        h2 { font-size: 24px; }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #game-frame { scroll-behavior: auto; }
-      }
+      :root { --bg:#04070d; --bg-deep:#02040a; --panel-solid:#0a1524; --hairline:rgba(148,190,233,.16); --hairline-strong:rgba(148,190,233,.32); --ink:#e8eef6; --ink-dim:#9fb2c6; --gold:#ffb454; }
+      * { box-sizing:border-box; }
+      html { background:var(--bg-deep); }
+      body { margin:0; min-height:100dvh; background:radial-gradient(1100px 620px at 50% -140px,rgba(39,120,190,.20),transparent 62%),linear-gradient(180deg,#060b16 0%,var(--bg) 34%,var(--bg-deep) 100%); color:var(--ink); font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
+      main { width:100%; max-width:640px; height:100dvh; margin:0 auto; padding:14px 10px 8px; display:flex; flex-direction:column; }
+      h1 { margin:0; padding:4px 0 8px; text-align:center; font-size:26px; line-height:1.15; font-weight:800; }
+      #game { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+      #game-frame { display:block; width:100%; flex:1 1 auto; min-height:0; border:0; background:transparent; }
+      #success { display:none; flex:1 1 auto; flex-direction:column; justify-content:center; text-align:center; padding:24px 14px; }
+      body.solved #game { display:none; }
+      body.solved #success { display:flex; }
+      #success h2 { margin:0 0 24px; font-size:30px; line-height:1.2; font-weight:800; }
+      .daily-btn { display:block; width:100%; max-width:480px; margin:0 auto; padding:18px 22px; border-radius:999px; background:var(--gold); color:#23160a; font-size:19px; font-weight:800; text-decoration:none; }
+      .remind { margin-top:34px; padding-top:22px; border-top:1px solid var(--hairline); }
+      .remind-head { font-size:15px; font-weight:700; margin:0 0 2px; }
+      .remind-sub { font-size:13.5px; color:var(--ink-dim); margin:0 0 12px; }
+      .remind-row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+      .remind-row input { flex:1 1 200px; max-width:280px; background:rgba(2,4,10,.6); border:1px solid var(--hairline-strong); border-radius:999px; color:var(--ink); font:inherit; font-size:14.5px; padding:11px 16px; }
+      .remind-row input:focus { outline:2px solid var(--gold); outline-offset:1px; }
+      .btn { border:1px solid var(--gold); background:var(--gold); color:#23160a; font:inherit; font-size:15px; font-weight:700; padding:12px 20px; border-radius:999px; cursor:pointer; }
+      .remind-status { font-size:13px; color:var(--ink-dim); margin:8px 0 0; min-height:18px; }
+      .remind-status.ok { color:var(--gold); }
     </style>
   </head>
   <body>
-    <div class="stars" aria-hidden="true"></div>
-    <div class="wrap">
-      <header>
-        <svg class="mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
-          <circle cx="40" cy="40" r="37" stroke="rgba(148,190,233,0.35)" stroke-width="1"/>
-          <g stroke="#27b8ff" stroke-width="1.4">
-            <line x1="40" y1="40" x2="40" y2="10"/><line x1="40" y1="40" x2="66" y2="25"/><line x1="40" y1="40" x2="66" y2="55"/>
-            <line x1="40" y1="40" x2="40" y2="70"/><line x1="40" y1="40" x2="14" y2="55"/><line x1="40" y1="40" x2="14" y2="25"/>
-          </g>
-          <g fill="#27b8ff">
-            <circle cx="40" cy="10" r="2.4"/><circle cx="66" cy="25" r="2.4"/><circle cx="66" cy="55" r="2.4"/>
-            <circle cx="40" cy="70" r="2.4"/><circle cx="14" cy="55" r="2.4"/><circle cx="14" cy="25" r="2.4"/>
-          </g>
-          <circle cx="40" cy="40" r="6.5" fill="#ffb454"/>
-          <circle cx="40" cy="40" r="11" stroke="rgba(255,180,84,0.5)" stroke-width="1"/>
-        </svg>
-        <p class="wordmark">Six Degrees of Rock</p>
-        <h1>RAWKLE<span class="star">*</span></h1>
-        <p class="byline">Rawkle by Six Degrees</p>
-      </header>
-
-      <section aria-label="The puzzle">
-        <p class="kicker">The ad&rsquo;s puzzle</p>
-        <h2>You almost know this one. Finish it.</h2>
-        <p class="hook-sub">Eight letters. <strong>Six filled. Two tiles to go &mdash; and they&rsquo;re both the same letter.</strong> Type it once, hit Enter &mdash; that&rsquo;s the whole puzzle.</p>
-      </section>
-
-      <section class="game-section" aria-label="Solve it here">
-        <h3>Finish it here</h3>
-        <p class="section-sub">Practice round &mdash; two tiles to go, one letter to find. It doesn&rsquo;t count.</p>
+    <main>
+      <section id="game" aria-label="Rawkle puzzle">
+        <h1>Name this band 👇</h1>
         <iframe id="game-frame" title="Rawkle game" loading="eager"></iframe>
-        <noscript><p class="section-sub">The game needs JavaScript. <a href="/rawkle/?s=1" style="color: var(--gold);">Play today&rsquo;s Rawkle here</a>.</p></noscript>
-        <div class="frame-foot">
-          <span>Practice round &mdash; doesn&rsquo;t count.</span>
-          <a id="fullscreen-link" href="/rawkle/?s=1">Play fullscreen &rarr;</a>
+      </section>
+      <section id="success" aria-label="Solved">
+        <h2>You got it 🤘 Ready for today's band?</h2>
+        <a class="daily-btn" id="daily-link" href="/rawkle/?s=1">Play Today's Rawkle</a>
+        <div class="remind">
+          <p class="remind-head" id="remind-head">Never miss a Rawkle</p>
+          <p class="remind-sub" id="remind-sub">One email each morning when the new band drops. No account needed.</p>
+          <div class="remind-row">
+            <input id="remind-email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email for the daily Rawkle reminder" />
+            <button class="btn" id="remind-btn" type="button">Remind me</button>
+          </div>
+          <p class="remind-status" id="remind-status"></p>
         </div>
       </section>
-
-      <section class="flow-section" aria-label="Play today's Rawkle">
-        <h3>Solved it?</h3>
-        <p class="section-sub">That was the warm-up. Today&rsquo;s Rawkle is a new band, same game &mdash; six tries, a new band every day at midnight Pacific.</p>
-        <a class="btn gold flow-btn" id="daily-link" href="/rawkle/?s=1">Play today&rsquo;s Rawkle &rarr;</a>
-      </section>
-
-      <section class="remind" aria-label="Daily reminder signup">
-        <p class="remind-head" id="remind-head">Never miss a Rawkle</p>
-        <p class="remind-sub" id="remind-sub">One email each morning when the new band drops. No account needed.</p>
-        <div class="remind-row">
-          <input id="remind-email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email for the daily Rawkle reminder" />
-          <button class="btn gold" id="remind-btn" type="button">Remind me</button>
-        </div>
-        <p class="remind-status" id="remind-status"></p>
-      </section>
-
-      <p class="site-footer">6* &middot; <a href="/">sixdegreesofrock.com</a> &middot; <a href="mailto:aaron@sixdegreesofrock.com?subject=Rawkle%20feedback">Feedback</a> &middot; <a href="/privacy.html">Privacy</a> &middot; Every band is closer than you think.</p>
-    </div>
-
-    <div id="playbar">
-      <button id="play-now" type="button">&#9654; PLAY NOW</button>
-    </div>
-
+    </main>
     <script>
       "use strict";
-      /* Puzzle config for this page — the only part that differs between
-         the two ad landings (/rawkle/pearl-jam/ is the same file with
-         Pearl Jam config). The answer lives ONLY here, as the practice
-         boot's parameter; it is never printed in the copy, title, or
-         OG tags above. */
       var PRACTICE_ANSWER = "Pearl Jam";
       var PREFILL = "PE_RL J_M";
-
+      var PAGE = "pearl-jam";
       var frame = document.getElementById("game-frame");
-
-      /* The game frame carries the ad's own query (?s=1, UTMs) into
-         /rawkle/ so signup attribution and GA see the same touch the
-         landing saw. */
-      function frameSrc() {
+      function carriedQuery() {
         var q = new URLSearchParams(location.search);
         if (!q.get("s")) q.set("s", "1");
-        q.set("practice", PRACTICE_ANSWER);
-        if (PREFILL) q.set("prefill", PREFILL);
-        return "/rawkle/?" + q.toString();
+        q.delete("practice"); q.delete("prefill"); q.delete("ad");
+        return q;
       }
-      var wantedSrc = frameSrc();
-      frame.setAttribute("src", wantedSrc);
+      var gameQuery = carriedQuery();
+      gameQuery.set("practice", PRACTICE_ANSWER);
+      gameQuery.set("prefill", PREFILL);
+      gameQuery.set("ad", "1");
+      frame.setAttribute("src", "/rawkle/?" + gameQuery.toString());
+      frame.addEventListener("load", function () { try { frame.contentWindow.focus(); } catch (e) {} });
+      document.getElementById("daily-link").setAttribute("href", "/rawkle/?" + carriedQuery().toString());
 
-      /* Fullscreen + daily links carry the same query. */
-      var dailyHref = "/rawkle/?" + new URLSearchParams(location.search).toString();
-      if (!new URLSearchParams(location.search).get("s")) {
-        dailyHref = "/rawkle/?s=1" + (location.search ? "&" + location.search.slice(1) : "");
-      }
-      document.getElementById("fullscreen-link").setAttribute("href", dailyHref);
-      document.getElementById("daily-link").setAttribute("href", dailyHref);
-
-      /* PLAY NOW: scroll to the game, dismiss the game's first-visit
-         help sheet inside the frame (same origin, so this is allowed),
-         and retire the bar. */
-      var bar = document.getElementById("playbar");
-      function dismissGameHelp() {
-        try {
-          var doc = frame.contentDocument;
-          var btn = doc && doc.getElementById("help-play");
-          if (btn) btn.click();
-        } catch (e) {}
-        try { if (frame.contentWindow) frame.contentWindow.focus(); } catch (e) {}
-      }
-      document.getElementById("play-now").addEventListener("click", function () {
-        frame.scrollIntoView({ behavior: "smooth", block: "start" });
-        dismissGameHelp();
-        setTimeout(dismissGameHelp, 400);
-        bar.classList.add("hide");
-        document.body.classList.add("played");
-        try { if (typeof gtag === "function") gtag("event", "ad_landing_play_now", { game: "rawkle", page: "pearl-jam" }); } catch (e) {}
+      var solved = false;
+      window.addEventListener("message", function (e) {
+        if (solved || e.origin !== location.origin || e.source !== frame.contentWindow) return;
+        if (!e.data || e.data.type !== "rawkle-ad-win" || e.data.answer !== PRACTICE_ANSWER) return;
+        solved = true;
+        document.body.classList.add("solved");
+        /* Solve-conversion hook. No Meta dataset/pixel is installed by
+           this page: fbq is called only if a verified Meta base pixel
+           is already present. The browser event gives that future
+           install one clean, documented signal either way. */
+        try { window.dispatchEvent(new CustomEvent("rawkle:ad-solve", { detail: { game: "rawkle", page: PAGE } })); } catch (err) {}
+        try { if (typeof window.fbq === "function") window.fbq("trackCustom", "RawkleAdSolve", { game: "rawkle", page: PAGE }); } catch (err) {}
+        try { if (typeof gtag === "function") gtag("event", "ad_landing_solve", { game: "rawkle", page: PAGE }); } catch (err) {}
       });
 
-      /* Reminder strip — same pipe and copy pattern as the game's end
-         card: email-only, single opt-in, /api/game-reminder-signup.
-         The head is streak-aware (the game's own localStorage stats,
-         same origin so this page can read them). */
       (function () {
         var head = document.getElementById("remind-head");
         var sub = document.getElementById("remind-sub");
         try {
           var s = JSON.parse(localStorage.getItem("rawkle-stats-v1") || "null");
-          if (s && s.streak >= 2) {
-            head.textContent = "Save your streak";
-            sub.textContent = "You're on a " + s.streak + "-day streak. One email each morning keeps it alive. No account needed.";
-          } else if (s && s.streak === 1) {
-            head.textContent = "Save your streak";
-            sub.textContent = "Day one of a streak. One email each morning keeps it going. No account needed.";
-          }
+          if (s && s.streak >= 2) { head.textContent = "Save your streak"; sub.textContent = "You're on a " + s.streak + "-day streak. One email each morning keeps it alive. No account needed."; }
+          else if (s && s.streak === 1) { head.textContent = "Save your streak"; sub.textContent = "Day one of a streak. One email each morning keeps it going. No account needed."; }
         } catch (e) {}
       })();
-      function signupSrc() {
-        try { return (typeof window.signupAttribution === "function") ? window.signupAttribution() : {}; } catch (e) { return {}; }
-      }
+      function signupSrc() { try { return (typeof window.signupAttribution === "function") ? window.signupAttribution() : {}; } catch (e) { return {}; } }
       document.getElementById("remind-btn").addEventListener("click", function () {
         var input = document.getElementById("remind-email");
         var status = document.getElementById("remind-status");
         var btn = document.getElementById("remind-btn");
         var email = (input.value || "").trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          status.textContent = "Enter a real email address.";
-          status.className = "remind-status";
-          input.focus();
-          return;
-        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status.textContent = "Enter a real email address."; status.className = "remind-status"; input.focus(); return; }
         var src = signupSrc();
-        btn.disabled = true;
-        btn.textContent = "Sending…";
-        status.textContent = "";
-        status.className = "remind-status";
-        fetch("/api/game-reminder-signup", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: email, game: "rawkle", source: src })
-        }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; }); }).then(function (r) {
-          if (r.ok && (r.data.status === "already_on" || r.data.status === "subscribed")) {
-            status.textContent = "You’re on the list ✓ — see you tomorrow morning.";
-            status.className = "remind-status ok";
-            btn.textContent = "On the list ✓";
-            try { if (typeof gtag === "function") gtag("event", "reminder_signup", { game: "rawkle", method: "landing_page", status: r.data.status, signup_source: src.source || "", signup_medium: src.medium || "", signup_campaign: src.campaign || "" }); } catch (e) {}
-          } else {
-            status.textContent = "Couldn’t save that — try again in a bit.";
-            status.className = "remind-status";
-            btn.disabled = false;
-            btn.textContent = "Remind me";
-          }
-        }).catch(function () {
-          status.textContent = "Couldn’t reach the server — try again in a bit.";
-          status.className = "remind-status";
-          btn.disabled = false;
-          btn.textContent = "Remind me";
-        });
+        btn.disabled = true; btn.textContent = "Sending…"; status.textContent = ""; status.className = "remind-status";
+        fetch("/api/game-reminder-signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email, game: "rawkle", source: src }) })
+          .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; }); })
+          .then(function (r) {
+            if (r.ok && (r.data.status === "already_on" || r.data.status === "subscribed")) {
+              status.textContent = "You’re on the list ✓ — see you tomorrow morning."; status.className = "remind-status ok"; btn.textContent = "On the list ✓";
+              try { if (typeof gtag === "function") gtag("event", "reminder_signup", { game: "rawkle", method: "landing_page", status: r.data.status, signup_source: src.source || "", signup_medium: src.medium || "", signup_campaign: src.campaign || "" }); } catch (e) {}
+            } else { status.textContent = "Couldn’t save that — try again in a bit."; status.className = "remind-status"; btn.disabled = false; btn.textContent = "Remind me"; }
+          })
+          .catch(function () { status.textContent = "Couldn’t reach the server — try again in a bit."; status.className = "remind-status"; btn.disabled = false; btn.textContent = "Remind me"; });
       });
     </script>
   </body>
