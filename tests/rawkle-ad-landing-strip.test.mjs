@@ -34,7 +34,6 @@ for (const [path, answer, prefill, slug] of pages) {
     assert.ok(src.includes('body.solved #game { display:none; }'));
     assert.ok(src.includes('typeof window.fbq === "function"'));
     assert.ok(src.includes('"RawkleAdSolve"'));
-    assert.ok(!/fbq\(["']init["']/.test(src), 'no invented Meta dataset id');
     assert.ok(src.includes('border:0; background:transparent;'), 'iframe itself transparent');
   });
 }
@@ -63,3 +62,47 @@ test('ad frame is seamless: no ghosted rectangle', () => {
   assert.ok(src.includes('.stars {'));
 });
 
+// Meta Pixel (2026-12-10): verified dataset 4276429849244332, ad
+// landings only. The framed game carries no pixel, so PageView cannot
+// double-fire from the iframe.
+const count = (src, re) => (src.match(re) || []).length;
+for (const [path, , , slug] of pages) {
+  test(`${slug} loads the Meta pixel exactly once, no user data`, () => {
+    const src = read(path);
+    assert.equal(count(src, /connect\.facebook\.net\/en_US\/fbevents\.js/g), 1);
+    assert.equal(count(src, /fbq\('init', '4276429849244332'\)/g), 1);
+    assert.equal(count(src, /fbq\('init'/g), 1, 'one init, no second dataset');
+    assert.equal(count(src, /fbq\('track', 'PageView'\)/g), 1);
+    // Base code sits in the head, before the body.
+    assert.ok(src.indexOf("fbq('init'") < src.indexOf('</head>'));
+    // No advanced matching: init takes the id only, and no contact
+    // fields ride along anywhere in fbq calls.
+    assert.ok(!/fbq\('init', '4276429849244332',/.test(src));
+    assert.ok(!/fbq\([^)]*(email|external_id)/.test(src));
+    // Solve hook: validated (same-origin, this frame, exact answer),
+    // guarded to the first win, game + page only.
+    assert.equal(count(src, /"RawkleAdSolve"/g), 1);
+    assert.ok(src.includes('window.fbq("trackCustom", "RawkleAdSolve", { game: "rawkle", page: PAGE })'));
+    assert.ok(src.includes('if (solved || e.origin !== location.origin || e.source !== frame.contentWindow) return;'));
+    assert.ok(src.includes('e.data.answer !== PRACTICE_ANSWER'));
+    assert.ok(src.includes('gtag("event", "ad_landing_solve"'));
+  });
+}
+test('no Meta pixel on normal Rawkle or the rest of the site shell', () => {
+  for (const p of ['rawkle/index.html', 'index.html', 'graph/index.html', 'daily/index.html', 'cards/index.html', 'fantasy/index.html', 'remind/index.html']) {
+    const src = read(p);
+    assert.ok(!src.includes('connect.facebook.net'), p);
+    assert.ok(!src.includes('4276429849244332'), p);
+    assert.ok(!/fbq\(/.test(src), p);
+  }
+});
+test('privacy policy describes GA and the ad-landing-only pixel', () => {
+  const src = read('privacy.html');
+  assert.ok(src.includes('Last updated: December 10, 2026'));
+  assert.ok(src.includes('Google Analytics 4'));
+  assert.ok(src.includes('Meta Pixel, on two ad pages only'));
+  assert.ok(src.includes('/rawkle/pearl-jam/') && src.includes('/rawkle/alice-in-chains/'));
+  assert.ok(src.includes('first-party cookie'));
+  assert.ok(src.includes('automatic matching of your contact details is turned off'));
+  assert.ok(!src.includes('share it with advertisers'), 'old inaccurate claim gone');
+});
