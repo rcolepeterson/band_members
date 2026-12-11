@@ -221,8 +221,8 @@
         .key { height: 46px; font-size: 14px; }
       }
       /* Stripped ad landing (?ad=1 with a valid ?practice= board):
-         the ad already taught the game, so the frame is board +
-         keyboard only. Normal daily/practice Rawkle is untouched. */
+         the landing carries the normal masthead and prompt; this frame
+         is board + one-tap keyboard only. Normal Rawkle is untouched. */
       body.ad-landing #site-header,
       body.ad-landing #toolbar,
       body.ad-landing #challenge,
@@ -758,11 +758,11 @@
         rows.forEach(function (rowStr, ri) {
           var rowEl = document.createElement("div");
           rowEl.className = "krow";
-          if (ri === 2) rowEl.appendChild(makeKey("Enter", "wide", "enter"));
+          if (ri === 2 && !adLanding) rowEl.appendChild(makeKey("Enter", "wide", "enter"));
           rowStr.split("").forEach(function (ch) {
             rowEl.appendChild(makeKey(ch, "", ch));
           });
-          if (ri === 2) rowEl.appendChild(makeKey("⌫", "wide", "back"));
+          if (ri === 2 && !adLanding) rowEl.appendChild(makeKey("⌫", "wide", "back"));
           kb.appendChild(rowEl);
         });
         paintKeys();
@@ -794,13 +794,16 @@
       /* ---------- input ----------
          With a ?prefill= pattern active, one letter key fills EVERY
          empty hole at once (the holes all hold the same letter, so
-         one keystroke is the one missing letter) and backspace undoes
-         that entry. Without a pattern, input is the plain append /
+         one keystroke is the one missing letter). On an ad landing
+         that tap scores immediately — no Enter, no pending letter.
+         Other pattern boards keep backspace. Without a pattern, input
+         is the plain append /
          slice it always was. */
       function handleKey(action) {
         if (helpIsOpen()) return;
         if (status !== "playing") return;
         var total = lettersOf(answer).length;
+        if (adLanding && (action === "enter" || action === "back")) return;
         if (action === "enter") { submitGuess(); return; }
         if (action === "back") {
           if (patternHoles) {
@@ -830,6 +833,7 @@
             current += action;
             popIdxs.push(current.length - 1);
           } else return;
+          if (adLanding) { submitGuess(); return; }
           buildBoard();
           var tiles = boardEl.children[guesses.length].querySelectorAll(".t");
           popIdxs.forEach(function (pi) { if (tiles[pi]) tiles[pi].classList.add("pop"); });
