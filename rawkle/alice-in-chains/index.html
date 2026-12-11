@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-  <!-- Stripped Rawkle ad landing: prompt, board, keyboard; payoff only after solve. -->
+  <!-- Stripped Rawkle ad landing: normal masthead, prompt, board, one-tap keyboard; payoff only after solve. -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-E2SNSPFHGB"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -45,12 +45,18 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600&display=swap" rel="stylesheet" />
     <style>
-      :root { --bg:#04070d; --bg-deep:#02040a; --panel-solid:#0a1524; --hairline:rgba(148,190,233,.16); --hairline-strong:rgba(148,190,233,.32); --ink:#e8eef6; --ink-dim:#9fb2c6; --gold:#ffb454; }
+      :root { --bg:#04070d; --bg-deep:#02040a; --panel-solid:#0a1524; --hairline:rgba(148,190,233,.16); --hairline-strong:rgba(148,190,233,.32); --ink:#e8eef6; --ink-dim:#9fb2c6; --ink-faint:#64788e; --gold:#ffb454; }
       * { box-sizing:border-box; }
       html { background:var(--bg-deep); }
       body { margin:0; min-height:100dvh; background:radial-gradient(1100px 620px at 50% -140px,rgba(39,120,190,.20),transparent 62%),linear-gradient(180deg,#060b16 0%,var(--bg) 34%,var(--bg-deep) 100%); color:var(--ink); font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
-      main { width:100%; max-width:640px; height:100dvh; margin:0 auto; padding:14px 10px 8px; display:flex; flex-direction:column; }
-      h1 { margin:0; padding:4px 0 8px; text-align:center; font-size:26px; line-height:1.15; font-weight:800; }
+      main { width:100%; max-width:640px; height:100dvh; margin:0 auto; padding:10px 10px 8px; display:flex; flex-direction:column; }
+      header { text-align:center; margin-bottom:2px; flex:0 0 auto; }
+      .mark { width:38px; height:38px; margin:0 auto 4px; display:block; }
+      .wordmark { font-size:12px; font-weight:600; letter-spacing:0.42em; text-indent:0.42em; color:var(--ink-dim); text-transform:uppercase; margin:0 0 8px; }
+      h1 { font-size:31px; font-weight:800; letter-spacing:0.06em; margin:0; line-height:1.05; }
+      .byline { font-family:"Archivo Narrow","Archivo",sans-serif; font-size:15px; letter-spacing:0.16em; text-transform:uppercase; color:var(--ink-faint); margin:6px 0 0; }
+      .prompt { margin:0; padding:8px 0 4px; text-align:center; font-size:26px; line-height:1.15; font-weight:800; }
+      @media (max-width:480px) { h1 { font-size:28px; } }
       #game { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
       #game-frame { display:block; width:100%; flex:1 1 auto; min-height:0; border:0; background:transparent; }
       #success { display:none; flex:1 1 auto; flex-direction:column; justify-content:center; text-align:center; padding:24px 14px; }
@@ -71,8 +77,26 @@
   </head>
   <body>
     <main>
+      <header id="site-header">
+        <svg class="mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+          <circle cx="40" cy="40" r="37" stroke="rgba(148,190,233,0.35)" stroke-width="1"/>
+          <g stroke="#27b8ff" stroke-width="1.4">
+            <line x1="40" y1="40" x2="40" y2="10"/><line x1="40" y1="40" x2="66" y2="25"/><line x1="40" y1="40" x2="66" y2="55"/>
+            <line x1="40" y1="40" x2="40" y2="70"/><line x1="40" y1="40" x2="14" y2="55"/><line x1="40" y1="40" x2="14" y2="25"/>
+          </g>
+          <g fill="#27b8ff">
+            <circle cx="40" cy="10" r="2.4"/><circle cx="66" cy="25" r="2.4"/><circle cx="66" cy="55" r="2.4"/>
+            <circle cx="40" cy="70" r="2.4"/><circle cx="14" cy="55" r="2.4"/><circle cx="14" cy="25" r="2.4"/>
+          </g>
+          <circle cx="40" cy="40" r="6.5" fill="#ffb454"/>
+          <circle cx="40" cy="40" r="11" stroke="rgba(255,180,84,0.5)" stroke-width="1"/>
+        </svg>
+        <p class="wordmark">Six Degrees of Rock</p>
+        <h1>RAWKLE</h1>
+        <p class="byline">Rawkle by Six Degrees</p>
+      </header>
       <section id="game" aria-label="Rawkle puzzle">
-        <h1>Name this band 👇</h1>
+        <p class="prompt">Name this band 👇</p>
         <iframe id="game-frame" title="Rawkle game" loading="eager"></iframe>
       </section>
       <section id="success" aria-label="Solved">
