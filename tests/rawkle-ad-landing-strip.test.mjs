@@ -1,4 +1,4 @@
-// Stripped Rawkle ad landings v2 (Paul + Aaron, 2026-12-10): normal
+// Stripped Rawkle ad landings v3 (Paul + Aaron, 2026-12-10): normal
 // masthead, prompt, board, one-tap keyboard; payoff after the solve.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,6 +35,7 @@ for (const [path, answer, prefill, slug] of pages) {
     assert.ok(src.includes('typeof window.fbq === "function"'));
     assert.ok(src.includes('"RawkleAdSolve"'));
     assert.ok(!/fbq\(["']init["']/.test(src), 'no invented Meta dataset id');
+    assert.ok(src.includes('border:0; background:transparent;'), 'iframe itself transparent');
   });
 }
 test('shared game strips only a valid ad board', () => {
@@ -50,3 +51,15 @@ test('shared game strips only a valid ad board', () => {
   assert.ok(src.includes('if (adLanding && (action === "enter" || action === "back")) return;'));
   assert.ok(src.includes('if (adLanding) { submitGuess(); return; }'));
 });
+test('ad frame is seamless: no ghosted rectangle', () => {
+  const src = read('rawkle/index.html');
+  // Landing page owns the background; the framed game must not repaint
+  // its html/body gradients or its clipped star layer in ad mode.
+  assert.ok(src.includes('html.ad-landing, body.ad-landing { background: transparent; }'));
+  assert.ok(src.includes('body.ad-landing .stars { display: none; }'));
+  assert.ok(src.includes('document.documentElement.classList.add("ad-landing");'));
+  // Normal Rawkle keeps its own background and stars.
+  assert.ok(src.includes('html { background: var(--bg-deep); }'));
+  assert.ok(src.includes('.stars {'));
+});
+
