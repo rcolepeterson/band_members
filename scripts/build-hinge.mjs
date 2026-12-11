@@ -32,7 +32,8 @@ const GA = `  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E
       gaConfig.page_location = location.origin + location.pathname + '?utm_source=share&utm_medium=social';
     }
     gtag('config', 'G-E2SNSPFHGB', gaConfig);
-  </script>`;
+  </script>
+  <script src="/scripts/meta-pixel.js"></script>`;
 
 const CSS = `
     :root{

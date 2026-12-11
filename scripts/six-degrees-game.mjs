@@ -343,6 +343,9 @@ export function gaEvent(name, params, onceKey) {
     }
   }
   try { window.gtag('event', name, params); } catch {}
+  // Meta mirror (2026-12-10): only account/reminder/completed pass the
+  // loader's map; the onceKey guard above covers Meta too.
+  try { if (typeof window.metaPixelMirror === 'function') window.metaPixelMirror(name, { game: 'daily', ...(params || {}) }); } catch {}
 }
 
 function initGameUI() {
