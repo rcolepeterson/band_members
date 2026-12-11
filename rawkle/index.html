@@ -231,6 +231,11 @@
       body.ad-landing #help-overlay,
       body.ad-landing #site-footer { display: none !important; }
       body.ad-landing .wrap { padding-top: 4px; padding-bottom: 8px; }
+      /* Seamless in the landing frame: the landing page owns the one
+         background. Without this the game repaints its own gradients
+         inside the iframe and reads as a ghosted rectangle. */
+      html.ad-landing, body.ad-landing { background: transparent; }
+      body.ad-landing .stars { display: none; }
 
       @media (prefers-reduced-motion: reduce) {
         .t.pop, .row.shake { animation: none; }
@@ -1289,6 +1294,7 @@
             if (adRequested) {
               adLanding = true;
               adPattern = { flat: pre.flat, holes: pre.holes.slice() };
+              document.documentElement.classList.add("ad-landing");
               document.body.classList.add("ad-landing");
             }
           }
