@@ -19,6 +19,7 @@
     } catch (e) {}
     gtag('config', 'G-E2SNSPFHGB', gaConfig);
   </script>
+  <script src="/scripts/meta-pixel.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script type="module" src="/scripts/signup-attribution.mjs"></script>
@@ -136,9 +137,10 @@
       function signupSrc() {
         try { return (typeof window.signupAttribution === 'function') ? window.signupAttribution() : {}; } catch (e) { return {}; }
       }
-      function track(method) {
+      function track(method, status) {
         var sa = signupSrc();
         try { gtag('event', 'reminder_signup', { game: 'daily', method: method, where: 'remind_page', signup_source: sa.source || '', signup_medium: sa.medium || '', signup_campaign: sa.campaign || '' }); } catch (e) {}
+        try { if (typeof window.metaPixelMirror === 'function') window.metaPixelMirror('reminder_signup', { game: 'daily', method: method, where: 'remind_page', status: status || '', signup_source: sa.source || '', signup_medium: sa.medium || '', signup_campaign: sa.campaign || '' }); } catch (e) {}
       }
 
       // Signed in on this device (same check as the game): one tap, no email.
@@ -208,7 +210,7 @@
           say(data.status === 'already_on'
             ? 'You’re already on the list. See you tomorrow morning.'
             : 'You’re on the list ✓ — see you tomorrow morning.');
-          track('guest');
+          track('guest', data.status);
         }).catch(function (err) {
           btn.disabled = false;
           say(/real email/.test(err.message) ? 'That email doesn’t look right.'
