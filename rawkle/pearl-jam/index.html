@@ -19,6 +19,23 @@
     }
     gtag('config', 'G-E2SNSPFHGB', gaConfig);
   </script>
+  <!-- Meta Pixel Code: Rawkle ad landings only (dataset 4276429849244332,
+       verified in Events Manager 2026-12-10). No user data in init;
+       automatic matching stays off. The framed game (rawkle/index.html)
+       carries no pixel, so PageView fires once, from this page. -->
+  <script>
+    !function(f,b,e,v,n,t,s)
+    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+    n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];
+    s.parentNode.insertBefore(t,s)}(window, document,'script',
+    'https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', '4276429849244332');
+    fbq('track', 'PageView');
+  </script>
+  <!-- End Meta Pixel Code -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
@@ -139,10 +156,11 @@
         if (!e.data || e.data.type !== "rawkle-ad-win" || e.data.answer !== PRACTICE_ANSWER) return;
         solved = true;
         document.body.classList.add("solved");
-        /* Solve-conversion hook. No Meta dataset/pixel is installed by
-           this page: fbq is called only if a verified Meta base pixel
-           is already present. The browser event gives that future
-           install one clean, documented signal either way. */
+        /* Solve-conversion hook. The verified Meta base pixel in the
+           head makes fbq present; the solved guard above (same-origin,
+           this frame, exact answer, first win only) means RawkleAdSolve
+           fires exactly once. Game and page only -- no email or account
+           details go through the pixel. */
         try { window.dispatchEvent(new CustomEvent("rawkle:ad-solve", { detail: { game: "rawkle", page: PAGE } })); } catch (err) {}
         try { if (typeof window.fbq === "function") window.fbq("trackCustom", "RawkleAdSolve", { game: "rawkle", page: PAGE }); } catch (err) {}
         try { if (typeof gtag === "function") gtag("event", "ad_landing_solve", { game: "rawkle", page: PAGE }); } catch (err) {}
