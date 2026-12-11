@@ -220,6 +220,18 @@
         h1 { font-size: 28px; }
         .key { height: 46px; font-size: 14px; }
       }
+      /* Stripped ad landing (?ad=1 with a valid ?practice= board):
+         the ad already taught the game, so the frame is board +
+         keyboard only. Normal daily/practice Rawkle is untouched. */
+      body.ad-landing #site-header,
+      body.ad-landing #toolbar,
+      body.ad-landing #challenge,
+      body.ad-landing #message,
+      body.ad-landing #endcard,
+      body.ad-landing #help-overlay,
+      body.ad-landing #site-footer { display: none !important; }
+      body.ad-landing .wrap { padding-top: 4px; padding-bottom: 8px; }
+
       @media (prefers-reduced-motion: reduce) {
         .t.pop, .row.shake { animation: none; }
       }
@@ -510,6 +522,8 @@
       var patternHoles = null; /* flat tile indices left empty by ?prefill= (Pearl Jam ad) */
       var status = "playing"; /* "playing" | "won" | "lost" */
       var keyState = {};     /* letter -> "correct" | "present" | "absent" */
+      var adLanding = false; /* valid ?ad=1 practice board only */
+      var adPattern = null;  /* opening prefill, restored after a wrong ad guess */
 
       var STATE_KEY = "rawkle-state-v1";
 
@@ -878,6 +892,12 @@
         } else if (guesses.length >= MAX_TRIES) {
           status = "lost";
         }
+        if (adLanding && status === "playing" && adPattern) {
+          /* A wrong letter never strands an ad visitor with an empty
+             full-name row: the next row is the ad board again. */
+          current = adPattern.flat;
+          patternHoles = adPattern.holes.slice();
+        }
         if (mode === "daily") saveDailyState();
         buildBoard();
         paintKeys();
@@ -922,6 +942,11 @@
         } catch (e) {}
       }
       function finishRound() {
+        if (adLanding && status === "lost" && adPattern) {
+          /* Six wrong letters is not a dead end on an ad page. */
+          guesses = []; current = adPattern.flat; patternHoles = adPattern.holes.slice();
+          status = "playing"; keyState = {}; buildBoard(); buildKeyboard(); refit(); return;
+        }
         rawkleEvent("game_completed", { result: status === "won" ? "win" : "loss", moves_count: guesses.length });
         rawkleGa("game_completed", { game: "rawkle", mode: mode, result: status === "won" ? "win" : "loss", moves_count: guesses.length }, mode === "daily" ? "rawkle-completed-" + dateKey : null);
         var stats = null;
@@ -960,7 +985,7 @@
             rsub.textContent = "One email each morning when the new band drops. No account needed.";
           }
         }
-        endEl.classList.add("show");
+        if (!adLanding) endEl.classList.add("show");
         /* Ad-landing win signal: a round booted from ?practice= (an ad
            landing page) tells its parent the moment it is won, so the
            page can reveal its post-solve payoff. Wins only — a loss
@@ -1240,11 +1265,12 @@
          validates it against the answer; anything unparseable is
          ignored and the round starts empty. Practice never touches
          the daily save or stats. */
-      var adPractice = null, adPrefill = "";
+      var adPractice = null, adPrefill = "", adRequested = false;
       try {
         var adQuery = new URLSearchParams(location.search);
         adPractice = adQuery.get("practice");
         adPrefill = adQuery.get("prefill") || "";
+        adRequested = adQuery.get("ad") === "1";
       } catch (e) {}
       if (adPractice) {
         var forcedDisplay = String(adPractice).trim();
@@ -1256,6 +1282,11 @@
           if (pre) {
             current = pre.flat;
             patternHoles = pre.holes;
+            if (adRequested) {
+              adLanding = true;
+              adPattern = { flat: pre.flat, holes: pre.holes.slice() };
+              document.body.classList.add("ad-landing");
+            }
           }
         }
       }
@@ -1271,7 +1302,7 @@
       }
       var hideHelp = false;
       try { hideHelp = localStorage.getItem(HELP_KEY) === "hide"; } catch (e) {}
-      if (!hideHelp) openHelp();
+      if (!hideHelp && !adLanding) openHelp();
       var fitW = window.innerWidth, fitH = window.innerHeight;
       window.addEventListener("resize", function () {
         var w = window.innerWidth, h = window.innerHeight;
