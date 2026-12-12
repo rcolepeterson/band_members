@@ -2037,8 +2037,7 @@ button.header-user-chip:focus-visible {
    but quiet. One subtle footer line in the site's gold (#ffb454, the exact
    value of the "Show next members" button in scripts/sigma-explorer.mjs),
    footer-sized at 13px to match the .sigma-hint line below it, centered,
-   no background, no filled pill: the Aaron chip renders as plain gold
-   link text like everything else in the line. Hidden until the boot path
+   no background, no filled pill. Hidden until the boot path
    decides to show it. 13px stays above the 12px text-legibility floor. */
 .opening-strip {
   display: flex;
@@ -2056,30 +2055,15 @@ button.header-user-chip:focus-visible {
   color: #ffb454;
 }
 .opening-strip[hidden] { display: none; }
-.opening-strip .opening-strip-label { font-weight: 700; color: #ffb454; }
 .opening-strip a { color: #ffb454; text-decoration: underline; text-underline-offset: 2px; }
 .opening-strip a:hover { color: #ffc978; }
 .opening-strip a:focus-visible { outline: 2px solid rgba(255, 180, 84, 0.8); outline-offset: 2px; }
-/* graph-footer-pills-v1: one quiet line -- the headline truncates with an
-   ellipsis (full text in title/aria-label), the Aaron chip never shrinks. */
+/* One quiet line, fixed "Blabbermouth news" text; the day's headline
+   lives only in title/aria-label. */
 .opening-strip #opening-strip-link {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.opening-strip .opening-aaron-chip {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  min-height: 0;
-  display: inline;
-  flex: none;
-  font-size: inherit;
-  color: #ffb454;
-  text-decoration: underline;
-  text-underline-offset: 2px;
   white-space: nowrap;
 }
 
@@ -14008,15 +13992,12 @@ function downloadPngBlob(blob) {
       return openingPickPromise;
     }
 
-    // Renders the article strip for a highlight pick only: the story
-    // headline + the "via Blabbermouth" article link, with the Aaron
-    // McRae chip alongside so his constellation stays one tap away.
+    // Renders the article strip for a highlight pick only: fixed
+    // "Blabbermouth news" link text, headline in title/aria-label only.
     // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip is the
     // article strip — it appears only when today's pick carries a story.
     // A daily pick, the Aaron fallback, a null pick (a stale pick that
-    // 404d), or a deep link hides the strip entirely; the chip never
-    // renders alone. Headline is set via textContent — feed text never
-    // becomes HTML.
+    // 404d) hides the strip entirely. Feed text never becomes HTML.
     function renderOpeningStrip(pick) {
       // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip lives
       // in the Sigma footer template, which only exists once the stage is
@@ -14029,23 +14010,15 @@ function downloadPngBlob(blob) {
       const story = pick && pick.source === 'highlight' ? pick.story : null;
       if (!story) {
         strip.hidden = true;
-        const chip = document.getElementById('opening-aaron-chip');
-        if (chip) chip.hidden = true;
         return;
       }
-      const label = document.getElementById('opening-strip-label');
-      const headline = document.getElementById('opening-strip-headline');
       const link = document.getElementById('opening-strip-link');
-      const chip = document.getElementById('opening-aaron-chip');
-      if (label) label.hidden = false;
-      if (headline) headline.textContent = story.headline;
       if (link) {
         link.href = story.articleUrl;
         link.title = story.headline;
-        link.setAttribute('aria-label', `Blabbermouth article here: ${story.headline}`);
+        link.setAttribute('aria-label', `Blabbermouth news: ${story.headline}`);
         link.hidden = false;
       }
-      if (chip) chip.hidden = false;
       strip.hidden = false;
     }
 
@@ -14066,8 +14039,7 @@ function downloadPngBlob(blob) {
       // not arrive on a deep link, resolve today's pick (highlight cycle >
       // daily band_a > Aaron) and open on it. The pick is set on
       // window.RBFT_OPENING_ANCHOR before the module boots so the first
-      // paint (and goHome()) land on it; the strip shows the story and the
-      // Aaron chip. Hops stay at the default 2 for a rotation anchor (the
+      // paint (and goHome()) land on it; the strip shows the story. Hops stay at the default 2 for a rotation anchor (the
       // ?band= 1-hop rule is untouched). A failed pick leaves the anchor
       // unset and the Aaron fallback runs unchanged.
       let openingPick = null;
