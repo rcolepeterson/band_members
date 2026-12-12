@@ -810,19 +810,50 @@ async function initFantasyPage() {
     const ranked = sortLeaderboard(normalizeLeaderboard(entries));
     if (!ranked.length) {
       const li = document.createElement('li');
+      li.className = 'fantasy-board-empty';
       li.textContent = scope === 'weekly' ? 'No drafts this week yet.' : 'No drafts today yet — yours could be the first.';
       target.appendChild(li);
       return;
     }
+    // design-border-cleanup-v1 games: the real columns only (rank+name,
+    // connection bonus, score) — quiet header, numbers right/tabular,
+    // em dash for missing. No state exists in this data, so no pill.
+    // The literal Gold line (daily only; a win is final > GOLD_LINE)
+    // sits at the sorted boundary.
+    const head = document.createElement('li');
+    head.className = 'fantasy-board-head';
+    for (const [label, num] of [['Player', false], ['Connections', true], ['Score', true]]) {
+      const cell = document.createElement('span');
+      if (num) cell.className = 'fantasy-board-num';
+      cell.textContent = label;
+      head.appendChild(cell);
+    }
+    target.appendChild(head);
+    let goldLinePlaced = scope !== 'daily';
+    const placeGoldLine = () => {
+      const li = document.createElement('li');
+      li.className = 'fantasy-gold-line';
+      li.textContent = `Gold line ${GOLD_LINE}`;
+      target.appendChild(li);
+      goldLinePlaced = true;
+    };
     for (const [i, e] of ranked.entries()) {
+      const scoreValue = e.score == null || Number.isNaN(Number(e.score)) ? null : Number(e.score);
+      if (!goldLinePlaced && (scoreValue == null || scoreValue <= GOLD_LINE)) placeGoldLine();
       const li = document.createElement('li');
       const name = document.createElement('span');
+      name.className = 'fantasy-board-name';
       name.textContent = `${i + 1}. ${e.name || 'A rawker'}`;
+      const connections = document.createElement('span');
+      connections.className = 'fantasy-board-num';
+      connections.textContent = e.connectionBonus == null ? '—' : `+${e.connectionBonus}`;
       const score = document.createElement('span');
-      score.textContent = `${Number(e.score).toFixed(2)} (+${e.connectionBonus || 0} connections)`;
-      li.append(name, score);
+      score.className = 'fantasy-board-num';
+      score.textContent = scoreValue == null ? '—' : scoreValue.toFixed(2);
+      li.append(name, connections, score);
       target.appendChild(li);
     }
+    if (!goldLinePlaced) placeGoldLine();
   }
 
   // Past games: the signed-in user's earlier lineups, newest first.
@@ -887,6 +918,7 @@ async function initFantasyPage() {
       if (!target) continue;
       target.innerHTML = '';
       const li = document.createElement('li');
+      li.className = 'fantasy-board-empty';
       li.textContent = 'Leaderboard unavailable right now — your draft still works below.';
       target.appendChild(li);
     }
