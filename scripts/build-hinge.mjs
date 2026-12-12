@@ -162,8 +162,8 @@ const CSS = `
     .fault-card p{font-size:13px;line-height:1.5;color:var(--ink-dim);margin:6px 0 0}
     .fault-card .tags{font-size:12px;color:var(--ink-dim);margin:6px 0 0;line-height:1.45}
     .fault-card .beat-title{font-size:14px;margin:0 0 3px;line-height:1.3}
-    .fault-node{grid-column:2;justify-self:center;width:14px;height:14px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 0 0 6px var(--bg);flex:none}
-    .fault-node.o{background:var(--ink)}
+    .fault-node{grid-column:2;justify-self:center;width:14px;height:14px;border-radius:50%;background:var(--hinge-original);border:0;box-shadow:0 0 0 6px var(--bg);flex:none}
+    .fault-node.o{background:var(--hinge-original)}
     .fault-node.delta{width:64px;height:64px;background:var(--shift-strong);border:0;box-shadow:0 0 0 6px var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px}
     .fault-full{grid-column:1 / -1}
     .fault-note{text-align:center;font-size:12px;color:var(--ink-faint);margin:-12px 0 24px;position:relative;z-index:1}
@@ -172,6 +172,7 @@ const CSS = `
     .tl-card .tl-head{font-weight:500;color:var(--ink-dim);font-size:12px}
     .tl-head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
     .tl-delta{flex:none;background:var(--shift-strong);border:0;color:var(--ink);font-weight:900;font-size:14px;border-radius:999px;padding:6px 11px;font-variant-numeric:tabular-nums}
+    @media(min-width:761px){.fault-row>*{grid-row:1}}
     @media(max-width:760px){
       .fault-svg{left:26px;margin-left:-30px}
       .fault-row{grid-template-columns:52px minmax(0,1fr)}
@@ -260,7 +261,6 @@ function hingePage(h, published) {
   <a class="back-link" href="/hinge/">← All hinges</a>
   <h1>${esc(h.name)}</h1>
   <p class="lede">${esc(h.headline)}</p>
-  <div class="legend"><span class="o">● ORIGINAL — the side everyone knew</span><span class="c">● CHANGED — the other side</span></div>
   <div class="fault">
     ${faultSvg(faultRows)}
     <div class="fault-row"><div class="fault-card left"><div class="when">Original · ${esc(h.original.date)}</div><h2>${esc(h.original.label)}</h2><p class="tags">${h.original.tags.map(esc).join(' · ')}</p><p>${esc(h.original.blurb)}</p></div><div class="fault-node delta">Δ${deltaOf(h)}</div><div class="fault-card right"><div class="when">Changed · ${esc(h.changed.date)}</div><h2>${esc(h.changed.label)}</h2><p class="tags">${h.changed.tags.map(esc).join(' · ')}</p><p>${esc(h.changed.blurb)}</p></div></div>
