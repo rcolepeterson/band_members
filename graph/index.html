@@ -193,6 +193,10 @@
       --color-surface-offset: #f3f0ec; --color-border: #d4d1ca; --color-divider: #dcd9d5;
       --color-text: #28251d; --color-text-muted: #6f6c66; --color-text-faint: #a39f98;
       --color-text-inverse: #f9f8f4; --color-primary: #01696f; --color-primary-hover: #0c4e54;
+      /* Border cleanup (2026-12-11): leftover row lines at 7%, theme-flipped
+         so a light surface never gets a white line (or vice versa). Dark-only
+         surfaces like .node-card re-pin the dark value locally. */
+      --cleanup-row-line: rgba(0,0,0,.07); --cleanup-shift: rgba(0,0,0,.05);
       --radius-sm: 0.375rem; --radius-md: 0.5rem; --radius-lg: 0.75rem; --radius-xl: 1rem; --radius-full: 9999px;
       --shadow-sm: 0 1px 2px rgba(10,10,10,0.08); --shadow-md: 0 10px 30px rgba(10,10,10,0.12);
       --font-display: 'Boska', Georgia, serif; --font-body: 'Satoshi', system-ui, sans-serif;
@@ -204,6 +208,7 @@
       --color-surface-offset: rgba(22,34,48,0.46); --color-border: rgba(225,244,255,0.24); --color-divider: rgba(225,244,255,0.12);
       --color-text: #edf7ff; --color-text-muted: #c2d5e2; --color-text-faint: #6f7889;
       --color-text-inverse: #0f1319; --color-primary: #8fe8f6; --color-primary-hover: #68bfd2;
+      --cleanup-row-line: rgba(255,255,255,.07); --cleanup-shift: rgba(255,255,255,.05);
       --shadow-sm: 0 1px 2px rgba(0,0,0,0.25); --shadow-md: 0 18px 40px rgba(0,0,0,0.4);
       --hero-glow: radial-gradient(circle at top, rgba(126,145,160,0.20) 0%, rgba(82,174,182,0.14) 24%, transparent 50%);
     }
@@ -735,7 +740,9 @@ body {
    enough room for its full placeholder at 390px (the input is the
    only flexible zone, so it gains every saved px; Aaron's saucer at
    his drawn 1.258x-bar-height proportion is wider than the old icon,
-   and the saucer never shrinks — the spacing absorbs it). Page CSS
+   and the saucer never shrinks — the spacing absorbs it). Since the
+   2026-12-11 cleanup the saucer is 30px with the count to its right,
+   so the field gains room back; the trims stay harmless. Page CSS
    only — the explorer's own zones and spacing rules are otherwise
    untouched. */
 #sigma-stage .sigma-prompt form:has(> .wander-pill) {
@@ -754,22 +761,22 @@ body {
    floats BARE — no border, no background, no circle (Aaron,
    2026-12-03: his artwork has the saucer bare in the bar; the old
    bordered pill read as a circle around it). The 44px tap target
-   comes from min-height + the saucer's own width. The small negative
-   left margin eats into the burger's spare right margin so the
-   saucer sits where Aaron drew it, right of the burger. */
+   comes from min-height + min-width, not the artwork. Border
+   cleanup (2026-12-11, Aaron's Dec 9 direction): 30px saucer, empty
+   disc, count to its RIGHT; the input is the form's only flexible
+   zone (flex:1;min-width:0 in the explorer), so a two-digit count
+   takes its room from the search pill, never from the saucer. */
 #sigma-stage .sigma-prompt button.wander-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 5px;
   flex: none;
   width: auto;
   height: auto;
+  min-width: 44px;
   min-height: 44px;
-  margin: 0 0 0 -6px;
-  /* Right padding puts the disc's right tip inside the bar's edge at
-     Aaron's drawn inset (0.285x bar height, less the form's own 4px
-     padding), tracking the bar via the same clamp(). */
-  padding: 0 calc(clamp(44px, 5.4vw, 58px) * 0.19) 0 0;
+  margin: 0;
+  padding: 0 8px 0 2px;
   border: none;
   border-radius: 0;
   background: none;
@@ -780,22 +787,28 @@ body {
 #sigma-stage .sigma-prompt button.wander-pill:hover,
 #sigma-stage .sigma-prompt button.wander-pill:focus-visible {
   color: #fff;
+  background: none;
 }
 .wander-pill-icon {
-  /* Aaron's own saucer vector at his drawn proportion: disc width
-     1.258x the bar height (537.12 of his 426.86-unit bar), height
-     0.638x — scaled off the same clamp() the form itself uses, so
-     the saucer tracks the bar at every viewport. Count sits inside
-     the disc. */
-  width: calc(clamp(44px, 5.4vw, 58px) * 1.258);
-  height: calc(clamp(44px, 5.4vw, 58px) * 0.638);
+  /* Aaron's own saucer vector, path verbatim, at the approved 30px
+     (2026-12-11). Height follows his viewBox aspect; the disc stays
+     empty — the count is the sibling span to the right. */
+  width: 30px;
+  height: auto;
   flex: none;
   display: block;
   /* Silver like the snowflake brand mark (.sigma-brand-mark #e8eef6) —
      Aaron, 2026-12-03: the UFO is all white/silver, not band blue. */
   color: #e8eef6;
 }
-.wander-pill-count { font-variant-numeric: tabular-nums; font-weight: 600; }
+.wander-pill-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+}
 .wander-backdrop {
   position: fixed;
   inset: 0;
@@ -813,7 +826,8 @@ body {
   padding: 1.15rem 1.15rem 1rem;
   z-index: 480;
   background: linear-gradient(180deg, rgba(214,239,251,0.18), rgba(148,183,209,0.08));
-  border: 1px solid rgba(225, 244, 255, 0.24);
+  /* Border cleanup: background shift + shadow carry the panel. */
+  border: 0;
   border-radius: var(--radius-card); corner-shape: squircle;
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
@@ -846,14 +860,15 @@ body {
   color: var(--color-text-muted);
   margin: 0 0 0.8rem;
 }
-.wander-rows { display: flex; flex-direction: column; }
+.wander-rows { display: flex; flex-direction: column; margin-top: 24px; }
 .wander-row {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.45rem 0;
-  border-top: 1px solid rgba(225, 244, 255, 0.14);
 }
+/* One leftover line per level: 7%, horizontal only, between rows. */
+.wander-row + .wander-row { border-top: 1px solid var(--cleanup-row-line); }
 .wander-row-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -904,15 +919,17 @@ body {
   margin: 0.4rem 0 0.2rem;
 }
 .wander-panel-footer {
-  margin-top: 0.9rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid rgba(225, 244, 255, 0.14);
+  /* 24px of space does the grouping the divider used to. */
+  margin-top: 24px;
 }
 .wander-share-label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
   color: var(--color-text-muted);
-  margin-bottom: 0.35rem;
+  margin-bottom: 8px;
 }
 .wander-share-row { display: flex; gap: 0.5rem; }
 .wander-share-row input {
@@ -921,7 +938,8 @@ body {
   min-height: 44px;
   padding: 0 0.6rem;
   background: rgba(7,12,18,0.55);
-  border: 1px solid rgba(225, 244, 255, 0.24);
+  /* Inputs keep a real border: .55 white measures >3:1 on this fill. */
+  border: 1px solid rgba(225, 244, 255, 0.55);
   border-radius: var(--radius-control); corner-shape: squircle;
   color: var(--color-text);
   font-size: 0.8rem;
@@ -931,14 +949,14 @@ body {
   min-height: 44px;
   padding: 0 0.9rem;
   border-radius: 999px;
-  border: 1px solid rgba(39, 184, 255, 0.55);
-  background: rgba(39, 184, 255, 0.14);
+  border: 0;
+  background: rgba(143, 232, 246, 0.16);
   color: var(--color-text);
   font-size: 0.85rem;
   cursor: pointer;
 }
 .wander-copy-btn:hover,
-.wander-copy-btn:focus-visible { border-color: rgba(39, 184, 255, 0.9); color: #fff; }
+.wander-copy-btn:focus-visible { background: rgba(143, 232, 246, 0.26); }
 .wander-panel-actions {
   display: flex;
   align-items: center;
@@ -2014,7 +2032,9 @@ button.header-user-chip:focus-visible {
   justify-content: center;
   align-items: baseline;
   gap: 2px 6px;
-  margin: 0;
+  /* Border cleanup: with the footer's 8px row gap this is the 24px
+     group space under the strip — space, never a pill or box. */
+  margin: 0 0 16px;
   padding: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -2861,7 +2881,13 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   padding: 14px 16px 14px 16px;
   background: rgba(11, 15, 22, 0.96);
   color: var(--color-text, #e6ecf3);
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  /* Border cleanup (2026-12-11): no box border — the dark surface and
+     shadow carry the card over the graph. This surface is dark in both
+     themes (the stage is), so the 7% line / shift tokens re-pin to
+     their dark values here instead of following the page theme. */
+  --cleanup-row-line: rgba(255,255,255,.07);
+  --cleanup-shift: rgba(255,255,255,.05);
+  border: 0;
   border-radius: var(--radius-card); corner-shape: squircle;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(8px);
@@ -2931,25 +2957,41 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   flex-wrap: wrap;
 }
 .node-card__follow {
-  display: inline-block;
+  /* Border cleanup: dot + word on a cyan-teal background shift, no
+     border (cyan-teal, never the Hinge gold/blue meanings). Logic,
+     copy and hidden states are renderFollowAffordance's, untouched;
+     the dot is a pseudo-element so textContent stays the plain word. */
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   width: auto;
   margin: 0;
   padding: 4px 12px;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(143, 232, 246, 0.13);
+  border: 0;
   border-radius: 999px;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 12px;
+  color: #8fe8f6;
+  font-size: 13px;
+  font-weight: 700;
   line-height: 1.4;
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
 }
-.node-card__follow:hover { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+.node-card__follow::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.node-card__follow:hover { color: #c3f2fb; background: rgba(143, 232, 246, 0.20); }
+.node-card__follow:focus-visible { outline: 2px solid #8fe8f6; outline-offset: 2px; }
 .node-card__follow[hidden] { display: none; }
 .node-card__follow.is-following {
-  border-color: rgba(201, 169, 106, 0.55);
-  color: #c9a96a;
+  background: rgba(143, 232, 246, 0.24);
+  color: #c3f2fb;
 }
 /*
   Signed-out hint that sits below the info rows / connections block on
@@ -2959,7 +3001,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   Muted enough that signed-in users, who never see it, don't miss it.
 */
 .node-card__signin-hint {
-  margin-top: 10px;
+  margin-top: 24px;
   font-size: 13px;
   color: rgba(230, 236, 243, 0.6);
   letter-spacing: 0.01em;
@@ -2989,7 +3031,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   signed out). Shown by populateNodeCard via renderIslandNote().
 */
 .node-card__island {
-  margin-top: 10px;
+  margin-top: 24px;
   font-size: 13px;
   color: #ffb454;
   letter-spacing: 0.01em;
@@ -3191,7 +3233,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
 .verification-chip {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px var(--space-2); border-radius: var(--radius-full);
-  background: rgba(192, 192, 192, 0.10); border: 1px solid rgba(192, 192, 192, 0.30);
+  background: rgba(192, 192, 192, 0.12); border: 0;
   font-size: var(--text-xs); color: rgba(230, 236, 243, 0.85);
   line-height: 1;
 }
@@ -3208,14 +3250,13 @@ main.layout { padding: 0 !important; gap: 0 !important; }
 .social-badge {
   display: inline-flex; align-items: center; justify-content: center;
   width: var(--badge-size); height: var(--badge-size); border-radius: 50%;
-  background: rgba(192, 192, 192, 0.10); border: 1px solid rgba(192, 192, 192, 0.30);
+  background: rgba(192, 192, 192, 0.12); border: 0;
   color: rgba(230, 236, 243, 0.85); text-decoration: none; flex: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease;
 }
-.social-badge:hover, .social-badge:focus-visible {
-  background: rgba(192, 192, 192, 0.22); border-color: rgba(192, 192, 192, 0.55);
-  outline: none;
-}
+.social-badge:hover { background: rgba(192, 192, 192, 0.24); }
+/* Borders mean state: focus gets the outline the resting badge lost. */
+.social-badge:focus-visible { background: rgba(192, 192, 192, 0.24); outline: 2px solid #8fe8f6; outline-offset: 2px; }
 .social-badge svg { width: 58%; height: 58%; fill: currentColor; }
 /* Phase 3: the band name becomes its official website link. Same visual
    affordance as the clickable member threads: bold, blue, underlined on
@@ -3228,6 +3269,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   text-decoration: underline; outline: none;
 }
 .node-card__verify-toggle {
+  margin-top: 24px;
   background: none; border: none; color: var(--color-primary-hover);
   cursor: pointer; padding: var(--space-2) 0; font-size: var(--text-xs);
 }
@@ -3240,12 +3282,12 @@ main.layout { padding: 0 !important; gap: 0 !important; }
    table: 5 columns in a ~300px card can't fit words like
    'alternative' without breaking mid-character. */
 .node-card__verify-details .verify-fields {
-  display: flex; flex-direction: column; gap: var(--space-2);
-  margin-top: var(--space-2);
+  display: flex; flex-direction: column; gap: 12px;
+  margin-top: 12px;
 }
 .node-card__verify-details .verify-field {
-  border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; corner-shape: squircle;
-  padding: 6px 8px; background: rgba(255,255,255,0.02);
+  border: 0; border-radius: 12px; corner-shape: squircle;
+  padding: 12px; background: var(--cleanup-shift);
 }
 .node-card__verify-details .verify-field__head {
   display: flex; align-items: center; justify-content: space-between;
@@ -3275,7 +3317,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
    intercepts clicks -- the underlying node circle stays the click target. */
 .node .verification-badge { pointer-events: none; }
 .node-card__header {
-  margin-bottom: 10px;
+  margin-bottom: 24px;
   padding-right: 46px;   /* leave room for the close button + edit pencil */
 }
 .node-card__name {
@@ -3293,12 +3335,26 @@ main.layout { padding: 0 !important; gap: 0 !important; }
 }
 .node-card__sub:empty { display: none; }
 .node-card__rows {
+  /* One background-shift group; the only lines left are the 7%
+     horizontal row lines below (makeCardRow always emits k/v pairs,
+     so nth-child(n+3) is exactly "every row but the first", and the
+     zero column gap + key padding keeps each line continuous). */
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
-  align-items: baseline;
+  gap: 0;
+  /* start, not baseline: baseline stepped each row line at the column. */
+  align-items: start;
+  background: var(--cleanup-shift);
+  border-radius: 12px; corner-shape: squircle;
+  padding: 12px;
 }
+.node-card__rows:empty { display: none; }
+.node-card__rows > * { padding: 8px 0; }
+.node-card__rows > :nth-child(-n+2) { padding-top: 0; }
+.node-card__rows > :nth-last-child(-n+2) { padding-bottom: 0; }
+.node-card__rows > :nth-child(n+3) { border-top: 1px solid var(--cleanup-row-line); }
 .node-card__rows > .k {
+  padding-right: 12px;
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3310,16 +3366,19 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   overflow-wrap: anywhere;
 }
 .node-card__connections {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  /* 24px + a background shift, where the divider line used to be. */
+  margin-top: 24px;
+  padding: 12px;
+  background: var(--cleanup-shift);
+  border: 0;
+  border-radius: 12px; corner-shape: squircle;
 }
 .node-card__row-label {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(230, 236, 243, 0.55);
-  margin-bottom: 6px;
+  margin-bottom: 10px;
 }
 .node-card__chips {
   display: flex;
@@ -3329,8 +3388,8 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   overflow-y: auto;
 }
 .node-card__chip {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
   color: #e6ecf3;
   padding: 4px 10px;
   border-radius: 999px;
@@ -3338,11 +3397,14 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   cursor: pointer;
   line-height: 1.1;
 }
-.node-card__chip:hover { background: rgba(82, 174, 182, 0.16); border-color: rgba(82, 174, 182, 0.4); }
+.node-card__chip:hover { background: rgba(82, 174, 182, 0.22); }
+.node-card__chip:focus-visible { outline: 2px solid #8fe8f6; outline-offset: 2px; }
 
 /* Tenure-aware chip: name on the left, subdued years pill on the right.
    Keeps the pill shape but adds a soft internal divider so it reads as
-   "Kurt Cobain · 1987–1994" instead of a single wall of text. */
+   "Kurt Cobain · 1987–1994" instead of a single wall of text. The
+   internal vertical divider went in the border cleanup — the gap and
+   the muted years carry it. */
 .node-card__chip--with-tenure {
   display: inline-flex;
   align-items: baseline;
@@ -3355,8 +3417,6 @@ main.layout { padding: 0 !important; gap: 0 !important; }
 .node-card__chip-years {
   font-size: 12px;
   color: rgba(230, 236, 243, 0.60);
-  padding-left: 6px;
-  border-left: 1px solid rgba(255, 255, 255, 0.10);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -3376,16 +3436,12 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   height: 12px;
   transform: translateX(-50%) rotate(45deg);
   background: rgba(11, 15, 22, 0.96);
-  border-right: 1px solid rgba(255, 255, 255, 0.10);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  border: 0;
 }
 .node-card.node-card--below .node-card__tail {
   bottom: auto;
   top: -6px;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 1px solid rgba(255, 255, 255, 0.10);
-  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border: 0;
 }
 
 /*
@@ -3492,6 +3548,12 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   /* The whole collapsed sheet is the expand target (see the click handler), so
      it should say so under a finger. */
   .node-card.is-open.node-card--peek { cursor: pointer; }
+  /* Border cleanup, Peek edition: the 24px group space is for the
+     full card. Peek's 200px cap was sized for handle + name + subtitle
+     + label + two chip rows, so it keeps the compact rhythm and the
+     connections panel simply follows the header. */
+  .node-card.is-open.node-card--peek .node-card__header { margin-bottom: 10px; }
+  .node-card.is-open.node-card--peek .node-card__connections { margin-top: 0; }
 
   /*
     Expanded: the CARD is the only scroll container on a phone.
