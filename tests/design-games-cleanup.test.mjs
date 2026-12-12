@@ -22,7 +22,8 @@ const games = {
 function cleanupBlock(text) {
   const i = text.indexOf('design-border-cleanup-v1 games');
   assert.ok(i !== -1, 'cleanup marker must exist');
-  return text.slice(i, i + 4000);
+  // Later passes (daily-oneview-v1) append after the cleanup; stop there.
+  return text.slice(i, i + 4000).split('daily-oneview-v1')[0];
 }
 
 test('every game carries the cleanup and its meta pixel', () => {
