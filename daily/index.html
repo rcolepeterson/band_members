@@ -357,6 +357,26 @@
       .game-field input{min-height:44px;font-size:14px}
       .game-run-btn{min-height:48px}
     }
+
+    /* design-border-cleanup-v1 games: space + background shift, 7% row
+       lines, borders only for selection/focus/state/inputs. The Daily
+       board/modal keep their tighter noscroll-fit spacing (see the
+       injected board styles); 24px groups apply to the panels around it. */
+    .arena-header{border-bottom:1px solid rgba(255,255,255,.07)}
+    .arena-back,.arena-player{border-color:transparent;background:rgba(255,255,255,.05)}
+    .game-modal-card{border:0}
+    .game-modes-btn{border-color:transparent;background:rgba(255,255,255,.05)}
+    .game-mode{border-color:transparent;background:rgba(255,255,255,.05)}
+    .game-field input,.feedback-field input,.feedback-field select,.feedback-field textarea{border-color:rgba(225,244,255,.55)}
+    .tool-chip{border-color:transparent;background:rgba(255,255,255,.05)}
+    .game-result-card{margin-top:24px;border-top:0;padding:16px;background:rgba(255,255,255,.04);border-radius:var(--radius-lg)}
+    .game-hops{border-color:transparent;background:rgba(255,255,255,.06)}
+    .arena-challenges{margin-top:24px;border-top:0;padding-top:0}
+    .arena-challenges h2{font-size:12px;letter-spacing:.08em}
+    .challenge-row{border-bottom:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+    .game-nudge{margin-top:24px;border:0;background:rgba(255,255,255,.05)}
+    .feedback-card{border:0}
+    .fd-signin{border-color:transparent;background:rgba(255,255,255,.06)}
   </style>
 </head>
 <body>
