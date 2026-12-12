@@ -241,6 +241,21 @@
       @media (prefers-reduced-motion: reduce) {
         .t.pop, .row.shake { animation: none; }
       }
+
+      /* design-border-cleanup-v1 games: panels around the board only.
+         Tiles, keyboard, and the gold/blue game-state colors (including
+         the gold result/share/remind/play controls) are untouched; the
+         stripped ad landing hides every surface below. */
+      body:not(.ad-landing) .sheet { border: 0; background: #0e1521; }
+      body:not(.ad-landing) .pill-btn { border-color: transparent; background: rgba(255,255,255,.06); }
+      body:not(.ad-landing) .pill-btn.help, body:not(.ad-landing) .pill-btn.result { border-color: transparent; background: rgba(255,180,84,.10); }
+      body:not(.ad-landing) #challenge { border-color: transparent; background: rgba(255,180,84,.10); }
+      body:not(.ad-landing) .btn { border-color: transparent; background: rgba(255,255,255,.07); }
+      body:not(.ad-landing) .btn.gold { background: var(--gold); border-color: var(--gold); color: #23160a; }
+      body:not(.ad-landing) .remind { margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.07); }
+      body:not(.ad-landing) .remind-row input { border-color: rgba(225,244,255,.55); }
+      body:not(.ad-landing) #endcard .statsline { font-variant-numeric: tabular-nums; }
+      body:not(.ad-landing) .sheet .links a { border-bottom-color: rgba(255,255,255,.07); }
     </style>
   </head>
   <body>
