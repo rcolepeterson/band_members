@@ -296,19 +296,16 @@ test('the pill sits inside the search pill, right of the burger', () => {
   assert.doesNotMatch(INDEX_HTML, /wander-in-bar/, 'page carries no in-bar row CSS');
 });
 
-test('the pill is Aaron\'s own saucer vector with the count inside its disc, named by aria-label', () => {
+test('the pill is Aaron\'s own saucer vector with the count to its right, named by aria-label', () => {
   // Aaron, 2026-12-03: an icon takes way less space than a text label,
   // at every width — no phone/desktop label split. The icon is a UFO
   // (dome + wide flat disc), NO surrounding circle, silver like the
-  // snowflake brand mark (.sigma-brand-mark #e8eef6). Aaron's own
-  // artwork (2026-12-03): the trail count sits INSIDE the disc, an
-  // SVG <text> centered under the dome — no sibling count span, no
-  // porthole dots (the number lives where they were).
-  // V10 (Aaron, 2026-12-03): the saucer is Aaron's OWN Corel vector
-  // dropped in verbatim — "no redraw". His path, his proportions
-  // (disc 537.12 units = 1.258x his 426.86-unit bar height), his line
-  // weight (stroke-width 10 in his units), viewBox cropped to the
+  // snowflake brand mark (.sigma-brand-mark #e8eef6), Aaron's OWN Corel
+  // vector dropped in verbatim — "no redraw", viewBox cropped to the
   // saucer's bounding box in his original units.
+  // Border cleanup (2026-12-11, Aaron's Dec 9 direction): 30px saucer,
+  // EMPTY disc, count as a sibling span to the RIGHT, stroke weighted
+  // 10 -> 20 units for the small size (the path itself unchanged).
   assert.match(WANDER_SRC, /class="wander-pill-icon"/, 'pill carries the UFO icon');
   const iconMatch = WANDER_SRC.match(/WANDER_PILL_ICON = '([^']+)'/);
   assert.ok(iconMatch, 'icon constant exists');
@@ -316,12 +313,11 @@ test('the pill is Aaron\'s own saucer vector with the count inside its disc, nam
   assert.match(icon, /M4984\.13 950\.94c108\.41,12\.91 185\.54,41\.54 138\.58,78\.65/, 'Aaron\'s saucer path, verbatim (start)');
   assert.match(icon, /34\.04,-0\.77 103\.14,40\.95 119\.67,100\.39z/, 'Aaron\'s saucer path, verbatim (close)');
   assert.match(icon, /viewBox="4593\.63 844\.52 549\.12 278\.6"/, 'viewBox cropped to the saucer bbox in Aaron\'s units');
-  assert.match(icon, /stroke-width="10"/, 'Aaron\'s drawn line weight, in his units');
-  assert.match(icon, /<text class="wander-pill-count" x="4868" y="1024" dy="0\.375em" text-anchor="middle"/, 'count renders inside the disc at its optical center (alphabetic baseline + dy, font-robust)');
-  assert.doesNotMatch(icon, /dominant-baseline/, 'no metric-dependent dominant-baseline — it drifted low on Aaron\'s phone');
-  assert.doesNotMatch(icon, /<circle/, 'no porthole dots — the count replaced them');
+  assert.match(icon, /stroke-width="20"/, 'stroke weighted up for 30px, in his units');
+  assert.match(icon, /<\/svg><span class="wander-pill-count"><\/span>$/, 'count is a sibling span to the RIGHT of the saucer');
+  assert.doesNotMatch(icon, /<text/, 'the disc is empty — no count inside the SVG');
+  assert.doesNotMatch(icon, /<circle/, 'no porthole dots');
   assert.doesNotMatch(icon, /<ellipse/, 'no redrawn disc — Aaron\'s path only');
-  assert.doesNotMatch(WANDER_SRC, /<span class="wander-pill-count"/, 'no sibling count span beside the icon');
   assert.doesNotMatch(icon, /r="10"/, 'no surrounding circle around the UFO');
   assert.doesNotMatch(WANDER_SRC, /stickman|stick figure/, 'the stickman is gone');
   assert.match(WANDER_SRC, /setAttribute\('aria-label', 'Your wander'\)/, 'aria-label names the button');
@@ -333,9 +329,7 @@ test('the pill is Aaron\'s own saucer vector with the count inside its disc, nam
   assert.ok(iconAt !== -1, 'icon CSS exists');
   const iconRule = INDEX_HTML.slice(iconAt, INDEX_HTML.indexOf('}', iconAt));
   assert.match(iconRule, /color:\s*#e8eef6/, 'icon is silver like the snowflake brand mark');
-  // Aaron's proportion: disc width 1.258x the bar height, scaled off
-  // the same clamp() the form uses.
-  assert.match(iconRule, /width:\s*calc\(clamp\(44px, 5\.4vw, 58px\) \* 1\.258\)/, 'saucer sized at Aaron\'s 1.258x-bar-height proportion');
+  assert.match(iconRule, /width:\s*30px/, 'saucer at the approved 30px');
   // The saucer floats bare — the old bordered pill read as a circle
   // around it (Aaron, 2026-12-03). No border, no background, no radius.
   const pillAt = INDEX_HTML.indexOf('button.wander-pill {');
