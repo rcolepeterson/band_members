@@ -972,6 +972,28 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
+
+    /* design-border-cleanup-v1 games: panels around the table only.
+       Playing cards keep every edge and state color, including the
+       documented gold Share / blue Deal game-over distinction. The
+       one-window table keeps its tighter fit spacing; grouping here is
+       background shift + 7% lines, not added vertical space. */
+    .table-shell { border: 0; }
+    .scorebar { border-bottom: 1px solid rgba(255,255,255,.07); }
+    .stats-strip { border-top: 1px solid rgba(255,255,255,.07); }
+    .stats-strip .stats-title { font-size: 12px; letter-spacing: .08em; }
+    .stats-strip strong { display: inline-block; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+    .gameover-card { border: 0; background: #0e1521; }
+    .modal { border: 0; background: #0e1521; }
+    .remind { margin-top: 24px; border-top: 1px solid rgba(255,255,255,.07); }
+    .remind-input, .modal input[type="search"], .share-fallback { border-color: rgba(225,244,255,.55); }
+    .challenge-banner { border-color: transparent; background: rgba(255,180,84,.10); }
+    .options-btn, .rules-btn { border-color: transparent; background: rgba(255,255,255,.06); }
+    .joker-option, .music-track, .music-controls button { border-color: transparent; background: rgba(255,255,255,.05); }
+    .music-track.current { border-color: rgba(255,180,84,.55); }
+    .full-rules-scroll { border: 0; background: rgba(255,255,255,.04); }
+    .rules-steps li, .full-rules-scroll .rule-list li { border-bottom: 1px solid rgba(255,255,255,.07); }
+    .pile-label { font-size: 12px; letter-spacing: .08em; }
   </style>
 </head>
 <body>
