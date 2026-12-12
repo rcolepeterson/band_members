@@ -36,7 +36,8 @@ test('pills are nav only, no dead pills, Expand out of the burger', () => {
 test('Blabbermouth is a quiet gold link, story-gated, deep links included', () => {
   assert.match(INDEX, /#opening-strip-link \{\s*\n\s*min-width: 0;\s*\n\s*overflow: hidden;\s*\n\s*text-overflow: ellipsis;/);
   assert.match(INDEX, /link\.title = story\.headline;/);
-  assert.match(INDEX, /Blabbermouth article here: \$\{story\.headline\}/);
+  assert.match(INDEX, /Blabbermouth news: \$\{story\.headline\}/);
+  assert.match(EXPLORER, />Blabbermouth news<\/a>/);
   assert.equal((INDEX.match(/fetchOpeningPick\(\{ advanceCycle: false \}\)/g) || []).length, 2,
     'governor and local deep links load the link without burning a cycle step');
   assert.match(INDEX, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);

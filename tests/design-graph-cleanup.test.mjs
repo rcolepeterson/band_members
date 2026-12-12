@@ -102,10 +102,11 @@ test('footer: quiet 13px gold strip, story gate and approved copy preserved', ()
   assert.match(strip, /color: #ffb454;/);
   assert.match(strip, /justify-content: center;/);
   assert.match(strip, /text-align: center;/);
-  assert.match(strip, /margin: 0;/, 'graph-footer-pills-v1: one quiet link line above the pills');
+  assert.match(strip, /margin: 0;/, 'graph-footer-pills-v1: one quiet link line under the pills');
   assert.match(strip, /flex-wrap: nowrap;/);
   assert.doesNotMatch(strip, /background|border(?!-box)/, 'no pill or box around the strip');
-  assert.match(EXPLORER, />Blabbermouth article here:<\/span>/, 'exact strip label');
+  assert.match(EXPLORER, />Blabbermouth news<\/a>/, 'fixed link text every day');
+  assert.doesNotMatch(EXPLORER, /opening-strip-headline/, 'no daily headline visible');
   // The story gate: only a highlight pick carrying a story shows it.
   assert.match(INDEX, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);
   assert.match(INDEX, /if \(!story\) \{\s*\n\s*strip\.hidden = true;/);
