@@ -13,13 +13,19 @@ test('hinge colors are locked: gold is always original, blue is always changed',
     const html = read(`hinge/${h.slug}.html`);
     assert.match(html, /--hinge-original:#ffb454/);
     assert.match(html, /--hinge-changed:#27b8ff/);
-    assert.match(html, /ORIGINAL — the side everyone knew/);
-    assert.match(html, /CHANGED — the other side/);
+    // No duplicate legend (Aaron, 2026-12-12): the first card of each
+    // column already says Original / Changed, in the locked colors.
+    assert.doesNotMatch(html, /<div class="legend">/);
+    assert.match(html, /<div class="when">Original · /);
+    assert.match(html, /<div class="when">Changed · /);
     // No per-album color overrides: era cards use the two locked classes only.
     assert.match(html, /class="fault-card left"/);
     assert.match(html, /class="fault-card right"/);
     assert.match(html, /class="fault-svg"/);
     assert.match(html, /class="fault-node delta"/);
+    // Fault dots gold like the graph, same grid row as their boxes (Aaron, 2026-12-12).
+    assert.match(html, /\.fault-node\{[^}]*background:var\(--hinge-original\)/);
+    assert.match(html, /@media\(min-width:761px\)\{\.fault-row>\*\{grid-row:1\}\}/);
   }
 });
 
@@ -65,6 +71,10 @@ test('hinge index lists all published hinges and carries the suggestion form', (
   }
   assert.match(html, /missing from the graph/);
   assert.match(html, /One new band each week/);
+  // Index has no Original/Changed column cards, so it keeps the legend — once.
+  assert.equal((html.match(/<div class="legend">/g) || []).length, 1);
+  assert.match(html, /ORIGINAL — the side everyone knew/);
+  assert.match(html, /CHANGED — the other side/);
 });
 
 test('sitemap and splash hub link the hinge pages', () => {
