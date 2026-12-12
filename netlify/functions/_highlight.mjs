@@ -107,13 +107,33 @@ export function sanitizeHighlightList(raw) {
   return items.length ? items : null;
 }
 
-// Read today's list. Returns the validated array or null (missing key,
-// malformed blob, or store error all read as "no highlight today" — the
-// caller falls back to the daily band, never to an error page).
+export const HIGHLIGHT_FALLBACK_DAYS = 3;
+
+function dateDaysBefore(date, days) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] - days, 12));
+  return d.toISOString().slice(0, 10);
+}
+
+// Read today's list, falling back up to 3 days when today is missing or
+// unusable (Aaron, 2026-12-12: the news link "can stay all the time" --
+// the feeder writes at 10am Pacific, so without this the strip went dark
+// every midnight-10am). An explicitly cleared day ([]) is respected for
+// that day only. Reads never write or clear anything. Returns the
+// validated array or null (store error included -- the caller falls back
+// to the daily band, never to an error page).
 export async function readHighlightList(store, date) {
   try {
-    const raw = await store.get(highlightKeyFor(date), { type: 'json' });
-    return sanitizeHighlightList(raw);
+    for (let back = 0; back <= HIGHLIGHT_FALLBACK_DAYS; back += 1) {
+      const day = back === 0 ? date : dateDaysBefore(date, back);
+      if (!day) return null;
+      const raw = await store.get(highlightKeyFor(day), { type: 'json' });
+      if (back === 0 && Array.isArray(raw) && raw.length === 0) return null;
+      const list = sanitizeHighlightList(raw);
+      if (list) return list;
+    }
+    return null;
   } catch {
     return null;
   }
