@@ -994,6 +994,19 @@
     .full-rules-scroll { border: 0; background: rgba(255,255,255,.04); }
     .rules-steps li, .full-rules-scroll .rule-list li { border-bottom: 1px solid rgba(255,255,255,.07); }
     .pile-label { font-size: 12px; letter-spacing: .08em; }
+    /* daily-oneview-v1 (Aaron, 2026-12-12, all-games pass): short portrait
+       phones crushed the hand — stage cards were width-driven at every
+       height and the hand row absorbed the whole shortage. Cap stage
+       cards by height and keep the hand label on one row; tall phones
+       (420x720 and up) keep their look. */
+    @media (any-pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
+      .stage .band-card, .stage .reveal-card, .stage .reveal-empty { max-width: min(148px, 19svh); }
+      .hand-label { flex-wrap: nowrap; gap: 6px; }
+      .hand-actions { flex-wrap: nowrap; gap: 6px; }
+      .hand-actions .rules-btn, .hand-actions .options-btn { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+      .hand-actions .reset { font-size: 12px; white-space: nowrap; }
+      #hand-count { white-space: nowrap; }
+    }
   </style>
 </head>
 <body>
