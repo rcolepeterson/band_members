@@ -212,8 +212,9 @@ test('how-to direction copy is pinned verbatim (two lines)', () => {
   assert.doesNotMatch(WANDER_SRC, /turn it into a playlist/, 'old how-to line is gone');
 });
 
-test('the module appends the direction to the how-to card list', () => {
-  assert.match(WANDER_SRC, /#graph-howto-popover \.graph-howto-card ul/, 'targets the how-to card list');
+test('the module appends the direction to the how-to card Wander group', () => {
+  assert.match(WANDER_SRC, /getElementById\('graph-howto-wander-list'\)/, 'targets the Wander group list');
+  assert.match(WANDER_SRC, /group\.hidden = false/, 'reveals the group only once filled');
   assert.match(WANDER_SRC, /wander-howto-item/, 'marks the injected line so it is added once');
   assert.match(INDEX_HTML, /id="graph-howto-popover"/, 'the how-to card exists on the page');
 });
