@@ -482,12 +482,8 @@ const STAGE_ACTIONS = [
     detail: 'Play the Six Degrees game: connect two bands through shared members.',
     target: '#mobile-game-open-btn',
   },
-  {
-    key: 'expand',
-    label: 'Expand',
-    detail: 'Push the horizon out one degree and pull in the bands just beyond this view.',
-    action: 'expand',
-  },
+  // Expand lives in the footer pill row only (graph-footer-pills-v1):
+  // it is the main nav move, not a burger-menu icon.
   {
     key: 'reset',
     label: 'Reset',
@@ -1043,6 +1039,28 @@ const STAGE_CSS = `
 #${STAGE_ID} .sigma-hub-groups__btn:hover{color:#ffc978}
 #${STAGE_ID} .sigma-hub-groups__btn:focus-visible{outline:2px solid rgba(255,180,84,0.8);
   outline-offset:2px}
+
+/* graph-footer-pills-v1 (Aaron, 2026-12-12): the footer nav is 3-4 small
+   pills; every count sentence lives in the hideable Counts panel above
+   them, collapsed by default at every viewport. Borderless background
+   shift (cleanup tokens); a border/outline is state only (focus, open).
+   One nowrap row: short pill labels (full names in aria-labels) keep the
+   busiest state on one line at 360px. */
+#${STAGE_ID} .sigma-counts{display:flex;flex-direction:column;align-items:center;gap:8px;
+  background:rgba(16,22,32,0.82);border-radius:14px;padding:14px 16px;max-width:100%;box-sizing:border-box}
+#${STAGE_ID} .sigma-counts[hidden]{display:none}
+#${STAGE_ID} .sigma-counts__explore{margin:0;font-size:13px;color:#93a1b2}
+#${STAGE_ID} .sigma-footer-pills{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px;max-width:100%}
+#${STAGE_ID} .sigma-footer-pill{border:0;margin:0;padding:8px 11px;min-height:36px;box-sizing:border-box;
+  border-radius:999px;background:rgba(28,38,52,0.88);color:#d6e4f2;font:inherit;font-size:12px;
+  line-height:1.2;white-space:nowrap;cursor:pointer;text-decoration:none}
+#${STAGE_ID} .sigma-footer-pill:hover{background:rgba(40,54,72,0.95);color:#eaf4fb}
+#${STAGE_ID} .sigma-footer-pill:focus-visible{outline:2px solid rgba(143,232,246,0.8);outline-offset:2px}
+#${STAGE_ID} .sigma-footer-pill[hidden]{display:none}
+#${STAGE_ID} .sigma-footer-pill:disabled{opacity:.45;cursor:default}
+#${STAGE_ID} .sigma-counts-toggle[aria-expanded="true"]{background:rgba(143,232,246,0.18);color:#c3f2fb}
+#${STAGE_ID} .sigma-hub-groups__btn{color:#ffb454}
+#${STAGE_ID} .sigma-island__btn{color:#8fe8f6}
 /* --------------------------------------------------------------------------
    The page's own chrome, stood down while Sigma is rendering.
 
@@ -1115,12 +1133,11 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
     same reason; the band card carries the full island sentence on a phone.
   */
   #${STAGE_ID} .sigma-footer .sigma-hint{font-size:12px}
-  #${STAGE_ID} .sigma-footer .sigma-hint:not(.sigma-hint--intro){display:none}
-  #${STAGE_ID} .sigma-footer .sigma-context,
-  #${STAGE_ID} .sigma-footer .sigma-frontier,
-  #${STAGE_ID} .sigma-other-groups__text,
-  #${STAGE_ID} .sigma-hub-groups__text,
-  #${STAGE_ID} .sigma-island__text{display:none}
+  #${STAGE_ID} .sigma-footer-pills{gap:4px}
+  #${STAGE_ID} .sigma-footer-pill{padding:8px}
+  /* graph-footer-pills-v1: the count sentences are not phone-hidden any
+     more -- they live in the collapsed Counts panel, so opening it on a
+     phone shows the exact same numbers a desktop sees. */
 }
 `;
 
@@ -1272,49 +1289,49 @@ function buildStage(doc, mount) {
       </div>
     </div>
     <div class="sigma-footer">
-      <!-- HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the day's story,
-           quiet and gold in the footer above the intro line. Shown by the
-           boot path only when today's pick carries a highlight story; the
-           Aaron chip rides alongside the story and never renders alone.
-           Hidden by default. Headline is set via textContent
-           by renderOpeningStrip in graph/index.html — feed text never
-           becomes HTML. -->
+      <!-- Aaron's introduction, only while centred on his node. The generic
+           explore line lives in the Counts panel below. -->
+      <p class="sigma-hint" hidden></p>
+      <!-- COUNTS (graph-footer-pills-v1): every count sentence, exact copy
+           and real numbers, hideable and collapsed by default at every
+           viewport. The choice is remembered in localStorage. -->
+      <div class="sigma-counts" id="sigma-counts" hidden>
+        <p class="sigma-counts__explore">${EXPLORE_COPY}</p>
+        <p class="sigma-context" aria-live="polite"></p>
+        <span class="sigma-frontier"></span>
+        <p class="sigma-island" hidden>
+          <span class="sigma-island__text">An island in the universe — no threads to other bands yet. This is the whole constellation.</span>
+        </p>
+        <p class="sigma-hub-groups" hidden>
+          <span class="sigma-hub-groups__text"></span>
+        </p>
+        <p class="sigma-other-groups" hidden>
+          <span class="sigma-other-groups__text"></span>
+        </p>
+      </div>
+      <!-- HIGHLIGHT LINK (graph-footer-pills-v1, Aaron: "just a hyper link
+           would be even cleaner"): the day's Blabbermouth story as one quiet
+           gold hyperlink above the pills -- pills are nav moves only.
+           Story-gated exactly as before; the Aaron chip rides alongside
+           and never renders alone. Headline set via textContent by
+           renderOpeningStrip in graph/index.html. -->
       <div class="opening-strip" id="opening-strip" hidden>
-        <span class="opening-strip-label" id="opening-strip-label" hidden>Blabbermouth article here:</span>
-        <span id="opening-strip-headline"></span>
-        <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth</a>
+        <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="opening-strip-label" id="opening-strip-label" hidden>Blabbermouth article here:</span> <span id="opening-strip-headline"></span></a>
         <a class="opening-aaron-chip" id="opening-aaron-chip" href="/graph?anchor=Aaron%20McRae" hidden>Aaron McRae</a>
       </div>
-      <!-- The introduction reads BEFORE the numbers. A visitor who has just been
-           dropped on a stranger's node needs to know why before being told how
-           many degrees out it is. -->
-      <p class="sigma-hint">${EXPLORE_COPY}</p>
-      <p class="sigma-context" aria-live="polite"></p>
-      <span class="sigma-frontier"></span>
-      <!-- Island disclosure: updateChrome() unhides this row only when the
-           anchor band's whole component is on screen and holds no second
-           band. The sentence is desktop narration (hidden on phones, like
-           the other footer sentences); the button is an action and stays. -->
-      <p class="sigma-island" hidden>
-        <span class="sigma-island__text">An island in the universe — no threads to other bands yet. This is the whole constellation.</span>
-        <button type="button" class="sigma-island__btn">Know a connection? Add it</button>
-      </p>
-      <!-- FOOTER ORDER: hub member groups cycle IN PLACE on this
-           anchor view (one tap, no navigation, no new page). This row is
-           NOT the disconnected-components "Show next group" row below: it
-           pages the anchor's own ordered neighbors (group 1 = founders and
-           famous-times members first). Hidden unless >1 hub group exists.
-           It renders ABOVE that row: in-view navigation comes first. -->
-      <p class="sigma-hub-groups" hidden>
-        <span class="sigma-hub-groups__text"></span>
-        <button type="button" class="sigma-hub-groups__btn"></button>
-      </p>
-      <p class="sigma-other-groups" hidden>
-        <span class="sigma-other-groups__text"></span>
-        <button type="button" class="sigma-other-groups__btn"></button>
-      </p>
-      <!-- Legal, one carriage return below the group jump: the graph stage
-           captures scroll for zoom, so this footer is the bottom of the page. -->
+      <!-- The main nav: small pills, only the moves this state actually
+           offers -- no dead pills. Short labels fit one row at 360px; the
+           full names stay in the aria-labels. -->
+      <div class="sigma-footer-pills">
+        <button type="button" class="sigma-footer-pill sigma-expand-pill" hidden
+                aria-label="Expand — push the horizon out one degree and pull in the bands just beyond this view">Expand</button>
+        <button type="button" class="sigma-footer-pill sigma-hub-groups__btn" hidden></button>
+        <button type="button" class="sigma-footer-pill sigma-island__btn" hidden
+                aria-label="Know a connection? Add it">Add it</button>
+        <button type="button" class="sigma-footer-pill sigma-other-groups__btn" hidden></button>
+        <button type="button" class="sigma-footer-pill sigma-counts-toggle"
+                aria-expanded="false" aria-controls="sigma-counts">Counts &#9662;</button>
+      </div>
       <p class="sigma-legal"><a href="/privacy.html">Privacy</a><span aria-hidden="true"> &middot; </span><a href="/terms.html">Terms</a><span aria-hidden="true"> &middot; </span><button type="button" class="sigma-howto-link">How to explore</button></p>
     </div>
   `;
@@ -1642,6 +1659,43 @@ export function initSigmaExplorer({
   const hubGroupsEl = stage.querySelector('.sigma-hub-groups');
   const hubGroupsTextEl = stage.querySelector('.sigma-hub-groups__text');
   const hubGroupsBtn = stage.querySelector('.sigma-hub-groups__btn');
+  const countsEl = stage.querySelector('.sigma-counts');
+  const countsToggle = stage.querySelector('.sigma-counts-toggle');
+  // Counts panel: collapsed by default, the visitor's choice remembered.
+  // persist=false is for messages that must be seen (retry, search miss):
+  // the panel opens for the moment without rewriting their preference.
+  function setCountsOpen(open, persist = true) {
+    if (!countsEl || !countsToggle) return;
+    countsEl.hidden = !open;
+    countsToggle.setAttribute('aria-expanded', String(Boolean(open)));
+    countsToggle.innerHTML = open ? 'Counts &#9652;' : 'Counts &#9662;';
+    if (persist) {
+      try { window.localStorage.setItem('rbft:graph-counts-open', open ? '1' : '0'); } catch (e) { /* private mode */ }
+    }
+    updateLabelBlocking();
+  }
+  if (countsToggle) {
+    let remembered = null;
+    try { remembered = window.localStorage.getItem('rbft:graph-counts-open'); } catch (e) { /* private mode */ }
+    if (remembered === '1' && countsEl) {
+      countsEl.hidden = false;
+      countsToggle.setAttribute('aria-expanded', 'true');
+      countsToggle.innerHTML = 'Counts &#9652;';
+    }
+    countsToggle.addEventListener('click', () => setCountsOpen(countsEl.hidden));
+  }
+  // Whether a scene/genre/recent filter is narrowing the tree -- read from
+  // the page, same rule as syncFilterState(), so the two cannot drift.
+  function graphFiltersActive() {
+    const recentChip = doc.querySelector('.tool-chip[data-action="recent"]');
+    const scene = doc.querySelector('#scene-filter');
+    const genre = doc.querySelector('#genre-filter');
+    return Boolean(
+      (recentChip && recentChip.getAttribute('aria-pressed') === 'true') ||
+      (scene && scene.value && scene.value !== 'all') ||
+      (genre && genre.value && genre.value !== 'all')
+    );
+  }
   // The page's Add / Share / Feedback panels live INSIDE the toolbar that stands
   // down for the Sigma chrome, so hiding the toolbar hid the panels too and the
   // new pills opened nothing. They are moved onto the stage for the duration and
@@ -1691,7 +1745,7 @@ export function initSigmaExplorer({
     [...stage.querySelectorAll('.sigma-action')].map(el => [el.dataset.key, el])
   );
   const tip = stage.querySelector(`#${TIP_ID}`);
-  const expandBtn = actionButtons.get('expand');
+  const expandBtn = stage.querySelector('.sigma-expand-pill');
   const form = stage.querySelector('.sigma-prompt form');
   const input = stage.querySelector('.sigma-prompt input');
   const suggestBox = stage.querySelector('#sigma-search-suggest');
@@ -2513,6 +2567,7 @@ export function initSigmaExplorer({
       truncated: view.truncated,
     });
     if (islandEl) islandEl.hidden = !currentIsland;
+    if (islandBtn) islandBtn.hidden = !currentIsland;
     stage.dispatchEvent(new CustomEvent('rbft:sigma-island', {
       bubbles: true,
       detail: { anchorId: state.anchorId, island: currentIsland },
@@ -2523,6 +2578,9 @@ export function initSigmaExplorer({
     // the disclosure (see expand()) instead of sitting dead.
     expandBtn.disabled = !remaining && !currentIsland;
     expandBtn.setAttribute('aria-disabled', String(!remaining && !currentIsland));
+    // No dead pills: Expand only when there is a frontier, or on an island
+    // where it answers with the disclosure.
+    expandBtn.hidden = !remaining && !currentIsland;
 
     // "Expand" only ever finds more of the anchor's own component. A filtered
     // scene can leave other bands with no shared members with it at all --
@@ -2553,11 +2611,16 @@ export function initSigmaExplorer({
           `${grouped.otherNodeCount} more ${grouped.otherNodeCount === 1 ? 'node' : 'nodes'} in ` +
           `${grouped.otherGroupCount} separate ${grouped.otherGroupCount === 1 ? 'group' : 'groups'} — ` +
           `no shared members with what's on screen.`;
-        otherGroupsBtn.textContent = grouped.otherGroupCount === 1 ? 'Show that group' : 'Show next group';
+        otherGroupsBtn.textContent = grouped.otherGroupCount === 1 ? 'That group' : 'Next group';
+        otherGroupsBtn.setAttribute('aria-label', grouped.otherGroupCount === 1 ? 'Show that group' : 'Show next group');
+        // The jump pill is for islands and filtered scenes only; the count
+        // sentence stays in Counts either way.
+        otherGroupsBtn.hidden = !(currentIsland || graphFiltersActive());
         otherGroupsEl.hidden = false;
       } else {
         state.nextGroupAnchor = null;
         otherGroupsEl.hidden = true;
+        otherGroupsBtn.hidden = true;
       }
     } else {
     const currentComponent = components.find(ids => ids.includes(state.anchorId));
@@ -2585,11 +2648,14 @@ export function initSigmaExplorer({
         `${otherNodeCount} more ${otherNodeCount === 1 ? 'node' : 'nodes'} in ` +
         `${otherGroupCount} separate ${otherGroupCount === 1 ? 'group' : 'groups'} — ` +
         `no shared members with what's on screen.`;
-      otherGroupsBtn.textContent = otherGroupCount === 1 ? 'Show that group' : 'Show next group';
+      otherGroupsBtn.textContent = otherGroupCount === 1 ? 'That group' : 'Next group';
+      otherGroupsBtn.setAttribute('aria-label', otherGroupCount === 1 ? 'Show that group' : 'Show next group');
+      otherGroupsBtn.hidden = !(currentIsland || graphFiltersActive());
       otherGroupsEl.hidden = false;
     } else {
       state.nextGroupAnchor = null;
       otherGroupsEl.hidden = true;
+      otherGroupsBtn.hidden = true;
     }
     } // end non-governor other-groups branch
 
@@ -2610,7 +2676,8 @@ export function initSigmaExplorer({
     // which is the other way to end up on his node.
     if (hintEl) {
       const onHomeStar = Boolean(homeStarId) && homeStarId === state.anchorId;
-      hintEl.innerHTML = onHomeStar ? introCopy(homeStarId) : EXPLORE_COPY;
+      hintEl.innerHTML = onHomeStar ? introCopy(homeStarId) : '';
+      hintEl.hidden = !onHomeStar;
       // The class is what lets the phone keep the introduction and drop the
       // generic commentary. Both live in this one element, so without a marker
       // CSS cannot tell "Hey, I'm Aaron" from "You are viewing one region of a
@@ -2964,6 +3031,7 @@ export function initSigmaExplorer({
       // band, and two copies of the same sentence on one screen read as a fault.
       contextEl.innerHTML =
         `No match for <strong>${escapeHtml(rawQuery)}</strong> in the tree yet.`;
+      setCountsOpen(true, false);
       stage.dispatchEvent(
         new CustomEvent('rbft:sigma-search-miss', { bubbles: true, detail: { query: rawQuery } })
       );
@@ -2992,6 +3060,7 @@ export function initSigmaExplorer({
   // sentence that explains why nothing else happened.
   function pulseIsland() {
     if (!islandEl || islandEl.hidden) return;
+    setCountsOpen(true, false);
     islandEl.classList.add('sigma-island--pulse');
     window.setTimeout(() => islandEl.classList.remove('sigma-island--pulse'), 1600);
   }
@@ -3049,6 +3118,7 @@ export function initSigmaExplorer({
     const kind = governorFailureKind(status == null ? null : status);
     contextEl.textContent = governorRetryMessage(kind);
     frontierEl.textContent = 'Tap the constellation to retry.';
+    setCountsOpen(true, false);
     expandBtn.disabled = true;
     expandBtn.setAttribute('aria-disabled', 'true');
   }
@@ -3328,6 +3398,7 @@ export function initSigmaExplorer({
       results = data && Array.isArray(data.results) ? data.results : [];
     } catch (e) {
       contextEl.innerHTML = 'Search is unavailable right now — try again in a moment.';
+      setCountsOpen(true, false);
       hideSuggestions();
       return { ok: false, reason: 'search-unavailable' };
     }
@@ -3341,6 +3412,7 @@ export function initSigmaExplorer({
     if (!match) {
       contextEl.innerHTML =
         `No match for <strong>${escapeHtml(rawQuery)}</strong> in the tree yet.`;
+      setCountsOpen(true, false);
       stage.dispatchEvent(
         new CustomEvent('rbft:sigma-search-miss', { bubbles: true, detail: { query: rawQuery } })
       );
@@ -4114,6 +4186,7 @@ export function initSigmaExplorer({
     const info = state.hubGroupInfo;
     if (!hubGroupsEl || !info || !info.groupCount || info.groupCount <= 1) {
       if (hubGroupsEl) hubGroupsEl.hidden = true;
+      if (hubGroupsBtn) hubGroupsBtn.hidden = true;
       return;
     }
     const cap = info.cap || NEIGHBORHOOD_BUDGET.HUB_SATELLITE_CAP;
@@ -4122,9 +4195,11 @@ export function initSigmaExplorer({
     hubGroupsTextEl.textContent =
       `Members ${start}–${end} of ${info.total} for ${state.anchorId} — ` +
       `group ${info.group + 1} of ${info.groupCount}.`;
-    hubGroupsBtn.textContent = info.group + 1 >= info.groupCount
+    hubGroupsBtn.textContent = `Members ${info.group + 1}/${info.groupCount}`;
+    hubGroupsBtn.setAttribute('aria-label', info.group + 1 >= info.groupCount
       ? 'Back to first members'
-      : 'Show next members';
+      : 'Show next members');
+    hubGroupsBtn.hidden = false;
     hubGroupsEl.hidden = false;
   }
 
@@ -4150,6 +4225,7 @@ export function initSigmaExplorer({
   }
 
   hubGroupsBtn.addEventListener('click', () => { cycleHubGroup(); });
+  if (expandBtn) expandBtn.addEventListener('click', () => { expand(); });
 
   // The island row's "Know a connection? Add it": the edit flow lives in
   // the page (the same popover the band card's pencil opens), so the stage
@@ -4266,6 +4342,7 @@ export function initSigmaExplorer({
       if (filtersActive) {
         contextEl.textContent = 'Scene, genre and Recently-added need the full graph, ' +
           'which governor mode does not download. Clear the filters to keep exploring this constellation.';
+        setCountsOpen(true, false);
       }
       return true;
     }
@@ -4275,6 +4352,8 @@ export function initSigmaExplorer({
       contextEl.textContent = 'No bands match these filters.';
       frontierEl.textContent = '';
       otherGroupsEl.hidden = true;
+      otherGroupsBtn.hidden = true;
+      setCountsOpen(true, false);
       viewGraph.clear();
       renderer.refresh();
       state.view = { nodes: [], links: [], frontier: [], depths: new Map() };
