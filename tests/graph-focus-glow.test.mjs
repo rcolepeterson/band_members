@@ -31,9 +31,9 @@ test('popover copy covers the nav moves in short sentences', () => {
   assert.match(INDEX_HTML, /Threads light up gold for bands, blue for members\./);
   assert.match(INDEX_HTML, /Long-press a node to travel to its constellation\./);
   assert.match(INDEX_HTML, /Tap empty space to release the glow and close the card\./);
-  assert.match(INDEX_HTML, /Show next members: more of this band's members, without leaving this view\./);
+  assert.match(INDEX_HTML, /Members: more of this band's members, without leaving this view\./);
   assert.match(INDEX_HTML, /Expand: go one degree deeper\./);
-  assert.match(INDEX_HTML, /Show next group: jump to another part of the graph\./);
+  assert.match(INDEX_HTML, /Next group: jump to another part of the graph\./);
 });
 
 test('popover text stays at or above the 12px legibility floor', () => {

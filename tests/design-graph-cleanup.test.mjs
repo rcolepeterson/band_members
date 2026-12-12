@@ -102,7 +102,8 @@ test('footer: quiet 13px gold strip, story gate and approved copy preserved', ()
   assert.match(strip, /color: #ffb454;/);
   assert.match(strip, /justify-content: center;/);
   assert.match(strip, /text-align: center;/);
-  assert.match(strip, /margin: 0 0 16px;/, '16px + the 8px footer gap = 24px group space');
+  assert.match(strip, /margin: 0;/, 'graph-footer-pills-v1: one quiet link line above the pills');
+  assert.match(strip, /flex-wrap: nowrap;/);
   assert.doesNotMatch(strip, /background|border(?!-box)/, 'no pill or box around the strip');
   assert.match(EXPLORER, />Blabbermouth article here:<\/span>/, 'exact strip label');
   // The story gate: only a highlight pick carrying a story shows it.

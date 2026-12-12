@@ -156,10 +156,10 @@ test('the discovery prompt and larger-universe copy are present', () => {
   // Expand moved from a lone bottom-right button ("Expand this constellation")
   // into the shortcut row, where a one-word label carries the sentence in its
   // popover instead of in the label itself.
-  const expand = STAGE_ACTIONS().find(item => item.key === 'expand');
-  assert.ok(expand, 'the shortcut row must include an expand action');
-  assert.equal(expand.label, 'Expand');
-  assert.match(expand.detail, /horizon|beyond/i);
+  // graph-footer-pills-v1: Expand is a footer pill only, out of the burger.
+  assert.ok(!STAGE_ACTIONS().find(item => item.key === 'expand'));
+  assert.match(EXPLORER, /sigma-expand-pill/);
+  assert.match(EXPLORER, /Expand — push the horizon out one degree/);
 });
 
 /** Parses the STAGE_ACTIONS table out of the module source. */
@@ -186,7 +186,7 @@ test('every shortcut pill has a one-word label and a sentence explaining it', ()
     actions.map(item => item.key),
     // No Sign-in pill: the page's account strip in the site header is kept as
     // the single entry point, top-right where a search homepage puts the avatar.
-    ['game', 'expand', 'reset', 'filter', 'add', 'share', 'feedback'],
+    ['game', 'reset', 'filter', 'add', 'share', 'feedback'],
   );
   actions.forEach(({ key, label, detail }) => {
     // A pill only fits a short label; two words at most ("Sign in").
@@ -1441,7 +1441,8 @@ test('the introduction gives way to the generic explainer once you travel', () =
   // Reset -- the other way to end up back on his node.
   const chrome = EXPLORER.slice(EXPLORER.indexOf('function updateChrome()'), EXPLORER.indexOf('// -- camera'));
   assert.match(chrome, /const onHomeStar = Boolean\(homeStarId\) && homeStarId === state\.anchorId;/);
-  assert.match(chrome, /hintEl\.innerHTML = onHomeStar \? introCopy\(homeStarId\) : EXPLORE_COPY;/);
+  assert.match(chrome, /hintEl\.innerHTML = onHomeStar \? introCopy\(homeStarId\) : '';/);
+  assert.match(EXPLORER, /sigma-counts__explore.*EXPLORE_COPY/);
 });
 
 test('the introduction reads before the node count', () => {

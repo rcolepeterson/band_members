@@ -67,9 +67,9 @@ test('copy, key, and behavior unchanged; Wander retargeted to its group', () => 
     'Short press a node to light up its threads and open its card. Threads light up gold for bands, blue for members.',
     'Long-press a node to travel to its constellation.',
     'Tap empty space to release the glow and close the card.',
-    "Show next members: more of this band's members, without leaving this view.",
+    "Members: more of this band's members, without leaving this view.",
     'Expand: go one degree deeper.',
-    'Show next group: jump to another part of the graph.',
+    'Next group: jump to another part of the graph.',
     "Don't show this again",
   ]) assert.ok(INDEX.includes(line), `copy kept: ${line}`);
   assert.match(INDEX, /const KEY = 'sdr-graph-howto-seen'/);

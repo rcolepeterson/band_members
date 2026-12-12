@@ -246,3 +246,15 @@ test('writeHighlightList with zero accepted items writes nothing', async () => {
   assert.equal(result.count, 0);
   assert.deepEqual(store.data.get('daily-highlight-2026-12-08'), before);
 });
+
+
+test('readHighlightList falls back up to 3 days, never clears, respects explicit clear', async () => {
+  const store = mockStore({ [highlightKeyFor('2026-12-09')]: [GOOD] });
+  assert.deepEqual(await readHighlightList(store, '2026-12-12'), [GOOD], '3 days back');
+  assert.equal(await readHighlightList(store, '2026-12-13'), null, 'not 4');
+  assert.deepEqual(store.data.get(highlightKeyFor('2026-12-09')), [GOOD], 'read wrote/cleared nothing');
+  const cleared = mockStore({ [highlightKeyFor('2026-12-12')]: [], [highlightKeyFor('2026-12-11')]: [GOOD] });
+  assert.equal(await readHighlightList(cleared, '2026-12-12'), null, 'explicit clear respected that day');
+  const month = mockStore({ [highlightKeyFor('2026-11-30')]: [GOOD] });
+  assert.deepEqual(await readHighlightList(month, '2026-12-01'), [GOOD], 'month boundary');
+});
