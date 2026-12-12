@@ -870,10 +870,15 @@ const STAGE_CSS = `
   background:rgba(9,12,18,0.97);color:#dce9f3;font-size:13px;line-height:1.4;
   box-shadow:0 10px 30px rgba(3,6,10,0.7);pointer-events:none}
 #${STAGE_ID} .sigma-tip[hidden]{display:none}
-/* The running commentary sits at the bottom, out of the hero's way. */
+/* The running commentary sits at the bottom, out of the hero's way.
+   Border cleanup (2026-12-11): 8px between the narration rows, and the
+   strip / legal lines carry 16px more each (see .opening-strip in
+   graph/index.html and .sigma-legal below) so the groups sit 24px
+   apart -- space only, no pill, box or divider anywhere in the footer.
+   Copy, order, the story gate and every hidden state are untouched. */
 #${STAGE_ID} .sigma-footer{position:absolute;left:50%;bottom:clamp(14px,2.4vh,26px);
   transform:translateX(-50%);width:min(620px,92vw);display:flex;flex-direction:column;
-  align-items:center;gap:4px;text-align:center;z-index:4}
+  align-items:center;gap:8px;text-align:center;z-index:4}
 #${STAGE_ID} .sigma-prompt{width:100%;display:flex;flex-direction:column;gap:10px}
 /* The form IS the pill at every viewport: one bordered control with four
    zones (logo, field, search, menu), not separate pills in a row.
@@ -885,7 +890,9 @@ const STAGE_CSS = `
   position:relative;
   height:clamp(44px,5.4vw,58px);box-sizing:border-box;
   margin:0;padding:0 4px;
-  border-radius:999px;border:1px solid rgba(143,232,246,0.38);
+  /* An input, so the border stays -- .5 cyan measures ~4.1:1 on this
+     fill, over the 3:1 floor (the old .38 sat just under it). */
+  border-radius:999px;border:1px solid rgba(143,232,246,0.5);
   background:rgba(10,14,20,0.86);box-shadow:0 8px 28px rgba(4,7,12,0.55);
   backdrop-filter:blur(6px);
   transition:border-color 140ms ease, box-shadow 140ms ease}
@@ -982,8 +989,9 @@ const STAGE_CSS = `
    visitor is looking at are visibly the same thing. */
 #${STAGE_ID} .sigma-intro__hello{color:#ffc978;font-weight:500}
 #${STAGE_ID} .sigma-footer .sigma-frontier{font-size:12px;color:#8b98a8}
-/* Legal line: one carriage return below the group jump, quiet like the rest. */
-#${STAGE_ID} .sigma-footer .sigma-legal{margin:6px 0 0;font-size:12px;color:#8b98a8}
+/* Legal line: a 24px group space below the group jump (16px + the
+   footer's 8px gap), quiet like the rest. */
+#${STAGE_ID} .sigma-footer .sigma-legal{margin:16px 0 0;font-size:12px;color:#8b98a8}
 #${STAGE_ID} .sigma-footer .sigma-legal a{color:#9fb0c2;text-decoration:none}
 #${STAGE_ID} .sigma-footer .sigma-legal a:hover{color:#d6e4f2;text-decoration:underline}
 #${STAGE_ID} .sigma-footer .sigma-howto-link{background:none;border:0;padding:0;font:inherit;font-size:12px;color:#9fb0c2;text-decoration:none;cursor:pointer}

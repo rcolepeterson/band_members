@@ -1128,6 +1128,27 @@ function initGameUI() {
         .sd-pop,.game-daily-option.is-bad,.sd-modal-card,.sd-board .game-daily-options.is-asking .game-daily-option{animation:none}
         .sd-toast{transition:none}
       }
+      /* design-border-cleanup-v1 games: background shifts, 7% row lines,
+         borders only for selection/focus/state/inputs. Chain pills and
+         traffic-light state colors keep their edges and colors; the
+         Practice banner keeps its amber state border; the board/results
+         keep their tighter noscroll-fit spacing. Solo reuses this board. */
+      .game-challenge-line{border-color:transparent;background:rgba(255,180,84,.10)}
+      .game-daily-option{border-color:transparent;background:rgba(255,255,255,.06)}
+      .game-daily-option:hover:not(.is-good):not(.is-ok):not(.is-bad){border-color:transparent;background:rgba(255,255,255,.10)}
+      .game-daily-share,.game-credit-sheet,.game-daily-postmortem{border:0;background:rgba(255,255,255,.05)}
+      .game-daily-archive-row{border-bottom:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+      .sd-icon{border-color:transparent;background:rgba(255,255,255,.06)}
+      .sd-drawers{border-top:1px solid rgba(255,255,255,.07)}
+      .sd-modal-card{border:0;background:#0e1521}
+      .sd-howto-ex{border-top:1px solid rgba(255,255,255,.07);border-bottom:0}
+      .sd-secondary{border-color:transparent;background:rgba(255,255,255,.06)}
+      .sd-mode{border-color:transparent;background:rgba(255,255,255,.05)}
+      .sd-mode:hover:not(:disabled){border-color:transparent;background:rgba(255,255,255,.09)}
+      .sd-mode[aria-current]{border-color:var(--color-primary);background:rgba(143,232,246,.08)}
+      .sd-remind-form input{border-color:rgba(225,244,255,.55)}
+      .sd-stat strong,.sd-dist-bar,.sd-dist-label,.sd-countdown{font-variant-numeric:tabular-nums}
+      .sd-reveal-label,.sd-goal-label{letter-spacing:.08em}
     `;
     document.head.appendChild(st);
   }
@@ -3655,6 +3676,9 @@ function initGameUI() {
       .game-invite-link-label{display:block;font-size:.78rem;color:#999;margin-bottom:8px}
       .game-invite-link{display:block;width:100%;margin-top:4px;padding:8px;font-size:.82rem;background:#0d0d0d;border:1px solid #2a2a2a;border-radius:8px; corner-shape: squircle;color:#eee}
       .game-invite-dialog-card .game-result-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+      /* design-border-cleanup-v1 games */
+      .game-invite-dialog-card{border:0;background:#0e1521}
+      .game-invite-link{border-color:rgba(225,244,255,.55)}
     `;
     document.head.appendChild(st);
   }

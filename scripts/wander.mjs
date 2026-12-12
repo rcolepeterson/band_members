@@ -160,7 +160,7 @@ export function parseWanderParam(search) {
 // styling and its existing seen behaviour (shows on arrival until
 // "Don't show this again"; reopenable from the footer link). Copy is
 // pinned by tests. Two lines (Aaron, 2026-12-04 finalize): the pill has
-// no visible text — it is the saucer with a count in the disc — so the
+// no visible text — it is the saucer with a count beside it — so the
 // directions name what the user sees, and state that recording is
 // already on (no start button, no account).
 export const WANDER_HOWTO_COPY = [
@@ -313,35 +313,27 @@ function initWander() {
   // v4 landed it outside the search pill — "SO close"). The form's
   // other zones are untouched, so the magnifier stays immediately
   // after the typed text. The button is the saucer with the trail
-  // count INSIDE its disc (Aaron's own artwork, 2026-12-03: wide flat
-  // saucer, dome on top, the number centered in the disc below the
-  // dome). The UFO itself: Aaron, 2026-12-03: "we are traveling the
+  // count to its RIGHT (border cleanup, 2026-12-11, Aaron's Dec 9
+  // direction: smaller icon, empty disc, number beside it -- it sat
+  // inside the disc from 2026-12-03 until this change). The UFO
+  // itself: Aaron, 2026-12-03: "we are traveling the
   // stars" — dome + disc, no surrounding circle, silver like the
   // snowflake brand mark (the .wander-pill-icon color in the page CSS
   // matches .sigma-brand-mark's #e8eef6).
   // The saucer is Aaron's OWN Corel vector, dropped in verbatim
-  // (2026-12-03: "no redraw") — his path, his proportions, his line
-  // weight (stroke-width 10 in his units, 0.64x his snowflake's
-  // 15.62), viewBox cropped to the saucer's bounding box in his
-  // original units (disc 537.12 wide = 1.258x his bar's 426.86
-  // height). The page CSS sizes it at that same proportion of the
-  // live bar. The count is an SVG <text> in the disc (class
-  // wander-pill-count, so renderPill() finds it the same way it
-  // found the old span), centered at the disc's optical center in
-  // his units; his disc is wide enough for 1-, 2- and 3-digit
-  // counts at that size. The count's y is the alphabetic baseline
-  // anchor: y=1024 is where Aaron drew the digit's ink center (the
-  // disc's optical center, ~10 units above its geometric center
-  // 1034), and dy="0.375em" drops the baseline by half the cap
-  // height so the INK centers there on any font. (v10 used
-  // dominant-baseline="central", whose landing spot drifts with
-  // each font's x-height — on Aaron's phone the digit read low,
-  // 2026-12-03. Alphabetic + dy is font-robust: cap heights run
-  // 0.71-0.75em across sans fonts, so the ink center holds within
-  // ~2 units of 1024 everywhere.)
+  // (2026-12-03: "no redraw") -- his path, byte-identical to the live
+  // one and to the Dec 11 preview extraction, viewBox cropped to the
+  // saucer's bounding box in his original units. The ONE change at
+  // 30px is stroke weight: his drawn 10 units lands near half a pixel
+  // at this size, so the small icon uses 20 (disclosed in the approved
+  // preview; the path itself is unchanged). The count is a plain span
+  // after the SVG (class wander-pill-count, so renderPill() finds it
+  // the same way it always did); two digits simply widen the button
+  // and the search input -- the form's only flexible zone -- gives up
+  // the room. Trail cap is 50, so two digits is the widest it gets.
   // The how-to card names it for sighted users; the aria-label
   // carries the name for everyone else.
-  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="4593.63 844.52 549.12 278.6" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4984.13 950.94c108.41,12.91 185.54,41.54 138.58,78.65 -35.98,28.43 -102.06,22.77 -129.94,46.64 -51.59,44.19 -147.19,51.56 -208.78,26.95 -23.61,-9.44 -40.37,-32.48 -56.69,-37.5 -35.76,-11 -113.39,-12.29 -127.67,-56.98 10.41,-33.04 73.64,-52.26 153.28,-60.5 8.89,-45.48 73.54,-96.8 111.53,-97.67 34.04,-0.77 103.14,40.95 119.67,100.39z"/><text class="wander-pill-count" x="4868" y="1024" dy="0.375em" text-anchor="middle" font-size="97" fill="currentColor" stroke="none"></text></svg>';
+  const WANDER_PILL_ICON = '<svg class="wander-pill-icon" viewBox="4593.63 844.52 549.12 278.6" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4984.13 950.94c108.41,12.91 185.54,41.54 138.58,78.65 -35.98,28.43 -102.06,22.77 -129.94,46.64 -51.59,44.19 -147.19,51.56 -208.78,26.95 -23.61,-9.44 -40.37,-32.48 -56.69,-37.5 -35.76,-11 -113.39,-12.29 -127.67,-56.98 10.41,-33.04 73.64,-52.26 153.28,-60.5 8.89,-45.48 73.54,-96.8 111.53,-97.67 34.04,-0.77 103.14,40.95 119.67,100.39z"/></svg><span class="wander-pill-count"></span>';
 
   function renderPill() {
     if (!pillEl) return;
