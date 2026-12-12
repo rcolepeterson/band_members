@@ -606,7 +606,7 @@ test('opening pick: the local boot resolves the pick before the master publishes
   assert.match(localBoot, /window\.RBFT_OPENING_ANCHOR = openingPick\.anchor;/);
 });
 
-test('article strip: markup lives in the Sigma footer, above the intro line, hidden by default', () => {
+test('article strip: markup lives in the Sigma footer under the pills, hidden by default', () => {
   // HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip moved out of
   // the panel (above the stage) and into the Sigma footer template, first
   // child of .sigma-footer, directly above the "You are viewing..." line.
@@ -614,32 +614,28 @@ test('article strip: markup lives in the Sigma footer, above the intro line, hid
   const stripAt = EXPLORER.indexOf('id="opening-strip"', footerAt);
   const hintAt = EXPLORER.indexOf('sigma-hint', footerAt);
   const pillsAt = EXPLORER.indexOf('sigma-footer-pills', footerAt);
-  assert.ok(footerAt >= 0 && hintAt > footerAt && stripAt > hintAt && pillsAt > stripAt, 'quiet news link sits above the pill row');
+  assert.ok(footerAt >= 0 && hintAt > footerAt && pillsAt > hintAt && stripAt > pillsAt, 'pills first, quiet news link under them');
   assert.doesNotMatch(INDEX_HTML, /<div class="opening-strip" id="opening-strip" hidden>/, 'strip no longer sits in the panel above the stage');
   assert.match(EXPLORER, /<div class="opening-strip" id="opening-strip" hidden>/);
-  assert.match(EXPLORER, /<span class="opening-strip-label" id="opening-strip-label" hidden>Blabbermouth article here:<\/span>/);
-  assert.match(EXPLORER, /<span id="opening-strip-headline"><\/span>/);
-  assert.match(EXPLORER, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="opening-strip-label"/);
+  assert.match(EXPLORER, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Blabbermouth news<\/a>/);
+  assert.doesNotMatch(EXPLORER, /opening-strip-headline/);
 });
 
-test('article strip: the Aaron chip links to his constellation and is hidden by default', () => {
-  assert.match(EXPLORER, /<a class="opening-aaron-chip" id="opening-aaron-chip" href="\/graph\?anchor=Aaron%20McRae" hidden>Aaron McRae<\/a>/);
+test('article strip: no Aaron chip/link in the footer (removed 2026-12-12)', () => {
+  assert.doesNotMatch(EXPLORER, /opening-aaron-chip/);
+  assert.doesNotMatch(INDEX_HTML, /opening-aaron-chip/);
 });
 
-test('article strip: renderOpeningStrip shows the strip only with a story, never a lone chip', () => {
+test('article strip: renderOpeningStrip shows the strip only with a story, story-gated', () => {
   assert.match(INDEX_HTML, /function renderOpeningStrip\(pick\)/);
   assert.match(INDEX_HTML, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);
   // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip is the
   // article strip — no story, no strip. A daily pick carries an anchor
-  // but no story, so the whole strip (chip included) stays hidden.
+  // but no story, so the whole strip stays hidden.
   assert.match(INDEX_HTML, /if \(!story\) \{/);
   assert.match(INDEX_HTML, /strip\.hidden = true;/);
-  assert.match(INDEX_HTML, /if \(chip\) chip\.hidden = true;/);
-  assert.match(INDEX_HTML, /if \(chip\) chip\.hidden = false;/);
-  assert.match(INDEX_HTML, /headline\.textContent = story\.headline;/);
+  assert.match(INDEX_HTML, /link\.title = story\.headline;/);
   assert.match(INDEX_HTML, /link\.href = story\.articleUrl;/);
-  // The old lone-chip rule is gone: the chip no longer keys off the
-  // pick having an anchor.
   assert.doesNotMatch(INDEX_HTML, /const showChip = Boolean\(pick && pick\.anchor\);/);
   assert.doesNotMatch(INDEX_HTML, /chip\.hidden = !showChip/);
   // The strip element only exists once the stage is built, but this runs
@@ -666,11 +662,6 @@ test('article strip: quiet gold footer styling at 13px (above the 12px legibilit
   assert.match(INDEX_HTML, /\.opening-strip \{\s*[^}]*color: #ffb454;/);
   assert.match(EXPLORER, /\.sigma-hub-groups__btn\{[^}]*color:#ffb454;/);
   assert.match(INDEX_HTML, /\.opening-strip\[hidden\] \{ display: none; \}/);
-  // The chip is un-pilled: plain gold link text, no border, background,
-  // or pushed-right margin.
-  assert.match(INDEX_HTML, /\.opening-strip \.opening-aaron-chip \{[^}]*border: 0;[^}]*background: none;/);
-  assert.match(INDEX_HTML, /\.opening-strip \.opening-aaron-chip \{[^}]*display: inline;/);
-  assert.doesNotMatch(INDEX_HTML, /\.opening-strip \.opening-aaron-chip \{[^}]*margin-left: auto/);
   // While a node card sheet is open the strip hides with the other footer
   // narration lines, so it cannot bleed out from under the card on phones.
   assert.match(INDEX_HTML, /body\.node-card-sheet-open \.sigma-footer \.opening-strip,/);
