@@ -1149,6 +1149,91 @@ function initGameUI() {
       .sd-remind-form input{border-color:rgba(225,244,255,.55)}
       .sd-stat strong,.sd-dist-bar,.sd-dist-label,.sd-countdown{font-variant-numeric:tabular-nums}
       .sd-reveal-label,.sd-goal-label{letter-spacing:.08em}
+      /* daily-oneview-v1 (Aaron, 2026-12-12): whole Daily board in one
+         phone view, browser chrome included. Compact goal/chain/prompt,
+         options stay >=48px, an empty note takes no room, and short
+         viewports deal the four options 2x2 instead of pushing the fourth
+         below the fold. Tall phones and desktop keep the single-column
+         list; Solo shares this board, so it fits the same way. Results
+         modal spacing (noscroll) is untouched. */
+      @media (max-width:640px){
+        .sd-topbar{margin:0}
+        .sd-topbar .game-daily-head{flex-wrap:nowrap;gap:6px;min-width:0}
+        .sd-topbar .game-hops{white-space:nowrap;padding:.2rem .6rem}
+        .sd-topbar .game-daily-date{font-size:12px;white-space:nowrap}
+        .sd-icon{width:34px;height:34px}
+        .sd-goal{margin:6px 0 0}
+        .sd-goal .game-daily-pair{font-size:1.3rem;line-height:1.15;margin:2px 0}
+        .sd-goal-meta{font-size:.85rem;line-height:1.3}
+        .sd-board .game-chain-pills{margin:4px 0 0;padding:2px}
+        .sd-result{padding:6px 10px;margin-top:6px;font-size:.9rem;line-height:1.3}
+        .sd-prompt{margin:8px 0;font-size:1rem;line-height:1.3}
+        .sd-board .game-daily-options{gap:8px;margin:0}
+        .sd-board .game-daily-option{min-height:50px;padding:8px 12px;font-size:1rem;line-height:1.25}
+        .sd-board .game-daily-note:empty{display:none}
+        .sd-giveup{margin-top:8px}
+        .sd-drawers{margin-top:8px}
+        .sd-practice-banner{display:block;margin:6px 0;padding:8px 10px}
+        .sd-practice-banner strong{display:inline;margin-right:8px;font-size:12px}
+        .sd-practice-sub{display:inline;font-size:12px;line-height:1.3}
+        .sd-practice-cta{min-height:32px;padding:0 10px;font-size:12px;margin-top:6px}
+        /* Practice foot repeats the banner's CTA and copy; on phones the
+           banner carries it, and empty drawers take no room. */
+        .sd-board.is-practice .sd-practice-foot{display:none}
+        .sd-board.is-practice .sd-drawers{display:none}
+        /* Solo Run shares the option buttons without the sd-board class. */
+        .game-daily .game-daily-option{line-height:1.25}
+        /* Long famous names (Presidents-length) squeeze only their own
+           board: smaller pair, no via names in the chain (results keep
+           them), tighter options. Normal games never see this. */
+        .sd-board.is-long-board .sd-goal .game-daily-pair{font-size:1.08rem}
+        .sd-board.is-long-board .sd-via-name{display:none}
+        .sd-board.is-long-board .game-chain-pill{max-width:150px}
+        .sd-board.is-long-board .sd-prompt{font-size:.95rem;margin:6px 0}
+        .sd-board.is-long-board .game-daily-option{font-size:.92rem;padding:6px 8px;min-height:48px}
+        /* End of game in the same one view (Aaron, 2026-12-12: "Still
+           scrolling on mobile end of game"). Three finish actions share
+           one row, countdown and email share a line, drawers sit side
+           by side, and the footer compacts in daily/index.html. Copy
+           and features all stay; expanding Past days may scroll. */
+        .sd-drawers{flex-direction:row;flex-wrap:wrap;gap:0 14px;padding-top:2px}
+        .sd-drawers>details{flex:1 1 auto}
+        .sd-drawers>details[open]{flex-basis:100%}
+        .sd-drawer>summary,.sd-board .game-daily-archive>summary{padding:6px 0;font-size:13px}
+        .sd-practice-link{margin:2px 0 0}
+        .sd-practice-link a{font-size:13px}
+        .sd-board.is-over .game-daily-finish{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:12px}
+        .sd-finish-line,.sd-gameover{flex-basis:100%;margin:8px 0 4px;font-size:1rem;line-height:1.35}
+        .sd-gameover-title{font-size:1.4rem}
+        .sd-gameover-sub{font-size:.92rem;margin-top:2px}
+        .sd-reveal-label{flex-basis:100%}
+        .sd-reveal-chain{flex-basis:100%;margin-bottom:2px}
+        .sd-finish-actions{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0 2px}
+        .sd-finish-actions .tool-chip{min-height:48px;padding:4px 6px;font-size:13px;line-height:1.2;justify-content:center;text-align:center;white-space:normal}
+        .sd-countdown{margin:4px 0 0;font-size:13px;line-height:1.3}
+        .sd-map-link{flex-basis:100%;margin:6px auto 0;font-size:14px;min-height:32px}
+        .sd-board.is-long-board .sd-via-name{display:none}
+      }
+      @media (max-width:640px) and (max-height:760px){
+        .sd-modal-card--results h2{font-size:1.05rem;line-height:1.2}
+        .sd-modal-card--results .sd-via-name{display:none}
+        .sd-modal-card--results .sd-reveal-label{margin:3px 0 1px}
+        .sd-modal-card--results .sd-result-chain{font-size:13px;margin:3px 0 0}
+        .sd-modal-card--results .sd-result-stats{margin:2px 0 3px}
+        .sd-modal-card--results .sd-end-actions{margin-top:4px}
+        .sd-modal-card--results .sd-guest{margin-top:4px;font-size:13px}
+        .sd-modal-card--results .sd-remind-form{margin-top:4px;gap:6px}
+        .sd-modal-card--results .sd-feedback{margin-top:3px}
+        .sd-board.is-long-board .sd-goal{margin-top:2px}
+        .sd-board.is-long-board .sd-finish-line{margin-top:4px}
+        .sd-board.is-long-board{padding-bottom:6px}
+        .sd-board.is-long-board .sd-practice-link{display:none}
+        .sd-practice-link a{min-height:36px}
+      }
+      @media (max-width:640px) and (max-height:840px){
+        .sd-board .game-daily-options{grid-template-columns:1fr 1fr}
+        .sd-board .game-daily-option{min-height:52px;padding:8px 10px}
+      }
     `;
     document.head.appendChild(st);
   }
@@ -1909,6 +1994,9 @@ function initGameUI() {
     const seconds = dailyElapsed(run);
     const text = dailyResultShareText(won, completed);
     openSdModal((c) => {
+      // daily-oneview-v1: the noscroll results spacing existed but the
+      // class was never applied, so the modal kept full modal padding.
+      c.classList.add('sd-modal-card--results');
       const h = document.createElement('h2');
       const hopsWord = `${counts.hops} hop${counts.hops === 1 ? '' : 's'}`;
       h.appendChild(iconText(won ? lineIcon('trophy') : pickIcon(), !won ? dailyGameOverText(run).title
@@ -2436,6 +2524,11 @@ function initGameUI() {
     const mk = (t, cls) => { const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = t; return s; };
     const active = run.status === 'active';
     card.classList.toggle('is-over', !active);
+    // daily-oneview-v1: Presidents-length names get the tighter board.
+    card.classList.toggle('is-long-board',
+      (run.start_band.name.length + run.target.name.length > 36)
+      || dailyOptions.some((o) => o.name.length > 30)
+      || (run.picks || []).length > 3 || (run.reveal_path || []).length > 4);
     q('.game-daily-date').textContent = practiceMode ? 'New puzzle every time' : fmtChainDate(run.chain_date);
 
     // The goal, big: Start → Target, then par and moves left.
