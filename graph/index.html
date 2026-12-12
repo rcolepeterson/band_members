@@ -2042,13 +2042,11 @@ button.header-user-chip:focus-visible {
    decides to show it. 13px stays above the 12px text-legibility floor. */
 .opening-strip {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   align-items: baseline;
-  gap: 2px 6px;
-  /* Border cleanup: with the footer's 8px row gap this is the 24px
-     group space under the strip — space, never a pill or box. */
-  margin: 0 0 16px;
+  gap: 10px;
+  margin: 0;
   padding: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -2062,6 +2060,14 @@ button.header-user-chip:focus-visible {
 .opening-strip a { color: #ffb454; text-decoration: underline; text-underline-offset: 2px; }
 .opening-strip a:hover { color: #ffc978; }
 .opening-strip a:focus-visible { outline: 2px solid rgba(255, 180, 84, 0.8); outline-offset: 2px; }
+/* graph-footer-pills-v1: one quiet line -- the headline truncates with an
+   ellipsis (full text in title/aria-label), the Aaron chip never shrinks. */
+.opening-strip #opening-strip-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .opening-strip .opening-aaron-chip {
   margin: 0;
   padding: 0;
@@ -2069,11 +2075,12 @@ button.header-user-chip:focus-visible {
   background: none;
   min-height: 0;
   display: inline;
+  flex: none;
   font-size: inherit;
   color: #ffb454;
   text-decoration: underline;
   text-underline-offset: 2px;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .graph-panel-head,
@@ -3606,6 +3613,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
     which outranks a class selector on its own.
   */
   body.node-card-sheet-open .sigma-footer .opening-strip,
+  body.node-card-sheet-open .sigma-footer .sigma-counts,
   body.node-card-sheet-open .sigma-footer .sigma-hint,
   body.node-card-sheet-open .sigma-footer .sigma-context,
   body.node-card-sheet-open .sigma-footer .sigma-frontier,
@@ -4790,9 +4798,10 @@ main.layout { padding: 0 !important; gap: 0 !important; }
           <li>Short press a node to light up its threads and open its card. Threads light up gold for bands, blue for members.</li>
           <li>Long-press a node to travel to its constellation.</li>
           <li>Tap empty space to release the glow and close the card.</li>
-          <li>Show next members: more of this band's members, without leaving this view.</li>
+          <li>Members: more of this band's members, without leaving this view.</li>
           <li>Expand: go one degree deeper.</li>
-          <li>Show next group: jump to another part of the graph.</li>
+          <li>Next group: jump to another part of the graph.</li>
+          <li>Counts: the node numbers for this view, when you want them.</li>
         </ul>
         <!-- Wander directions (2026-12-12 refresh): hidden until
              wander.mjs fills the list in sigma mode, so the SVG
@@ -13962,7 +13971,7 @@ function downloadPngBlob(blob) {
     const OPENING_FETCH_TIMEOUT_MS = 8000;
     let openingPickPromise = null;
 
-    async function fetchOpeningPick() {
+    async function fetchOpeningPick({ advanceCycle = true } = {}) {
       if (openingPickPromise) return openingPickPromise;
       openingPickPromise = (async () => {
         try {
@@ -13978,10 +13987,18 @@ function downloadPngBlob(blob) {
           const data = await response.json();
           if (!data || typeof data !== 'object') return null;
           const { resolveOpeningPick } = await import('../scripts/neighborhood-helpers.mjs');
+          // Deep links show the news link without burning a rotation step
+          // (Aaron, 2026-12-12: "it can stay all the time"): a read-only
+          // storage wrapper picks the story but writes nothing.
+          const storage = advanceCycle ? undefined : {
+            getItem: (key) => { try { return window.localStorage.getItem(key); } catch (_) { return null; } },
+            setItem: () => {},
+          };
           return resolveOpeningPick({
             highlight: Array.isArray(data.highlight) ? data.highlight : null,
             bandAName: data.band_a && typeof data.band_a === 'object' ? data.band_a.name : null,
             date: typeof data.date === 'string' ? data.date : null,
+            storage,
           });
         } catch (error) {
           console.warn('Could not resolve the opening pick; falling back to Aaron McRae.', error);
@@ -14024,6 +14041,8 @@ function downloadPngBlob(blob) {
       if (headline) headline.textContent = story.headline;
       if (link) {
         link.href = story.articleUrl;
+        link.title = story.headline;
+        link.setAttribute('aria-label', `Blabbermouth article here: ${story.headline}`);
         link.hidden = false;
       }
       if (chip) chip.hidden = false;
@@ -14061,6 +14080,10 @@ function downloadPngBlob(blob) {
           anchor = 'Aaron McRae';
         }
         renderOpeningStrip(openingPick);
+      } else {
+        // Deep link: the constellation stays exactly where the link put it;
+        // only the quiet news link loads, non-blocking, no cycle step burnt.
+        void fetchOpeningPick({ advanceCycle: false }).then((pick) => renderOpeningStrip(pick));
       }
       const viewUrl = () => `/api/graph-view?anchor=${encodeURIComponent(anchor)}&hops=${hops}&maxNodes=60&satelliteCap=7`;
       try {
@@ -14177,6 +14200,8 @@ function downloadPngBlob(blob) {
             window.RBFT_OPENING_ANCHOR = openingPick.anchor;
           }
           renderOpeningStrip(openingPick);
+        } else {
+          void fetchOpeningPick({ advanceCycle: false }).then((pick) => renderOpeningStrip(pick));
         }
       }
       graphState = { master };
