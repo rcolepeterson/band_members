@@ -345,6 +345,43 @@
       .game-modal-title{font-size:1rem}
       .game-modal-sub{font-size:13px;margin-bottom:var(--space-3)}
     }
+
+    /* design-border-cleanup-v1 games: 24px groups, background shifts,
+       7% horizontal row lines, borders only for selection/focus/state/
+       inputs. The live-verified pool-compact grid and card sizing are
+       untouched. */
+    .arena-header{border-bottom:1px solid rgba(255,255,255,.07)}
+    .arena-player{border-color:transparent;background:rgba(255,255,255,.05)}
+    .game-modal-card{border:0}
+    .fantasy-signin-note{border:0;background:rgba(255,255,255,.05);margin-bottom:24px}
+    .fantasy-cap{margin-bottom:24px}
+    .fantasy-cap-row{font-variant-numeric:tabular-nums}
+    .fantasy-slot{border-color:transparent;background:rgba(255,255,255,.05)}
+    .fantasy-scores{border:0;background:rgba(255,255,255,.04);border-radius:var(--radius-lg);padding:12px 16px;margin-top:24px}
+    .fantasy-score strong{font-variant-numeric:tabular-nums}
+    .fantasy-pairs li{border-bottom:1px solid rgba(255,255,255,.07)}
+    .fantasy-result,.fantasy-career,.arena-boards,.fantasy-past,.arena-pool{margin-top:24px;border-top:0;padding-top:0}
+    .fantasy-card{border:0}
+    .tool-chip{border-color:transparent;background:rgba(255,255,255,.05)}
+    .fantasy-career h2,.arena-boards h2,.fantasy-past h2,.arena-pool h2{font-size:12px;letter-spacing:.08em}
+    .fantasy-board-tab{border-color:transparent;background:rgba(255,255,255,.05)}
+    .fantasy-board li{display:grid;grid-template-columns:minmax(0,1fr) 104px 64px;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+    .fantasy-board li:last-child{border-bottom:0}
+    .fantasy-board .fantasy-board-empty{display:block}
+    .fantasy-board-head{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted);font-weight:700}
+    .fantasy-board-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .fantasy-board-num{text-align:right;font-variant-numeric:tabular-nums}
+    .fantasy-board .fantasy-gold-line{display:block;padding:4px 0;border-bottom:0;border-top:1px solid rgba(245,194,107,.65);color:#f5c26b;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;text-align:right}
+    .fantasy-past-game{border-bottom:1px solid rgba(255,255,255,.07)}
+    .fantasy-past-score,.fantasy-past-price{font-variant-numeric:tabular-nums}
+    .fantasy-past-price{text-align:right}
+    .fantasy-past-stamp{border-color:transparent;background:rgba(194,213,226,.12);display:inline-flex;align-items:center;gap:6px}
+    .fantasy-past-stamp::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+    .fantasy-past-stamp.is-win{border-color:transparent}
+    .fantasy-past-stamp.is-pending{border-color:transparent;background:rgba(143,232,246,.13)}
+    .fantasy-search{border-color:rgba(225,244,255,.55)}
+    .feedback-card{border:0}
+    .feedback-field input,.feedback-field select,.feedback-field textarea{border-color:rgba(225,244,255,.55)}
   </style>
 </head>
 <body>
@@ -430,8 +467,8 @@
           <button type="button" class="fantasy-board-tab is-active" data-board-scope="daily">Today</button>
           <button type="button" class="fantasy-board-tab" data-board-scope="weekly">This week</button>
         </div>
-        <ol class="fantasy-board" id="board-daily"><li>No drafts today yet — yours could be the first.</li></ol>
-        <ol class="fantasy-board" id="board-weekly" hidden><li>No drafts this week yet.</li></ol>
+        <ol class="fantasy-board" id="board-daily"><li class="fantasy-board-empty">No drafts today yet — yours could be the first.</li></ol>
+        <ol class="fantasy-board" id="board-weekly" hidden><li class="fantasy-board-empty">No drafts this week yet.</li></ol>
       </section>
 
       <section class="fantasy-past" id="fantasy-past-games" hidden>
