@@ -377,6 +377,35 @@
     .game-nudge{margin-top:24px;border:0;background:rgba(255,255,255,.05)}
     .feedback-card{border:0}
     .fd-signin{border-color:transparent;background:rgba(255,255,255,.06)}
+
+    /* daily-oneview-v1 (Aaron, 2026-12-12): the whole game in one view on
+       phones, browser chrome included. The cleanup's 16px side padding on
+       .game-result-card narrowed the board enough to wrap the topbar and
+       chain, and the full-size hero left short browser viewports (Samsung
+       bottom chrome, Safari bars) no room for the fourth option. Phones get
+       a compact 6° mark, no eyebrow, and the board's width back; the board
+       itself tightens in scripts/six-degrees-game.mjs. Desktop unchanged. */
+    @media (max-width:640px){
+      .arena-main{padding:8px 10px 6px}
+      .arena-hero{margin:0 0 4px}
+      .arena-degree{font-size:2.5rem}
+      .arena-eyebrow{display:none}
+      .game-modal-card{padding:10px}
+      .game-modal-head{margin-bottom:0}
+      .game-result-card{margin-top:8px;padding:12px 10px}
+      body:has(.sd-board.is-long-board) .arena-hero,body:has(.sd-board.is-practice) .arena-hero,body:has(.sd-board.is-over) .arena-hero{display:none}
+      .arena-foot{padding:4px 8px 6px;font-size:12px;line-height:1.35}
+    }
+    @media (max-width:640px) and (max-height:700px){
+      .arena-hero{display:none}
+    }
+    /* Short desktop windows: same one-view idea, gentler. */
+    @media (min-width:641px) and (max-height:860px){
+      .arena-main{padding:16px var(--space-4) 32px}
+      .arena-hero{margin-bottom:12px}
+      .arena-degree{font-size:4rem}
+      .arena-eyebrow{margin-top:4px}
+    }
   </style>
 </head>
 <body>
