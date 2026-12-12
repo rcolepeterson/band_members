@@ -256,6 +256,17 @@
       body:not(.ad-landing) .remind-row input { border-color: rgba(225,244,255,.55); }
       body:not(.ad-landing) #endcard .statsline { font-variant-numeric: tabular-nums; }
       body:not(.ad-landing) .sheet .links a { border-bottom-color: rgba(255,255,255,.07); }
+      /* daily-oneview-v1: short viewports give the board the masthead's
+         slack instead of shrinking tiles to postage stamps. Ad landings
+         hide the header already. */
+      @media (max-height: 700px) {
+        body:not(.ad-landing) .mark { width: 24px; height: 24px; margin-bottom: 2px; }
+        body:not(.ad-landing) .wordmark { margin-bottom: 2px; }
+        body:not(.ad-landing) h1 { font-size: 24px; }
+        body:not(.ad-landing) .byline { font-size: 12px; margin-top: 2px; }
+        body:not(.ad-landing) .puzzle-line, body:not(.ad-landing) .count-line { margin-top: 2px; }
+        body:not(.ad-landing) .toolbar { margin-top: 4px; }
+      }
     </style>
   </head>
   <body>
@@ -710,7 +721,10 @@
           var el = document.getElementById(id);
           if (el) chrome += el.offsetHeight;
         });
-        var availV = window.innerHeight - chrome - 46; /* shell padding + the board's row gaps */
+        /* daily-oneview-v1: 46 is shell padding + margins alone; the row
+           gaps were never subtracted, so the board spilled 25px over the
+           message and keyboard on short phones. */
+        var availV = window.innerHeight - chrome - 46 - (MAX_TRIES - 1) * gapIn;
         var sizeV = Math.floor(availV / MAX_TRIES);
         if (sizeV > 0) size = Math.min(size, sizeV);
         return Math.max(9, Math.min(46, size));
@@ -1328,6 +1342,7 @@
       if (status !== "playing") finishRound();
       if (status === "playing" && guesses.length === 0 && !loadStats() && !adPractice) {
         message("Fill every tile with a band that fits the shape, then hit Enter.", true);
+        refit(); /* the two-line first-time message is real chrome too */
       }
       var hideHelp = false;
       try { hideHelp = localStorage.getItem(HELP_KEY) === "hide"; } catch (e) {}
