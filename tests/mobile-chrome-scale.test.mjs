@@ -86,20 +86,12 @@ function pxIn(css, selector, prop) {
 // -------------------------------------------------------------------------
 
 test('the phone footer hides the commentary', () => {
+  // graph-footer-pills-v1: commentary is not phone-hidden any more -- it
+  // lives in the collapsed Counts panel at every viewport, so a phone
+  // that opens it sees the exact same numbers a desktop sees.
+  assert.match(EXPLORER, /<div class="sigma-counts" id="sigma-counts" hidden>/);
   const block = mobileBlock();
-  ['.sigma-context', '.sigma-frontier', '.sigma-other-groups__text', '.sigma-hub-groups__text', '.sigma-island__text'].forEach(sel => {
-    const idx = block.indexOf(sel);
-    assert.ok(idx > 0, `Expected ${sel} to be addressed in the phone block.`);
-  });
-  // FIRST-GROUP ORDERING: the hub-groups narration ("Members 1–10 of 19")
-  // hides on phones like the other commentary — the rule now carries five
-  // selectors, not four: the island sentence joined the set, while its
-  // "Add it" button survives like the group-jump buttons do.
-  assert.match(
-    block,
-    /\.sigma-footer \.sigma-context,\s*#\$\{STAGE_ID\} \.sigma-footer \.sigma-frontier,\s*#\$\{STAGE_ID\} \.sigma-other-groups__text,\s*#\$\{STAGE_ID\} \.sigma-hub-groups__text,\s*#\$\{STAGE_ID\} \.sigma-island__text\{display:none\}/,
-    'Expected the five commentary lines hidden together on a phone.'
-  );
+  assert.ok(!/\.sigma-context,[^}]*display:none/.test(block), 'no phone-only commentary hiding');
 });
 
 test('"Show next members" survives without its sentence', () => {
@@ -157,12 +149,10 @@ test('the hub-groups row sits above the other-groups row', () => {
 });
 
 test('the introduction survives and the generic commentary does not', () => {
-  const block = mobileBlock();
-  assert.match(
-    block,
-    /\.sigma-hint:not\(\.sigma-hint--intro\)\{display:none\}/,
-    'Expected only a NON-intro hint to be hidden: both strings share one element.'
-  );
+  // graph-footer-pills-v1: the hint carries Aaron's intro only; the
+  // generic explore line is inside Counts.
+  assert.match(EXPLORER, /hintEl\.hidden = !onHomeStar;/);
+  assert.match(EXPLORER, /sigma-counts__explore/);
 });
 
 test('the intro marker is actually applied when the view is on the home star', () => {

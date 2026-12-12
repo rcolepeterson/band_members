@@ -567,7 +567,7 @@ test('governor hub groups: cycle function, footer row, and hubGroup fetch param'
 // the 404→Aaron retry, and the openingAnchor thread into the explorer.
 
 test('opening pick: the page fetches /api/game-daily once and resolves the pick from it', () => {
-  assert.match(INDEX_HTML, /async function fetchOpeningPick\(\)/);
+  assert.match(INDEX_HTML, /async function fetchOpeningPick\(\{ advanceCycle = true \} = \{\}\)/);
   assert.match(INDEX_HTML, /fetch\('\/api\/game-daily'/);
   assert.match(INDEX_HTML, /OPENING_FETCH_TIMEOUT_MS = 8000/);
   // Memoised: the governor and local boots share one request per load.
@@ -613,12 +613,13 @@ test('article strip: markup lives in the Sigma footer, above the intro line, hid
   const footerAt = EXPLORER.indexOf('<div class="sigma-footer">');
   const stripAt = EXPLORER.indexOf('id="opening-strip"', footerAt);
   const hintAt = EXPLORER.indexOf('sigma-hint', footerAt);
-  assert.ok(footerAt >= 0 && stripAt > footerAt && hintAt > stripAt, 'strip is the first footer child, above the intro line');
+  const pillsAt = EXPLORER.indexOf('sigma-footer-pills', footerAt);
+  assert.ok(footerAt >= 0 && hintAt > footerAt && stripAt > hintAt && pillsAt > stripAt, 'quiet news link sits above the pill row');
   assert.doesNotMatch(INDEX_HTML, /<div class="opening-strip" id="opening-strip" hidden>/, 'strip no longer sits in the panel above the stage');
   assert.match(EXPLORER, /<div class="opening-strip" id="opening-strip" hidden>/);
   assert.match(EXPLORER, /<span class="opening-strip-label" id="opening-strip-label" hidden>Blabbermouth article here:<\/span>/);
   assert.match(EXPLORER, /<span id="opening-strip-headline"><\/span>/);
-  assert.match(EXPLORER, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>via Blabbermouth<\/a>/);
+  assert.match(EXPLORER, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="opening-strip-label"/);
 });
 
 test('article strip: the Aaron chip links to his constellation and is hidden by default', () => {
