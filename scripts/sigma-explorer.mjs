@@ -1309,16 +1309,6 @@ function buildStage(doc, mount) {
           <span class="sigma-other-groups__text"></span>
         </p>
       </div>
-      <!-- HIGHLIGHT LINK (graph-footer-pills-v1, Aaron: "just a hyper link
-           would be even cleaner"): the day's Blabbermouth story as one quiet
-           gold hyperlink above the pills -- pills are nav moves only.
-           Story-gated exactly as before; the Aaron chip rides alongside
-           and never renders alone. Headline set via textContent by
-           renderOpeningStrip in graph/index.html. -->
-      <div class="opening-strip" id="opening-strip" hidden>
-        <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="opening-strip-label" id="opening-strip-label" hidden>Blabbermouth article here:</span> <span id="opening-strip-headline"></span></a>
-        <a class="opening-aaron-chip" id="opening-aaron-chip" href="/graph?anchor=Aaron%20McRae" hidden>Aaron McRae</a>
-      </div>
       <!-- The main nav: small pills, only the moves this state actually
            offers -- no dead pills. Short labels fit one row at 360px; the
            full names stay in the aria-labels. -->
@@ -1331,6 +1321,16 @@ function buildStage(doc, mount) {
         <button type="button" class="sigma-footer-pill sigma-other-groups__btn" hidden></button>
         <button type="button" class="sigma-footer-pill sigma-counts-toggle"
                 aria-expanded="false" aria-controls="sigma-counts">Counts &#9662;</button>
+      </div>
+      <!-- HIGHLIGHT LINK (graph-footer-pills-v1, Aaron: "just a hyper link
+           would be even cleaner"): the day's Blabbermouth story as one quiet
+           gold hyperlink under the pills -- Expand is the first
+           intuitive thing; pills are nav moves only.
+           Story-gated exactly as before. Fixed text every day (Aaron,
+           2026-12-12: "Blabbermouth news. Same text everyday"); the
+           headline stays only in title/aria-label. -->
+      <div class="opening-strip" id="opening-strip" hidden>
+        <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Blabbermouth news</a>
       </div>
       <p class="sigma-legal"><a href="/privacy.html">Privacy</a><span aria-hidden="true"> &middot; </span><a href="/terms.html">Terms</a><span aria-hidden="true"> &middot; </span><button type="button" class="sigma-howto-link">How to explore</button></p>
     </div>
