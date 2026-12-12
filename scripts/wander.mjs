@@ -390,14 +390,18 @@ function initWander() {
   // SVG renderer never describes a pill it doesn't have. The card's
   // seen behaviour is the page's own — nothing Wander-specific to store.
   function addHowtoDirection() {
-    const list = document.querySelector('#graph-howto-popover .graph-howto-card ul');
-    if (!list || list.querySelector('.wander-howto-item')) return;
+    // 2026-12-12 refresh: Wander gets its own group on the card,
+    // hidden in the markup until filled here (sigma mode only).
+    const group = document.getElementById('graph-howto-wander');
+    const list = document.getElementById('graph-howto-wander-list');
+    if (!group || !list || list.querySelector('.wander-howto-item')) return;
     for (const line of WANDER_HOWTO_COPY) {
       const item = document.createElement('li');
       item.className = 'wander-howto-item';
       item.textContent = line;
       list.appendChild(item);
     }
+    group.hidden = false;
   }
 
   // --- panel ---------------------------------------------------------------
