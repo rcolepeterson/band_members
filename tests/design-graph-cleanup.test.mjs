@@ -6,10 +6,11 @@
 // leftover row lines 1px at 7% horizontal only, borders only for
 // state/focus and inputs (inputs >=3:1), quiet 12px uppercase labels,
 // no text under 12px, status colours never the Hinge gold #ffb454 /
-// blue #27b8ff meanings (the Blabbermouth strip is the existing gold
-// exception). Solver/layout/camera/labels, all card data and logic,
-// the approved footer copy and the story gate are untouched -- these
-// tests pin the chrome so a later edit can't quietly re-box it.
+// blue #27b8ff meanings (footer-home-v1, 2026-12-12, later moved the
+// footer gold onto Expand, the action; Blabbermouth is white and always
+// present, story or site). Solver/layout/camera/labels and all card
+// data and logic are untouched -- these tests pin the chrome so a
+// later edit can't quietly re-box it.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -96,23 +97,37 @@ test('Follow: real control, cyan-teal dot + word, logic and copy untouched', () 
   assert.match(INDEX, /renderBandNameLink\(nodeCardName, nodeName\(node\), cardLinks\.website\);/);
 });
 
-test('footer: quiet 13px gold strip, story gate and approved copy preserved', () => {
+test('footer: text-only home row, Blabbermouth white, story-or-site, approved copy', () => {
+  // footer-home-v1 (Aaron, 2026-12-12) supersedes the quiet 13px gold
+  // strip under the pills: the strip wrapper is now display:contents in
+  // the explorer so the link itself holds the third grid column, and
+  // the page rule keeps only the one-line guarantee.
   const strip = rule(INDEX, '.opening-strip {');
-  assert.match(strip, /font-size: 13px;/);
-  assert.match(strip, /color: #ffb454;/);
   assert.match(strip, /justify-content: center;/);
   assert.match(strip, /text-align: center;/);
-  assert.match(strip, /margin: 0;/, 'graph-footer-pills-v1: one quiet link line under the pills');
+  assert.match(strip, /margin: 0;/);
   assert.match(strip, /flex-wrap: nowrap;/);
   assert.doesNotMatch(strip, /background|border(?!-box)/, 'no pill or box around the strip');
-  assert.match(EXPLORER, />Blabbermouth news<\/a>/, 'fixed link text every day');
+  assert.doesNotMatch(strip, /#ffb454/, 'the footer gold moved to Expand, the action');
+  assert.match(EXPLORER, /\.sigma-footer \.opening-strip\{display:contents\}/,
+    'the link itself holds the home-row grid column');
+  assert.match(EXPLORER, /\.sigma-footer-word\{[^}]*font-size:14px;/,
+    'home words at 14px, above the 12px legibility floor');
+  assert.match(EXPLORER, /\.sigma-expand-pill\{color:#ffb454\}/, 'Expand gold');
+  assert.match(EXPLORER, /\.sigma-counts-toggle\{color:#93a1b2\}/, 'Counts grey');
+  assert.match(EXPLORER, /\.sigma-footer #opening-strip-link\{color:#eaf4fb\}/, 'Blabbermouth white');
+  assert.match(EXPLORER, />Blabbermouth<\/a>/, 'fixed word every day, "news" dropped');
+  assert.doesNotMatch(EXPLORER, /Blabbermouth news/);
   assert.doesNotMatch(EXPLORER, /opening-strip-headline/, 'no daily headline visible');
-  // The story gate: only a highlight pick carrying a story shows it.
+  // No story gate any more: a highlight story when the feeder has one,
+  // blabbermouth.net itself otherwise -- never a missing or dead word.
   assert.match(INDEX, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);
-  assert.match(INDEX, /if \(!story\) \{\s*\n\s*strip\.hidden = true;/);
-  // Spaced rows, no dividers; legal/help a 24px group below.
-  assert.match(EXPLORER, /\.sigma-footer\{[^}]*gap:8px;/);
-  assert.match(EXPLORER, /\.sigma-footer \.sigma-legal\{margin:16px 0 0;/);
+  assert.match(INDEX, /link\.href = 'https:\/\/blabbermouth\.net\/';/);
+  assert.doesNotMatch(INDEX, /strip\.hidden = true;/);
+  // No footer gap and no legal group space: the home row and the legal
+  // line touch, targets meeting but never overlapping.
+  assert.match(EXPLORER, /\.sigma-footer\{[^}]*gap:0;/);
+  assert.match(EXPLORER, /\.sigma-footer \.sigma-legal\{margin:0;height:34px;/);
   // Approved copy exactly -- the preview's anchor-neutral rewording
   // was NOT adopted.
   assert.doesNotMatch(EXPLORER + INDEX, /more of this view, without leaving it/);
