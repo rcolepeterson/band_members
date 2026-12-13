@@ -56,6 +56,49 @@ const EVENT_PREF_COLUMN = {
   [EVENT_MEMBER_EDITED]: 'notify_member_edited',
 };
 
+// --- What changed: public, plain-language change summaries ----------------
+// Built only from facts each write path already knows. No account emails,
+// no bio text, no raw IDs.
+const BAND_FIELD_LABELS = {
+  name: 'band name edited', city: 'city edited', state: 'state edited',
+  country: 'country edited', genre: 'genre edited',
+  years_active: 'years active edited', label: 'label edited',
+  albums: 'albums edited', bio: 'bio edited',
+};
+const LINK_LABELS = {
+  spotify: 'Spotify', apple_music: 'Apple Music', youtube: 'YouTube',
+  bandcamp: 'Bandcamp', instagram: 'Instagram', tiktok: 'TikTok',
+  facebook: 'Facebook', x: 'X', website: 'website',
+};
+function cleanNames(names) {
+  return [...new Set((names || []).filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim()))];
+}
+function nameList(names, count, noun) {
+  const shown = names.slice(0, 4);
+  const rest = count - shown.length;
+  if (!shown.length) return `${count} ${noun}${count === 1 ? '' : 's'}`;
+  return shown.join(', ') + (rest > 0 ? ` and ${rest} more` : '');
+}
+export function describeBandEditChanges(changes = {}, linksChanged = {}) {
+  const parts = Object.keys(changes || {}).map((k) => BAND_FIELD_LABELS[k]).filter(Boolean);
+  for (const [platform, url] of Object.entries(linksChanged || {})) {
+    const label = LINK_LABELS[platform] || platform;
+    parts.push(url ? `${label} badge updated` : `${label} badge removed`);
+  }
+  return parts.join('; ') || 'band details edited';
+}
+export function describeMemberChanges({ addedNames = [], addedCount = 0, removedNames = [], removedCount = 0, updatedCount = 0, renames = [], instrumentCount = 0 } = {}) {
+  const parts = [];
+  if (addedCount) parts.push(`${nameList(cleanNames(addedNames), addedCount, 'member')} added to the lineup`);
+  if (removedCount) parts.push(`${nameList(cleanNames(removedNames), removedCount, 'member')} removed from the lineup`);
+  if (updatedCount) parts.push(`${updatedCount} membership${updatedCount === 1 ? '' : 's'} edited (tenure, weight, or role)`);
+  for (const r of (renames || []).slice(0, 4)) {
+    if (r && r.old_name && r.new_name && r.old_name !== r.new_name) parts.push(`${r.old_name} renamed to ${r.new_name}`);
+  }
+  if (instrumentCount) parts.push(`instruments edited for ${instrumentCount} musician${instrumentCount === 1 ? '' : 's'}`);
+  return parts.join('; ') || 'lineup edited';
+}
+
 // Backstop under Resend's 100/day free tier. The per-band cooldown is the
 // real throttle; this just keeps a bug from eating the whole quota.
 export const DAILY_SEND_CAP = 90;
@@ -133,7 +176,7 @@ export async function getTouchedRecipients(sql, bandId, actorUserId) {
   return rows;
 }
 
-async function notifyOneRecipient(sql, bandId, bandName, recipient, mailer, eventType, actorName) {
+async function notifyOneRecipient(sql, bandId, bandName, recipient, mailer, eventType, actorName, changeSummary) {
   const prefs = await ensureNotifyPrefs(sql, recipient.id);
   if (!prefs.email_enabled || prefs.unsubscribed_at) {
     return { sent: false, reason: 'opted out' };
@@ -164,6 +207,7 @@ async function notifyOneRecipient(sql, bandId, bandName, recipient, mailer, even
   const email = buildBandUpdateEmail({
     bandName,
     actorName,
+    changeSummary,
     unsubscribeUrl: unsubscribeUrlFor(prefs.unsubscribe_token),
   });
   // Use notify_email override if set (e.g. Aaron's business email for
@@ -183,7 +227,7 @@ async function notifyOneRecipient(sql, bandId, bandName, recipient, mailer, even
 
 export async function notifyBandTouched(
   sql,
-  { bandId, bandName, actorUserId, mailer = { sendEmail: defaultSendEmail }, eventType = EVENT_BAND_EDITED }
+  { bandId, bandName, actorUserId, mailer = { sendEmail: defaultSendEmail }, eventType = EVENT_BAND_EDITED, changeSummary = null }
 ) {
   try {
     if (!isMailerConfigured()) {
@@ -197,21 +241,17 @@ export async function notifyBandTouched(
       console.warn('notify: daily send cap reached, skipping');
       return { ok: true, sent: 0, skipped: 'daily cap' };
     }
-    // Actor name for the "Updated by ..." line (Aaron, 2026-11-08). One
-    // lookup for the whole fan-out, not one per recipient. Best-effort: a
-    // lookup failure never blocks the sends below. Every signed-in editor
-    // has an account email, so a nameless account falls back to the email —
-    // the line is omitted only when there is no user at all (admin-token
-    // edits, which carry no actorUserId).
-    let actorName = null;
+    // Actor for the "Updated by ..." line. Display name only — account
+    // emails never go in notification mail. A signed-in editor with no
+    // display name (or a failed lookup) gets an honest generic label;
+    // no actor at all means the admin-token path, labeled as tools,
+    // never as an invented person.
+    let actorName = actorUserId ? 'a signed-in Six Degrees editor' : 'Six Degrees admin tools';
     if (actorUserId) {
       try {
-        const rows = await sql`select name, email from users where id = ${actorUserId} limit 1`;
-        if (rows.length) {
-          const name = rows[0].name && rows[0].name.trim();
-          const email = rows[0].email && rows[0].email.trim();
-          actorName = name || email || null;
-        }
+        const rows = await sql`select name from users where id = ${actorUserId} limit 1`;
+        const name = rows.length && rows[0].name && rows[0].name.trim();
+        if (name) actorName = name;
       } catch (err) {
         console.warn('notify: actor lookup failed', err && err.message);
       }
@@ -222,7 +262,7 @@ export async function notifyBandTouched(
     // per-recipient so one bad address can't sink the rest.
     const outcomes = await Promise.allSettled(
       recipients.map((r) =>
-        notifyOneRecipient(sql, bandId, bandName, r, mailer, eventType, actorName).catch((err) => {
+        notifyOneRecipient(sql, bandId, bandName, r, mailer, eventType, actorName, changeSummary).catch((err) => {
           console.warn('notify: recipient failed', r.id, err && err.message);
           return { sent: false, reason: 'error' };
         })

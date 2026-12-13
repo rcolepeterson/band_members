@@ -620,6 +620,7 @@ export default async function handler(req) {
               bandId: neonResult.band.id,
               bandName: neonResult.band.name,
               actorUserId: user.id,
+              changeSummary: 'band added to the graph',
             });
           }
         }

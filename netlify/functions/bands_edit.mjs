@@ -42,7 +42,7 @@ import {
 } from './_db.mjs';
 import { consume, tooManyRequests, LIMITS as RATE_LIMITS } from './_rate_limit.mjs';
 import { sameBandIdentity, compactIdentityKey } from './_bands_write.mjs';
-import { notifyBandTouched, sendContributorThankYou, EVENT_BAND_BADGE_ADDED, EVENT_BAND_EDITED } from './_notify.mjs';
+import { notifyBandTouched, sendContributorThankYou, EVENT_BAND_BADGE_ADDED, EVENT_BAND_EDITED, describeBandEditChanges } from './_notify.mjs';
 import {
   normalizeLinksInput,
   diffBandLinks,
@@ -359,6 +359,7 @@ export default async (req, context) => {
       eventType: linksChangedKeys.length > 0 && Object.keys(changes).length === 0
         ? EVENT_BAND_BADGE_ADDED
         : EVENT_BAND_EDITED,
+      changeSummary: describeBandEditChanges(changes, linksChanged),
     });
 
     // Contributor thank-you (Aaron, 2026-10-19): thanks the person who

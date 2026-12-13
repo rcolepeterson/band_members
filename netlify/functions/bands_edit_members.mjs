@@ -62,7 +62,7 @@ import {
 } from './_db.mjs';
 import { consume, tooManyRequests, LIMITS as RATE_LIMITS } from './_rate_limit.mjs';
 import { requestHasAdminToken } from './_links.mjs';
-import { notifyBandTouched, notifyMemberTouched, EVENT_BAND_MEMBER_JOINED, EVENT_MEMBER_BAND_CHANGED } from './_notify.mjs';
+import { notifyBandTouched, notifyMemberTouched, EVENT_BAND_MEMBER_JOINED, EVENT_MEMBER_BAND_CHANGED, describeMemberChanges } from './_notify.mjs';
 
 const LIMITS = {
   memberName: 120,
@@ -472,6 +472,17 @@ export default async (req, context) => {
       bandName: band.name,
       actorUserId: user.id,
       eventType: EVENT_BAND_MEMBER_JOINED,
+      changeSummary: describeMemberChanges({
+        // Names only where this path knows them; by-id adds fall back to a
+        // count rather than putting a raw ID in an email.
+        addedNames: resolvedAdds.filter((a) => addedRows.some((r) => r.member_id === a.memberId)).map((a) => a.name).filter(Boolean),
+        addedCount: addedRows.length,
+        removedNames: removedAuditRows.map((r) => r.member_name),
+        removedCount: removedIds.length,
+        updatedCount: updatedRows.length,
+        renames: renameLog,
+        instrumentCount: instrumentResults.filter((r) => r && r.length).length,
+      }),
     });
     // Notify each added/removed member's followers (career tracking).
     // Member nodes are never deleted — this just tells followers about

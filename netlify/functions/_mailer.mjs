@@ -45,33 +45,30 @@ export function isMailerConfigured() {
   );
 }
 
-// Band-update email content. Teaser style per the product decision: the
-// email says the band "was recently updated" and nothing more — no diff,
-// no field names. Anticipation drives the click back to the site, and it
-// keeps the email from leaking edit details to anyone who shouldn't see
-// them. Sentence case, quiet register, no hype.
+// Band-update email content. Short and quiet, sentence case, no hype:
+// the band, who edited it, and a one-line public summary of what changed.
 //
-// One exception (Aaron, 2026-11-08): the editor's name. When actorName is
-// given, the email carries an "Updated by {name}." line right under the
-// headline — so a follower can tell at a glance who made the change
-// (Scott Smith adding Randy Rhoads to Quiet Riot was the case that asked
-// for it). The caller resolves actorName as the account name, falling back
-// to the account email when there is no name — every signed-in editor has
-// an email. When actorName is missing (admin-token edits, which carry no
-// user at all) the line is omitted and the email is byte-identical to the
-// old teaser — never a made-up attribution.
+// Who/what (Aaron, 2026-11-08 and 2026-12-05): actorName is a display
+// name or an honest generic label ("a signed-in Six Degrees editor" /
+// "Six Degrees admin tools") — never an account email, never a made-up
+// person. changeSummary is a short public-graph description built by the
+// write path that knows the change (member added/removed, bio edited,
+// badge updated); it never carries private account data or bio text.
 //
 // unsubscribeUrl is the per-user signed one-click link
 // (see _notify.mjs unsubscribeUrlFor + unsubscribe.mjs). Every email
 // carries it in the footer — no login required to opt out.
-export function buildBandUpdateEmail({ bandName, unsubscribeUrl, actorName }) {
+export function buildBandUpdateEmail({ bandName, unsubscribeUrl, actorName, changeSummary }) {
   const safeName = String(bandName || 'A band').slice(0, 200);
   const safeActor =
     typeof actorName === 'string' ? actorName.trim().slice(0, 100) : '';
+  const safeChange =
+    typeof changeSummary === 'string' ? changeSummary.trim().slice(0, 400) : '';
   const subject = `${safeName} was recently updated`;
   const text =
     `${safeName} was recently updated.\n\n` +
     (safeActor ? `Updated by ${safeActor}.\n\n` : '') +
+    (safeChange ? `What changed: ${safeChange}.\n\n` : '') +
     `See what's new: ${SITE_URL}\n\n` +
     `You're receiving this because you added, edited, or follow this band on Six Degrees of Rawk.\n` +
     `Unsubscribe: ${unsubscribeUrl}\n`;
@@ -80,6 +77,9 @@ export function buildBandUpdateEmail({ bandName, unsubscribeUrl, actorName }) {
     `<p style="font-size: 18px; line-height: 1.6;">${escapeHtml(safeName)} was recently updated.</p>` +
     (safeActor
       ? `<p style="font-size: 16px; line-height: 1.6;">Updated by ${escapeHtml(safeActor)}.</p>`
+      : '') +
+    (safeChange
+      ? `<p style="font-size: 16px; line-height: 1.6;">What changed: ${escapeHtml(safeChange)}.</p>`
       : '') +
     `<p><a href="${SITE_URL}" style="color: #c9a96a;">See what's new on Six Degrees of Rawk</a></p>` +
     `<hr style="border: none; border-top: 1px solid #3a352c; margin: 24px 0;" />` +
