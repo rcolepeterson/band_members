@@ -1354,19 +1354,23 @@ body.rbft-sigma-chrome .site-footer { display: none !important; }
   font-size: clamp(15px, 1.4vw, 17px);
   cursor: progress;
 }
-.rbft-boot-shell__spinner {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid rgba(143, 232, 246, 0.22);
-  border-top-color: rgba(143, 232, 246, 0.85);
-  animation: rbft-boot-spin 0.9s linear infinite;
+/* Twinkling stars, not a spinner (Aaron, 2026-12-12): the same sky the
+   live stage thinks under (scripts/twinkle-thinking.mjs), behind the boot
+   wording. It waits the same 300ms beat before fading in over 350ms, so a
+   fast boot never flashes it; reduced motion gets static stars. */
+.rbft-boot-shell__stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 350ms ease;
 }
+.rbft-boot-shell__stars.is-twinkling { opacity: 1; }
 @keyframes rbft-boot-shimmer { from { background-position: 120% 0, 0 0; } to { background-position: -120% 0, 0 0; } }
-@keyframes rbft-boot-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .rbft-boot-shell__field, .rbft-boot-shell__spinner { animation: none; }
+  .rbft-boot-shell__field { animation: none; }
 }
 .rbft-boot-shell__note {
   margin: 0;
@@ -3692,9 +3696,10 @@ main.layout { padding: 0 !important; gap: 0 !important; }
       stand-in must look like it's loading, not like a box you can type in
       (Cole, 2026-10-08). -->
  <div class="rbft-boot-shell">
+   <canvas class="rbft-boot-shell__stars" aria-hidden="true"></canvas>
    <div class="rbft-boot-shell__inner">
      <p class="rbft-boot-shell__wordmark" aria-hidden="true">Six Degrees of Rock</p>
-     <div class="rbft-boot-shell__field" role="status"><span class="rbft-boot-shell__spinner" aria-hidden="true"></span>Loading the bands&hellip;</div>
+     <div class="rbft-boot-shell__field" role="status">Loading the bands&hellip;</div>
      <p class="rbft-boot-shell__note">Mapping the universe of rock&hellip;</p>
    </div>
  </div>
@@ -14898,6 +14903,10 @@ function downloadPngBlob(blob) {
        checks ?renderer= and returns immediately unless it is 'sigma', so the
        shipped SVG renderer is untouched for normal visitors. Opt in with
        ?renderer=sigma; the SVG path stays reachable at ?renderer=svg. -->
+  <!-- Twinkling-stars thinking (2026-12-12): loaded at the end of body,
+       ahead of the explorer that imports it, so the boot shell's stars can
+       start while the first view is still fetching. -->
+  <script type="module" src="/scripts/twinkle-thinking.mjs"></script>
   <script type="module" src="/scripts/sigma-explorer.mjs"></script>
   <!-- Query routing moved to the hub (2026-10-24 migration): the root page
        routes ?game= / ?invite= / ?match= to /daily and ?band= / ?anchor= /
