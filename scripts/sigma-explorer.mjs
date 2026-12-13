@@ -80,6 +80,11 @@ import {
   jwstIconSvg,
 } from './power-user-satellite.mjs';
 import { POWER_USER_CONTRIBUTIONS_BY_SATELLITE } from './power-user-contributions.mjs';
+import {
+  normalizeSearchKey,
+  exactSearchMatches,
+  searchResultLabels,
+} from './search-picker.mjs';
 
 // ---------------------------------------------------------------------------
 // GOVERNOR SECTION START — client governor layer (?governor=1).
@@ -924,6 +929,9 @@ const STAGE_CSS = `
   color:#e8eef6;font:inherit;font-size:15px;line-height:1.3}
 #${STAGE_ID} .sigma-suggest .sigma-suggest__item:hover{background:rgba(143,232,246,0.10)}
 #${STAGE_ID} .sigma-suggest .sigma-suggest__item[aria-selected="true"]{background:rgba(143,232,246,0.16)}
+/* The quiet picker hint (search-picker-v1): type, plus city or band context
+   only when the name collides. Muted, same line, no pill or border. */
+#${STAGE_ID} .sigma-suggest .sigma-suggest__hint{color:#93a1b2;font-size:13px}
 /* The brand mark: a fixed 36px circle like the buttons, so the four zones
    share one rhythm. Decorative (aria-hidden in the template). */
 #${STAGE_ID} .sigma-brand-mark{display:inline-flex;align-items:center;justify-content:center;
@@ -1757,10 +1765,13 @@ export function initSigmaExplorer({
   const form = stage.querySelector('.sigma-prompt form');
   const input = stage.querySelector('.sigma-prompt input');
   const suggestBox = stage.querySelector('#sigma-search-suggest');
-  // The names currently offered in the custom suggestion dropdown, and which
-  // row the arrow keys have highlighted (-1 = none).
-  let suggestNames = [];
+  // The full result objects currently offered in the custom suggestion
+  // dropdown (UUID, type, city, band context -- never names alone, or a
+  // same-name row cannot be told apart or opened exactly), and which row
+  // the arrow keys have highlighted (-1 = none).
+  let suggestResults = [];
   let suggestActive = -1;
+  let suggestBlurTimer = null;
 
   const svg = doc.getElementById('graph-svg');
   const svgDisplayBefore = svg ? svg.style.display : null;
@@ -1781,13 +1792,13 @@ export function initSigmaExplorer({
   // Diacritic-folded twin of the list above: per-keystroke matching compares
   // folded strings so "husker du" matches "Hüsker Dü". Folded once here, not
   // per keystroke, because NFD over 6,000 names on every input event is waste.
-  const foldedBandDisplayNames = allBandDisplayNames.map(name => foldDiacritics(name).toLowerCase());
+  const foldedBandDisplayNames = allBandDisplayNames.map(name => normalizeSearchKey(name));
   // Member (musician) names for the suggestion dropdown: same treatment as
   // bands above, so typing "chris sh" suggests Chris Shinn. (2026-10-12)
   const allMemberDisplayNames = [...new Set(
   master.nodes.filter(node => node.type === 'person').map(node => displayNameForId(node.id))
   )];
-  const foldedMemberDisplayNames = allMemberDisplayNames.map(name => foldDiacritics(name).toLowerCase());
+  const foldedMemberDisplayNames = allMemberDisplayNames.map(name => normalizeSearchKey(name));
   // Also computed once per filter, not per view: which nodes can reach which
   // others depends on the filtered graph's shape, not on where the anchor is.
   let components = getConnectedComponents(master.nodes, master.links, adjacency);
@@ -3030,13 +3041,28 @@ export function initSigmaExplorer({
     // GOVERNOR: search resolves through /api/graph-search and the view
     // through /api/graph-view; the local corpus below does not exist.
     if (state.governor) return governorExploreFor(rawQuery);
-    // Exact match only, diacritic-insensitive: "husker du" finds "Hüsker Dü".
-    // No substring fallback — typing a band name that isn't in the tree (e.g.
-    // "sugar") must not redirect to an unrelated node that merely contains the
-    // text (e.g. Siggy Sugarcube). The miss path below fires
-    // rbft:sigma-search-miss, which opens the add-band card instead.
-    const foldedQuery = foldDiacritics(query);
-    const partial = master.nodes.find(node => foldDiacritics(normalizeAnchorKey(node.id)) === foldedQuery);
+    // Exact match only, through the shared folded key: "husker du" finds
+    // "Hüsker Dü", "Kings X" finds King's X. No substring fallback — typing
+    // a band name that isn't in the tree (e.g. "sugar") must not redirect to
+    // an unrelated node that merely contains the text (e.g. Siggy
+    // Sugarcube). The miss path below fires rbft:sigma-search-miss, which
+    // opens the add-band card instead. Folding can also make two nodes
+    // exact-equal; that is a picker choice, never a silent first hit.
+    const matches = exactSearchMatches(master.nodes, rawQuery);
+    if (matches.length > 1) {
+      renderSuggestions(matches.map(node => ({
+        localId: node.id,
+        name: node.name || displayNameForId(node.id),
+        type: node.type === 'band' ? 'band' : 'member',
+        city: node.city || null,
+        state: node.state || null,
+        country: node.country || null,
+        contextBands: [],
+        solo: false,
+      })));
+      return { ok: false, reason: 'exact-multiples' };
+    }
+    const partial = matches[0];
     if (!partial) {
       // Terse on purpose: the "No Rawk Found" panel makes the offer to add the
       // band, and two copies of the same sentence on one screen read as a fault.
@@ -3048,6 +3074,10 @@ export function initSigmaExplorer({
       );
       return { ok: false, reason: 'not-found' };
     }
+    return exploreLocalNode(partial);
+  }
+
+  function exploreLocalNode(partial) {
     state.anchorSource = 'requested';
     // A new anchor starts from the standard horizon: expansions belong to the
     // view they were performed in, not to every later destination.
@@ -3424,13 +3454,22 @@ export function initSigmaExplorer({
       hideSuggestions();
       return { ok: false, reason: 'search-unavailable' };
     }
-    // Exact match only, diacritic-insensitive, as in the local path: no
-    // substring fallback to an unrelated node that merely contains the text.
-    const foldedQuery = foldDiacritics(query);
-    const match = results.find(result =>
-      foldDiacritics(normalizeAnchorKey(result.id)) === foldedQuery ||
-      foldDiacritics(normalizeAnchorKey(result.name)) === foldedQuery
-    );
+    // Exact match only, through the shared folded key the server ranked with
+    // (scripts/search-picker.mjs): diacritics and punctuation fold, so
+    // "Kings X", "King's X" and the curly-apostrophe form all exact-match
+    // King's X. No substring fallback to an unrelated node that merely
+    // contains the text -- a non-exact Enter is No Rawk, exactly as before.
+    const matches = exactSearchMatches(results, rawQuery);
+    if (matches.length > 1) {
+      // Exact multiples (Ozzy Osbourne the act + the person, same-name
+      // bands, or two names folding equal): the picker asks, with labelled
+      // rows. Silently taking the first is what made person and second
+      // rows unreachable (2026-12-12).
+      input.focus(); // before rendering: the focus handler hides the box
+      renderSuggestions(matches);
+      return { ok: false, reason: 'exact-multiples', results: matches };
+    }
+    const match = matches[0];
     if (!match) {
       contextEl.innerHTML =
         `No match for <strong>${escapeHtml(rawQuery)}</strong> in the tree yet.`;
@@ -3440,6 +3479,13 @@ export function initSigmaExplorer({
       );
       return { ok: false, reason: 'not-found' };
     }
+    return governorOpenSearchResult(match);
+  }
+
+  // Open ONE picked search result by its UUID -- never by re-resolving its
+  // plain name, which cannot tell same-name rows apart. A band opens at one
+  // degree, a person at the member default (governorHopsForAnchor).
+  async function governorOpenSearchResult(match) {
     state.anchorSource = 'requested';
     state.hubGroup = 0;
     // INTEGRATION (governor v1): search results carry Neon uuids in `id`,
@@ -3827,19 +3873,25 @@ export function initSigmaExplorer({
    * whose popup the browser draws over the phone keyboard -- this one is
    * capped at 38vh and scrolls internally (see the .sigma-suggest CSS).
    */
-  function renderSuggestions(names) {
-    suggestNames = names;
+  function renderSuggestions(results) {
+    clearTimeout(suggestBlurTimer);
+    suggestResults = (Array.isArray(results) ? results : [])
+      .map(result => (typeof result === 'string' ? { name: result } : result))
+      .filter(result => result && (result.name || result.id));
     suggestActive = -1;
     input.removeAttribute('aria-activedescendant');
-    if (!names.length) {
+    if (!suggestResults.length) {
       hideSuggestions();
       return;
     }
-    suggestBox.innerHTML = names
-      .map((name, i) =>
+    const labels = searchResultLabels(suggestResults);
+    suggestBox.innerHTML = labels
+      .map((label, i) =>
         `<button type="button" role="option" id="sigma-suggest-${i}" ` +
         `aria-selected="false" class="sigma-suggest__item" data-idx="${i}">` +
-        `${escapeHtml(name)}</button>`)
+        `${escapeHtml(label.name)}` +
+        (label.hint ? ` <span class="sigma-suggest__hint">— ${escapeHtml(label.hint)}</span>` : '') +
+        `</button>`)
       .join('');
     suggestBox.hidden = false;
     input.setAttribute('aria-expanded', 'true');
@@ -3850,13 +3902,9 @@ export function initSigmaExplorer({
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
     suggestActive = -1;
-    // The offered-names list dies with the box (2026-11-18): the input
-    // handler auto-picks any typed value that exactly matches a listed
-    // name, so a stale list made re-typing the current band's name
-    // re-navigate instead of offering suggestions — on the War view,
-    // clearing the field and typing "War" again just refreshed the
-    // constellation and War Babies / War & Peace never appeared.
-    suggestNames = [];
+    // The offered list dies with the box (2026-11-18): a stale list must
+    // never be pickable or arrow-walkable after the dropdown closes.
+    suggestResults = [];
   }
 
   function syncSuggestActive() {
@@ -3872,12 +3920,21 @@ export function initSigmaExplorer({
     if (suggestActive < 0) input.removeAttribute('aria-activedescendant');
   }
 
-  function pickSuggestion(name) {
-    if (!name) return;
-    input.value = name;
+  function pickSuggestion(result) {
+    if (!result) return;
+    const picked = typeof result === 'string' ? { name: result } : result;
+    if (!picked.name && !picked.id) return;
+    input.value = picked.name || picked.id;
     hideSuggestions();
     input.blur();
-    exploreFor(name);
+    // The exact row, by UUID (or by local node id off the governor path) --
+    // never a fresh search by plain name, which lands on the first twin.
+    if (state.governor && picked.id) { void governorOpenSearchResult(picked); return; }
+    if (picked.localId) {
+      const node = master.nodes.find(entry => entry.id === picked.localId);
+      if (node) { exploreLocalNode(node); return; }
+    }
+    exploreFor(picked.name);
   }
 
   // A tap on a row picks it. mousedown + preventDefault keeps focus in the
@@ -3886,7 +3943,7 @@ export function initSigmaExplorer({
     const btn = event.target.closest('[data-idx]');
     if (!btn) return;
     event.preventDefault();
-    pickSuggestion(suggestNames[Number(btn.dataset.idx)]);
+    pickSuggestion(suggestResults[Number(btn.dataset.idx)]);
   });
 
   // Tapping a suggestion used to only fill the field -- the browser never
@@ -3906,10 +3963,8 @@ export function initSigmaExplorer({
       hideSuggestions();
       return;
     }
-    if (suggestNames.includes(value)) {
-      pickSuggestion(value);
-      return;
-    }
+    // No auto-pick on a typed exact name (search-picker-v1): the name may
+    // be several nodes, and only an explicit row pick or Enter may choose.
     // Dropdown etiquette: below three characters the query matches too much
     // of the corpus to offer anything useful, so the list stays hidden until
     // the visitor has typed enough to mean it.
@@ -3928,10 +3983,10 @@ export function initSigmaExplorer({
             return response.json();
           })
           .then(data => {
-            const names = (data && Array.isArray(data.results) ? data.results : [])
-              .map(result => result.name || result.id)
-              .filter(Boolean);
-            renderSuggestions(names.slice(0, MAX_TYPEAHEAD_SUGGESTIONS));
+            if (input.value.trim() !== value) return; // a newer keystroke owns the box
+            const results = (data && Array.isArray(data.results) ? data.results : [])
+              .filter(result => result && (result.name || result.id));
+            renderSuggestions(results.slice(0, MAX_TYPEAHEAD_SUGGESTIONS));
           })
           .catch(() => hideSuggestions());
       }, 200);
@@ -3943,7 +3998,7 @@ export function initSigmaExplorer({
     // Ranked, not just alphabetical: prefix matches read as the answer, and
     // the list is capped because even a three-letter query like "the" matches
     // a huge slice of the universe.
-    const query = foldDiacritics(value).toLowerCase();
+    const query = normalizeSearchKey(value);
     const starts = [];
     const contains = [];
     for (let i = 0; i < allBandDisplayNames.length; i++) {
@@ -3968,22 +4023,24 @@ export function initSigmaExplorer({
       hideSuggestions();
       return;
     }
-    if (suggestBox.hidden || !suggestNames.length) return;
+    if (suggestBox.hidden || !suggestResults.length) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const dir = event.key === 'ArrowDown' ? 1 : -1;
-      suggestActive = (suggestActive + dir + suggestNames.length) % suggestNames.length;
+      suggestActive = suggestActive < 0
+        ? (dir > 0 ? 0 : suggestResults.length - 1)
+        : (suggestActive + dir + suggestResults.length) % suggestResults.length;
       syncSuggestActive();
     } else if (event.key === 'Enter' && suggestActive >= 0) {
       event.preventDefault();
-      pickSuggestion(suggestNames[suggestActive]);
+      pickSuggestion(suggestResults[suggestActive]);
     }
   });
   // Tapping anywhere else dismisses. The small delay is belt-and-braces: row
   // taps are already handled on mousedown above, but a slow tap should never
   // strand an open box over the constellation.
   input.addEventListener('blur', () => {
-    setTimeout(hideSuggestions, 120);
+    suggestBlurTimer = setTimeout(hideSuggestions, 120);
   });
   // -- shortcut row ---------------------------------------------------------
 
