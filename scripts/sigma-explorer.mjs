@@ -66,6 +66,7 @@ import {
   layoutExtent,
   labelSettings,
   outwardLabelBox,
+  anchorLabelSide,
   landingFit,
 } from './neighborhood-helpers.mjs';
 import { polygonLayout } from './polygon-layout.mjs';
@@ -1972,6 +1973,25 @@ export function initSigmaExplorer({
     return point ? point.x : null;
   }
 
+  // The anchor's label side (anchor-label-v1): undefined for every other
+  // node, so outwardLabelBox keeps the outward rule for them. Graph
+  // coordinates decide -- the camera never rotates, so graph left/right is
+  // screen left/right. Recomputed live like hubViewportX, so a dragged
+  // neighbour flips the anchor label exactly when an outward label would
+  // flip; the canvas draw, hover plate and blocker all call this one
+  // function, so measure and draw cannot disagree.
+  function labelSideFor(nodeId) {
+    if (!nodeId || nodeId !== state.anchorId || !viewGraph.hasNode(nodeId)) return undefined;
+    const neighborXs = [];
+    viewGraph.forEachNeighbor(nodeId, neighbor => {
+      neighborXs.push(viewGraph.getNodeAttribute(neighbor, 'x'));
+    });
+    return anchorLabelSide({
+      anchorX: viewGraph.getNodeAttribute(nodeId, 'x'),
+      neighborXs,
+    });
+  }
+
   /**
    * Outward label draw (2026-11-07): Sigma's `defaultDrawNodeLabel`.
    *
@@ -1983,7 +2003,7 @@ export function initSigmaExplorer({
    * copied from the default (per-node labelColor attribute, so dimmed nodes
    * keep their name at DIM_LABEL_COLOR) and the font/baseline are identical.
    * The anchor's own DOM label is untouched; the anchor node's canvas label
-   * sits exactly under the hub, so it ties to the right.
+   * takes labelSideFor() -- left only when every neighbour sits right.
    */
   function drawOutwardLabel(context, data, settings) {
     if (!data.label) return;
@@ -2001,6 +2021,7 @@ export function initSigmaExplorer({
       nodeSize: data.size,
       label: data.label,
       hubX: hubViewportX(),
+      labelSide: labelSideFor(data.key),
       labelSize: size,
       measureText: text => context.measureText(text),
     });
@@ -2050,6 +2071,7 @@ export function initSigmaExplorer({
       nodeSize: data.size,
       label,
       hubX: hubViewportX(),
+      labelSide: labelSideFor(data.key),
       labelSize: size,
       measureText: text => context.measureText(text),
     });
@@ -2961,6 +2983,7 @@ export function initSigmaExplorer({
           nodeSize: display.size,
           label: attrs.label,
           hubX,
+          labelSide: labelSideFor(id),
           labelSize: size,
           measureText: text => labelMetrics.measureText(text),
         }),

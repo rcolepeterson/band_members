@@ -2308,9 +2308,9 @@ export function labelSettings({ visibleCount = 0, smallestNodeSize = 4 } = {}) {
  * happened; this collapses them into one function.
  *
  * Side is outward from the hub (the view anchor): a node left of the hub's
- * display x gets its label on the left, everything else on the right. A node
- * exactly under the hub (the anchor itself) and a missing hub both read
- * right, which is the pre-outward behaviour. Left/right only, node always at
+ * display x gets its label on the left, everything else on the right. A
+ * missing hub reads right, the pre-outward behaviour; the anchor itself
+ * carries an explicit labelSide from anchorLabelSide() below. Left/right only, node always at
  * one end of its label: a right label starts at node.x + nodeSize + 3, a left
  * label ends at node.x - nodeSize - 3. Baseline and vertical extent match
  * Sigma's default draw (y + labelSize/3, ascent 0.78, descent 0.24).
@@ -2319,8 +2319,34 @@ export function labelSettings({ visibleCount = 0, smallestNodeSize = 4 } = {}) {
  * NOT graph coordinates. `measureText` is injected so the helper stays pure
  * and unit-testable: pass a canvas context's measureText in production.
  */
-export function outwardLabelBox({ x, y, nodeSize, label, hubX, labelSize, measureText }) {
-  const side = hubX !== null && hubX !== undefined && x < hubX ? 'left' : 'right';
+/**
+ * Which side the ANCHOR's own label sits on (anchor-label-v1).
+ *
+ * The anchor ties with the hub (it IS the hub), and ties read right -- fine
+ * when its constellation spreads both ways, wrong when every direct
+ * neighbour sits to its right: the name then prints over its own threads
+ * (Ty Tabor anchored, King's X and everyone else to his right, Aaron
+ * 2026-12-12: "Ty should be on the left side of his node").
+ *
+ * One narrow rule: all direct neighbours strictly right -> label LEFT.
+ * Everything else keeps the pre-existing right -- all-left (the label
+ * already points away), both sides, a neighbour exactly on the anchor's x,
+ * and the orphan singleton with no neighbours at all. Label side only; no
+ * node moves, so the layout lock is untouched.
+ */
+export function anchorLabelSide({ anchorX, neighborXs = [] } = {}) {
+  const xs = (Array.isArray(neighborXs) ? neighborXs : []).filter(Number.isFinite);
+  if (!Number.isFinite(anchorX) || !xs.length) return 'right';
+  return xs.every(x => x > anchorX) ? 'left' : 'right';
+}
+
+export function outwardLabelBox({ x, y, nodeSize, label, hubX, labelSize, measureText, labelSide }) {
+  // labelSide is the anchor's shared decision (anchorLabelSide), passed by
+  // the canvas draw, the hover plate and the blocker alike; every other
+  // node leaves it unset and reads outward from the hub as before.
+  const side = labelSide === 'left' || labelSide === 'right'
+    ? labelSide
+    : hubX !== null && hubX !== undefined && x < hubX ? 'left' : 'right';
   const textWidth = measureText(label).width;
   const baseline = y + labelSize / 3;
   const top = baseline - labelSize * 0.78;
