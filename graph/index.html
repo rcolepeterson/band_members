@@ -2031,35 +2031,27 @@ button.header-user-chip:focus-visible {
   gap: 0 !important;
 }
 
-/* Rotating opening constellation (news-cycle v1): the article strip.
-   HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip moved down into
-   the Sigma footer, directly above the "You are viewing..." line — there
-   but quiet. One subtle footer line in the site's gold (#ffb454, the exact
-   value of the "Show next members" button in scripts/sigma-explorer.mjs),
-   footer-sized at 13px to match the .sigma-hint line below it, centered,
-   no background, no filled pill. Hidden until the boot path
-   decides to show it. 13px stays above the 12px text-legibility floor. */
+/* Rotating opening constellation (news-cycle v1): the Blabbermouth word.
+   footer-home-v1 (Aaron, 2026-12-12): it is the third word of the Sigma
+   footer's home row (Expand gold, Counts grey, Blabbermouth white), laid
+   out and coloured in scripts/sigma-explorer.mjs -- this wrapper is
+   display:contents there so the link itself holds the grid column. What
+   stays here is only the one-line guarantee. Always present: the day's
+   story when the feeder has one, blabbermouth.net itself when it does
+   not (see renderOpeningStrip), never a dead or missing word. */
 .opening-strip {
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
   align-items: baseline;
-  gap: 10px;
   margin: 0;
-  padding: 0;
   max-width: 100%;
   box-sizing: border-box;
-  font-size: 13px;
-  line-height: 1.45;
   text-align: center;
-  color: #ffb454;
 }
 .opening-strip[hidden] { display: none; }
-.opening-strip a { color: #ffb454; text-decoration: underline; text-underline-offset: 2px; }
-.opening-strip a:hover { color: #ffc978; }
-.opening-strip a:focus-visible { outline: 2px solid rgba(255, 180, 84, 0.8); outline-offset: 2px; }
-/* One quiet line, fixed "Blabbermouth news" text; the day's headline
-   lives only in title/aria-label. */
+.opening-strip a:focus-visible { outline: 2px solid rgba(143, 232, 246, 0.8); outline-offset: -2px; }
+/* One quiet word; the day's headline lives only in title/aria-label. */
 .opening-strip #opening-strip-link {
   min-width: 0;
   overflow: hidden;
@@ -3596,7 +3588,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
     !important because the Sigma stage scopes these rules behind its stage id,
     which outranks a class selector on its own.
   */
-  body.node-card-sheet-open .sigma-footer .opening-strip,
+  /* footer-home-v1: the three home words stay, lifted with the footer. */
   body.node-card-sheet-open .sigma-footer .sigma-counts,
   body.node-card-sheet-open .sigma-footer .sigma-hint,
   body.node-card-sheet-open .sigma-footer .sigma-context,
@@ -13992,33 +13984,33 @@ function downloadPngBlob(blob) {
       return openingPickPromise;
     }
 
-    // Renders the article strip for a highlight pick only: fixed
-    // "Blabbermouth news" link text, headline in title/aria-label only.
-    // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip is the
-    // article strip — it appears only when today's pick carries a story.
-    // A daily pick, the Aaron fallback, a null pick (a stale pick that
-    // 404d) hides the strip entirely. Feed text never becomes HTML.
+    // Renders the Blabbermouth word (footer-home-v1): the day's story when
+    // the pick carries one -- fixed word, headline in title/aria-label
+    // only -- and blabbermouth.net itself otherwise. The word never leaves
+    // the home row and is never a dead link; a daily pick, the Aaron
+    // fallback, a stale pick or a feed hiccup all land on the site itself.
+    // Feed text never becomes HTML.
     function renderOpeningStrip(pick) {
-      // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip lives
-      // in the Sigma footer template, which only exists once the stage is
-      // built — but this runs during the boot pick, before init. Remember
-      // the pick so initSigmaExplorer can re-apply it once the strip
-      // element exists. A null pick (404 retry) clears it the same way.
+      // The strip lives in the Sigma footer template, which only exists
+      // once the stage is built -- but this runs during the boot pick,
+      // before init. Remember the pick so initSigmaExplorer can re-apply
+      // it once the element exists.
       window.__openingStripPick = pick;
       const strip = document.getElementById('opening-strip');
       if (!strip) return;
       const story = pick && pick.source === 'highlight' ? pick.story : null;
-      if (!story) {
-        strip.hidden = true;
-        return;
-      }
       const link = document.getElementById('opening-strip-link');
-      if (link) {
+      if (!link) return;
+      if (story) {
         link.href = story.articleUrl;
         link.title = story.headline;
-        link.setAttribute('aria-label', `Blabbermouth news: ${story.headline}`);
-        link.hidden = false;
+        link.setAttribute('aria-label', `Blabbermouth: ${story.headline}`);
+      } else {
+        link.href = 'https://blabbermouth.net/';
+        link.removeAttribute('title');
+        link.removeAttribute('aria-label');
       }
+      link.hidden = false;
       strip.hidden = false;
     }
 
