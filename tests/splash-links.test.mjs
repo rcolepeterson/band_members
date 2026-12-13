@@ -15,6 +15,9 @@
 // V4 (2026-12-03): the footer INFO (follow links + footer line) is
 // back, floating over the stars in the footer area (.sky-foot) —
 // still no bands. Pins keep the info present and the bars gone.
+// Gold footer (Aaron, 2026-12-12): five small site-gold platform
+// logos centered, TikTok + YouTube added, duplicate home / Daily
+// footer links removed, Sound a grey word that is gold only on.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -146,7 +149,6 @@ test('V4: footer info floats over the sky — no header or footer bands', () => 
     SPLASH.includes('href="https://www.facebook.com/groups/3634155073429202"'),
     'Expected the Facebook Group follow link.'
   );
-  assert.ok(SPLASH.includes('>sixdegreesofrock.com<'), 'Expected the footer home link.');
   assert.ok(
     SPLASH.includes('Every band is closer than you think.'),
     'Expected the footer slogan.'
@@ -177,4 +179,35 @@ test('splash sky hero and soundtrack anchors are present', () => {
     SPLASH.includes('/api/game-daily'),
     'Expected the sky to read today\'s pair from /api/game-daily.'
   );
+});
+
+test('gold footer: five small gold logos centered, duplicates gone', () => {
+  const foot = SPLASH.slice(SPLASH.indexOf('class="sky-foot"'), SPLASH.indexOf('</div>\n    </div>', SPLASH.indexOf('class="sky-foot"')));
+  const labels = [...foot.matchAll(/class="social"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(labels, ['Instagram', 'TikTok', 'YouTube', 'Facebook Group', 'Email']);
+  for (const href of [
+    'https://www.instagram.com/sixdegreesofrock',
+    'https://www.tiktok.com/@sixdegreesofrock',
+    'https://www.youtube.com/@SixDegreesofRock',
+    'https://www.facebook.com/groups/3634155073429202',
+  ]) assert.ok(foot.includes(`href="${href}"`), `Expected ${href}.`);
+  assert.ok(foot.includes('id="email-link" href="#"'), 'Email stays tap-assembled.');
+  assert.ok(!foot.includes('sixdegreesofrock.com</a>'), 'Duplicate home link stays gone.');
+  assert.ok(!foot.includes('Daily Chain &amp; games'), 'Duplicate Daily link stays gone.');
+  assert.ok(!foot.includes('s-name') && !foot.includes('s-sub'), 'No pill names or subtitles.');
+  assert.ok(foot.includes('<span class="f-mark">6*</span> <span class="f-slogan">&middot; Every band is closer than you think.</span>'));
+  assert.match(SPLASH, /\.social-row \{ display: flex; gap: 2px; justify-content: center; flex-wrap: nowrap; \}/);
+  const social = SPLASH.match(/a\.social \{([^}]*)\}/)[1];
+  assert.ok(social.includes('width: 44px') && social.includes('height: 44px'));
+  assert.ok(social.includes('background: none') && social.includes('border: none'));
+  assert.ok(social.includes('color: var(--gold)'));
+  assert.match(SPLASH, /--gold: #ffb454;/);
+  assert.match(SPLASH, /a\.social svg \{[^}]*width: 16px; height: 16px;[^}]*color: var\(--gold\);/s);
+  assert.match(SPLASH, /a\.social:hover svg, a\.social:focus-visible svg \{ color: #ffd9a0; \}/);
+  assert.match(SPLASH, /\.sky-foot-line \.f-slogan \{ display: none; \}/);
+  const sound = SPLASH.match(/\.sky-sound \{([^}]*)\}/)[1];
+  assert.ok(sound.includes('background: none') && sound.includes('border: none'));
+  assert.ok(sound.includes('color: var(--ink-faint)') && sound.includes('min-height: 44px'));
+  assert.ok(SPLASH.includes('.sky-sound[aria-pressed="true"] { color: var(--gold); }'));
+  assert.ok(SPLASH.includes("var parts = ['aaron', 'sixdegreesofrock', 'com'];"));
 });
