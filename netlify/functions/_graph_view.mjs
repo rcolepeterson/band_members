@@ -27,9 +27,18 @@
 //   - person node id = plain member name, UNLESS a band shares that name, in
 //     which case the person gets "Name (musician)" (PERSON_ID_SUFFIX).
 //   - links: one per membership, source = band node id, target = person id.
-//   - nodes are created ONLY for bands/members referenced by a membership,
-//     exactly as buildMasterGraph only creates nodes from rows. Orphan bands
-//     therefore cannot be anchors (same as the client).
+//   - ORPHANS ARE FIRST-CLASS (orphan-anchor-v1, Aaron's standing rule):
+//     bands/people with no memberships are still nodes, so a row search
+//     suggests is an anchor the view can serve. Before this, nodes came
+//     only from the memberships loop, so a zero-member band (Lou Reed solo,
+//     2026-12-12) was suggested by /api/graph-search and then 404'd here as
+//     an unknown anchor. An orphan whose display id is already taken (a
+//     same-name band in the same location cluster, or a same-name person)
+//     adds no second node -- display ids stay unique, exactly as connected
+//     same-name rows already merge, and its uuid aliases to that shared
+//     node (anchorAliases) instead of 404'ing. This deliberately diverges from the
+//     local buildMasterGraph, which still builds nodes from membership rows
+//     only; governor is the default path, ?governor=0 keeps the old gap.
 //   - NO bios and NO band_links are carried into views (the endpoint must
 //     never return them); band genre is kept because the client node has it.
 // ORDER-INDEPENDENCE: bands are sorted by (created_at, id) before grouping
@@ -137,13 +146,20 @@ export function hashString(value) {
 // and minSeparation. Same inputs -> same key -> same cached positions.
 // A data edit changes the version, so the old key is simply never served
 // again (orphaned, never reused).
+// NAMESPACE (orphan-anchor-v1): a 404 was never cached, so a formerly
+// unknown orphan anchor computes fresh on its own -- but every view cached
+// before orphans became nodes carries a stale totalNodes, and view blobs
+// have no TTL (only the data version retires them). The 'orphan1' segment
+// retires those views once, so Counts is right immediately after deploy
+// instead of after the next data edit. Giant views recompute once through
+// the background worker, the same as after any data-version change.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-v${versionHash}-${paramsHash}`;
+  return `graph-view-orphan1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
@@ -290,6 +306,50 @@ export function buildMasterFromPayload(payload = {}) {
       weight: Number(m.weight != null ? m.weight : 1),
     });
   }
+  // ORPHANS (orphan-anchor-v1): every band/person row the memberships loop
+  // did not reach becomes a node with no links, under the same deterministic
+  // display id it would have had connected (nodeIdByBandId already covers
+  // every named band; personNodeId already suffixes a person who shares a
+  // band's name, orphan band included). Added AFTER the memberships loop and
+  // only when the id is free, so a connected node is never overwritten and
+  // a same-name/same-cluster orphan never creates a duplicate id. Bands run
+  // in (created_at, id) order and people in id order, so which row wins a
+  // shared id never depends on payload order. No bios, same fields as the
+  // connected nodes above.
+  for (const band of orderedBands) {
+    const bandNodeId = nodeIdByBandId.get(band.id) || '';
+    if (!bandNodeId || nodeMap.has(bandNodeId)) continue;
+    nodeMap.set(bandNodeId, {
+      id: bandNodeId,
+      uuid: band.id || '',
+      name: band.name || bandNodeId,
+      type: 'band',
+      city: band.city || '',
+      state: band.state || '',
+      country: band.country || '',
+      genre: band.genre || '',
+    });
+  }
+  const orderedMembers = members.slice().sort((a, b) =>
+    String(a.id).localeCompare(String(b.id)));
+  for (const member of orderedMembers) {
+    const memberName = String(member.name || '').trim();
+    if (!memberName) continue;
+    const pid = personNodeId(memberName);
+    if (!pid || nodeMap.has(pid)) continue;
+    nodeMap.set(pid, {
+      id: pid,
+      uuid: member.id || '',
+      name: memberName,
+      type: 'person',
+      city: member.city || '',
+      state: member.state || '',
+      country: member.country || '',
+      instrument1: member.instrument1 || '',
+      instrument2: member.instrument2 || '',
+      popularity_score: member.popularity_score != null ? Number(member.popularity_score) : 0,
+    });
+  }
   // Person city fallback (client: the row's band location): deterministic
   // first band by node id, only when the member row itself has no location.
   for (const [pid, rows] of personBandRows) {
@@ -318,10 +378,24 @@ export function buildMasterFromPayload(payload = {}) {
   links.sort((a, b) =>
     String(a.source).localeCompare(String(b.source)) ||
     String(a.target).localeCompare(String(b.target)));
-  return { nodes, links };
+  // Every row's uuid -> the display node that carries it. A node stores one
+  // uuid, so a merged same-name row (orphan or connected) would otherwise
+  // be suggested by search, offered by the groups tour, and then 404 here.
+  // Server-internal only: layoutView never serializes the master, so this
+  // map cannot ride along in a view response.
+  const anchorAliases = new Map();
+  for (const band of bands) {
+    const id = nodeIdByBandId.get(band.id);
+    if (band.id && id && nodeMap.has(id)) anchorAliases.set(String(band.id).trim().toLowerCase(), id);
+  }
+  for (const member of members) {
+    const id = personNodeId(String(member.name || '').trim());
+    if (member.id && id && nodeMap.has(id)) anchorAliases.set(String(member.id).trim().toLowerCase(), id);
+  }
+  return { nodes, links, anchorAliases };
 }
 
-function resolveAnchorId(masterNodes, anchor) {
+function resolveAnchorId(masterNodes, anchor, anchorAliases = null) {
   const byId = new Map(masterNodes.map((n) => [n.id, n.id]));
   if (byId.has(anchor)) return anchor;
   const key = normalizeAnchorKey(anchor);
@@ -338,6 +412,9 @@ function resolveAnchorId(masterNodes, anchor) {
     for (const node of masterNodes) {
       if (node.uuid && String(node.uuid).trim().toLowerCase() === uuidKey) return node.id;
     }
+    // Merged same-name row: land on the shared display node, the same place
+    // its plain name lands (orphan-anchor-v1).
+    if (anchorAliases && anchorAliases.has(uuidKey)) return anchorAliases.get(uuidKey);
   }
   return null;
 }
@@ -379,7 +456,7 @@ function sortedObjectFromMap(map) {
 export function buildViewNodes(payload, rawParams) {
   const params = normalizeViewParams(rawParams);
   const master = buildMasterFromPayload(payload);
-  const anchorId = resolveAnchorId(master.nodes, params.anchor);
+  const anchorId = resolveAnchorId(master.nodes, params.anchor, master.anchorAliases);
   const empty = {
     anchor: params.anchor,
     anchorId: null,
