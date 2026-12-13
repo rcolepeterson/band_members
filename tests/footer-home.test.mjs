@@ -360,7 +360,9 @@ test('Expand: always visible and enabled in a rendered view, popup toggles', () 
   // The popup itself: Counts-style, above home, aria-live, gold on an
   // island; tapping Expand again puts it away, and the two panels
   // never stack.
-  assert.match(footer, /<p class="sigma-expand-note" id="sigma-expand-note" aria-live="polite" hidden><\/p>/);
+  // twinkle-thinking-v1: the sentence lives in its own live span so the
+  // quiet x beside it survives every message (tests/twinkle-thinking).
+  assert.match(footer, /<p class="sigma-expand-note" id="sigma-expand-note" hidden><span class="sigma-expand-note__text" aria-live="polite"><\/span><button type="button" class="sigma-panel-close sigma-expand-note__close" aria-label="Close">&times;<\/button><\/p>/);
   assert.match(EXPLORER, /\.sigma-expand-note\[data-kind="island"\]\{color:#ffb454\}/);
   assert.match(EXPLORER, /if \(currentExpandMessage\) \{ toggleExpandNote\(\); return; \}/,
     'a whole view answers instead of re-fetching itself');
@@ -370,7 +372,7 @@ test('Expand: always visible and enabled in a rendered view, popup toggles', () 
   );
   assert.match(toggle, /const open = expandNoteEl\.hidden;/);
   assert.match(toggle, /setCountsOpen\(false, false\);/, 'opening the popup closes Counts');
-  assert.match(toggle, /expandNoteEl\.textContent = currentExpandMessage\.text;/);
+  assert.match(toggle, /expandNoteTextEl\.textContent = currentExpandMessage\.text;/);
   assert.match(toggle, /expandNoteEl\.dataset\.kind = currentExpandMessage\.kind;/);
   assert.match(toggle, /expandNoteEl\.hidden = !open;/, 'tap again puts it away');
   assert.match(toggle, /expandBtn\.setAttribute\('aria-expanded', String\(open\)\);/);
@@ -420,7 +422,9 @@ test('sheet open: narration stands down, the home words stay', () => {
 test('Counts panel unchanged: collapsed by default, remembered, sentences inside', () => {
   assert.match(EXPLORER, /<div class="sigma-counts" id="sigma-counts" hidden>/);
   assert.match(EXPLORER, /rbft:graph-counts-open/);
-  assert.match(EXPLORER, /countsToggle\.addEventListener\('click', \(\) => setCountsOpen\(countsEl\.hidden\)\);/);
+  // twinkle-thinking-v1: the word opens remembered and closes through
+  // the shared close, so a forced retry note never rewrites the choice.
+  assert.match(EXPLORER, /if \(countsEl\.hidden\) setCountsOpen\(true\);\s*\n\s*else closeCountsPanel\(\);/);
   const footer = footerMarkup();
   const panel = footer.slice(
     footer.indexOf('<div class="sigma-counts"'),

@@ -135,7 +135,7 @@ test('Expand answers a whole view with its popup instead of a re-render', () => 
     EXPLORER.includes('if (currentExpandMessage) { toggleExpandNote(); return; }'),
     'Expected expand() to short-circuit on an island.'
   );
-  assert.ok(EXPLORER.includes('expandNoteEl.textContent = currentExpandMessage.text;'), 'Expected the popup to carry the message.');
+  assert.ok(EXPLORER.includes('expandNoteTextEl.textContent = currentExpandMessage.text;'), 'Expected the popup to carry the message.');
 });
 
 test('the island button announces its intent for the page to answer', () => {
