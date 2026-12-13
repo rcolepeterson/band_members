@@ -8,30 +8,35 @@
 // fetches exactly one full card (graph-card.mjs) and exactly one
 // neighborhood view for the node the visitor picks.
 //
-// What is deliberately NOT here: bio, links, memberships, popularity_score,
-// genre, label, albums, years_active, created_at, added_by — none of those
-// columns are selected, and searchNames() allowlist-maps every row to the
-// six public fields, so even a cached payload carrying extra fields could
-// not leak them into a response. Tests assert this on rows that DO carry
-// those fields.
+// What is deliberately NOT here: bio, links, popularity_score, genre,
+// label, albums, years_active, created_at, added_by — none of those columns
+// are selected, and searchNames() allowlist-maps every row to the public
+// fields, so even a cached payload carrying extra fields could not leak
+// them into a response. Tests assert this on rows that DO carry those
+// fields. The one membership-derived extra (search-picker-v1) is picker
+// context: up to three band NAMES for a person and a solo boolean for a
+// band -- public graph facts the constellation itself draws, no tenure,
+// no ids beyond the row's own.
 //
 // Flow (mirrors _graph_cache.mjs, but the cached object is the names list,
 // not a servable response, because each request filters + limits it):
-//   1. Cheap getDataVersion over the two tables that feed the names list
-//      (bands, band_members — memberships/links cannot change a name, so
-//      they are NOT version inputs here; a membership edit alone does not
-//      invalidate the names cache).
+//   1. Cheap getDataVersion over the tables that feed the names list
+//      (bands, band_members, and -- since picker context rides along --
+//      memberships; a membership edit can change a person's band context
+//      or a band's solo flag, so it must invalidate the cache).
 //   2. Serve the Blobs-cached names payload keyed by that version
 //      (prefix 'graph-search-names', same blobKeyFor + 24h-meta freshness
 //      pattern as serveCachedGraph) when present and fresh.
 //   3. Otherwise build from Neon: one UNION ALL select of id, name, city,
 //      state, country (+ a 'band'/'member' type literal) ordered by name,
 //      then save the payload + meta back to Blobs best-effort.
-//   4. Filter server-side, case-insensitively, on name AND on id (band ids
-//      for colliding names carry a city suffix and therefore differ from
-//      the plain name — a query for the suffixed form must still match),
-//      ranked exact-first, then name-prefix, then substring (see
-//      searchNames), then clamp limit and slice.
+//   4. Filter server-side on name AND on id (band ids for colliding names
+//      carry a city suffix and therefore differ from the plain name — a
+//      query for the suffixed form must still match), compared through the
+//      shared normalizeSearchKey (scripts/search-picker.mjs: diacritics and
+//      punctuation fold, so "Kings X" finds King's X), ranked exact-first,
+//      then name-prefix, then substring (see searchNames), then clamp limit
+//      and slice.
 //
 // Cache headers: public, 60s fresh like bands_neon; the Blobs version key
 // (not the CDN TTL) is the staleness guard, so a names edit surfaces as
@@ -51,12 +56,15 @@ import {
   MAX_BLOB_AGE_MS,
   getGraphStore,
 } from './_graph_cache.mjs';
+import { normalizeSearchKey } from '../../scripts/search-picker.mjs';
 
-// Tables whose changes invalidate the names payload. Memberships and links
-// carry no names, so they are excluded on purpose: a membership edit alone
-// must not force a names rebuild.
-export const SEARCH_TABLES = ['bands', 'band_members'];
-export const SEARCH_BLOB_PREFIX = 'graph-search-names';
+// Tables whose changes invalidate the names payload. Memberships joined in
+// search-picker-v1: they carry no names of their own, but the picker context
+// (a person's bands, a band's solo flag) is derived from them.
+export const SEARCH_TABLES = ['bands', 'band_members', 'memberships'];
+// v2: payload rows gained contextBands + solo; a v1 blob must never serve
+// the new picker rows without them.
+export const SEARCH_BLOB_PREFIX = 'graph-search-names-v2';
 
 // Same values as bands_neon.mjs BANDS_CACHE_CONTROL (kept as a local
 // constant so this file does not import the whole bands endpoint).
@@ -66,7 +74,7 @@ export const MAX_LIMIT = 50;
 
 // The ONLY fields a search result may carry. searchNames() maps through
 // this list, so extra columns on a cached/Neon row can never leak out.
-export const SEARCH_RESULT_FIELDS = ['id', 'name', 'type', 'city', 'state', 'country'];
+export const SEARCH_RESULT_FIELDS = ['id', 'name', 'type', 'city', 'state', 'country', 'contextBands', 'solo'];
 
 /**
  * Clamp a raw `limit` query value into [1, 50]; anything missing or
@@ -80,7 +88,8 @@ export function parseSearchLimit(raw) {
 }
 
 /**
- * Pure search over a names payload: case-insensitive match on name OR id,
+ * Pure search over a names payload: folded-key match on name OR id
+ * (normalizeSearchKey -- the same key the client's exact submit uses),
  * ranked in tiers and capped at `limit`. Tier 0: exact name (or exact
  * id). Tier 1: name starts with the query. Tier 2: any other substring
  * match on name or id. Payload order is preserved inside each tier.
@@ -96,19 +105,21 @@ export function parseSearchLimit(raw) {
  * failed the same way. Exact-first ranking fixes the whole class.
  */
 export function searchNames(entries = [], q = '', limit = DEFAULT_LIMIT) {
-  const needle = String(q || '').trim().toLowerCase();
+  const needle = normalizeSearchKey(q);
   if (!needle) return [];
   const capped = parseSearchLimit(limit);
   const tiers = [[], [], []];
   for (const row of entries) {
     const name = String(row?.name ?? '');
     const id = String(row?.id ?? '');
-    const lname = name.toLowerCase();
-    const lid = id.toLowerCase();
+    // Keys ride in the cached payload (buildNamesPayload) so a request does
+    // not re-fold 35k names; rows without them (tests, old shapes) fold here.
+    const keyName = typeof row?.nameKey === 'string' ? row.nameKey : normalizeSearchKey(name);
+    const keyId = typeof row?.idKey === 'string' ? row.idKey : normalizeSearchKey(id);
     let tier = -1;
-    if (lname === needle || lid === needle) tier = 0;
-    else if (lname.startsWith(needle)) tier = 1;
-    else if (lname.includes(needle) || lid.includes(needle)) tier = 2;
+    if (keyName === needle || keyId === needle) tier = 0;
+    else if (keyName.startsWith(needle)) tier = 1;
+    else if (keyName.includes(needle) || keyId.includes(needle)) tier = 2;
     if (tier < 0) continue;
     tiers[tier].push({
       id,
@@ -117,21 +128,56 @@ export function searchNames(entries = [], q = '', limit = DEFAULT_LIMIT) {
       city: row?.city ?? null,
       state: row?.state ?? null,
       country: row?.country ?? null,
+      // Picker context only, sanitized here so a cached row can never push
+      // anything but band-name strings and a boolean into a response.
+      contextBands: Array.isArray(row?.contextBands)
+        ? row.contextBands.filter((band) => typeof band === 'string' && band).slice(0, 3)
+        : [],
+      solo: row?.solo === true,
     });
   }
   return tiers[0].concat(tiers[1], tiers[2]).slice(0, capped);
 }
-
 /**
  * Build the full names payload from Neon. One UNION ALL: bands and members
  * share exactly the columns the response needs, plus a type literal.
  * Ordered by name (ties by type, then id, so the order is deterministic).
  */
 export async function buildNamesPayload(sql) {
+  // Picker context (search-picker-v1), derived in the one cached build so a
+  // request never pays for it:
+  //   - a person's contextBands: at most three band names, founding/original
+  //     memberships (weight 1) first, then the bigger band (more members --
+  //     Duran Duran outranks a side project), then name for determinism.
+  //   - a band's solo flag: the band's own name is one of its members
+  //     (Ozzy Osbourne the act vs Ozzy Osbourne the person). A same-name
+  //     person who is NOT a member does not make a band solo.
   const rows = await sql`
-    select id, name, city, state, country, 'band' as type from bands
+    select b.id, b.name, b.city, b.state, b.country, 'band' as type,
+           '[]'::jsonb as "contextBands",
+           exists (
+             select 1 from memberships m
+             join band_members p on p.id = m.member_id
+             where m.band_id = b.id and lower(p.name) = lower(b.name)
+           ) as solo
+    from bands b
     union all
-    select id, name, city, state, country, 'member' as type from band_members
+    select p.id, p.name, p.city, p.state, p.country, 'member' as type,
+           coalesce((
+             select jsonb_agg(ctx.name order by ctx.weight, ctx.members desc, ctx.name)
+             from (
+               select b2.name, min(m2.weight) as weight,
+                      (select count(*) from memberships m3 where m3.band_id = b2.id) as members
+               from memberships m2
+               join bands b2 on b2.id = m2.band_id
+               where m2.member_id = p.id
+               group by b2.id, b2.name
+               order by min(m2.weight), members desc, b2.name
+               limit 3
+             ) ctx
+           ), '[]'::jsonb) as "contextBands",
+           false as solo
+    from band_members p
     order by name, type, id
   `;
   return {
@@ -143,10 +189,15 @@ export async function buildNamesPayload(sql) {
       city: row.city ?? null,
       state: row.state ?? null,
       country: row.country ?? null,
+      contextBands: Array.isArray(row.contextBands) ? row.contextBands : [],
+      solo: row.solo === true,
+      // Cache-internal folded keys; searchNames allowlist-maps them out of
+      // every response.
+      nameKey: normalizeSearchKey(row.name),
+      idKey: normalizeSearchKey(row.id),
     })),
   };
 }
-
 function jsonResponse(status, body, cacheControl = 'no-store') {
   return new Response(JSON.stringify(body), {
     status,
