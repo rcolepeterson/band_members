@@ -74,9 +74,10 @@ export function popularityWeight(popularityScore, maxPopularity = 100) {
  * @param {Array} params.links - Array of {source, target}
  * @param {string} params.anchorId - ID of anchor node
  * @param {number} params.minSeparation - Minimum distance between nodes
+ * @param {number} [params.hops] - View hops; only used by the gated sole-band seed below
  * @returns {Map} positions - Map of id -> {x, y}
  */
-export function polygonLayout({ nodes, links, anchorId, minSeparation = 30 }) {
+export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops }) {
   // ORDER-INDEPENDENCE: Sort nodes and links by ID before processing.
   // The live site builds the graph in a different order than test harnesses
   // (API order vs internal graph order). Without sorting, the same graph
@@ -115,6 +116,35 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30 }) {
     adjacency.get(b).push(a);
   });
   
+  // SOLE-BAND SEED (sole-band-layout-v1, Aaron's explicit layout-lock
+  // exception 2026-12-12). One shape only: a person anchor at hops <= 2
+  // with exactly one visible band and an ODD number of other visible
+  // members in that band. Line placement centers a lone band on the
+  // anchor (offset 0), so the band then has no parent direction
+  // (atan2(0, 0) = 0), an odd polygon puts one member due west, and
+  // separation pushes the anchor west onto that member's edge -- a false
+  // connection the zero-crossings metric cannot see, because a node on a
+  // line is not a crossing (Acey Slade / Preston Nash, and roughly half
+  // of default person anchors). Seeding the sole band one minSeparation
+  // east restores the real parent-west direction and the existing
+  // +PI/N gap rotation. Everything else -- band anchors, multi-band
+  // people, even counts, hops >= 3, callers that pass no hops -- takes
+  // the untouched path and is position-identical.
+  const soleBandSeed = (() => {
+    if (!(Number(hops) <= 2)) return false;
+    if (nodeMap.get(anchorId)?.type !== 'person') return false;
+    // Unique ids: duplicate membership rows exist live (Twasmonaut), and
+    // counting list entries would flip an even band odd and move a view
+    // this gate promises to leave alone.
+    const anchorNeighbors = [...new Set(adjacency.get(anchorId) || [])].filter(id => nodeMap.has(id));
+    if (anchorNeighbors.length !== 1) return false;
+    const bandId = anchorNeighbors[0];
+    if (nodeMap.get(bandId)?.type !== 'band') return false;
+    const otherMembers = [...new Set(adjacency.get(bandId) || [])]
+      .filter(id => id !== anchorId && nodeMap.has(id));
+    return otherMembers.length % 2 === 1;
+  })();
+
   // BFS from anchor, placing polygons
   const visited = new Set();
   const queue = [{ id: anchorId, x: 0, y: 0, parentX: 0, parentY: 0 }];
@@ -234,7 +264,9 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30 }) {
       // Reorder unvisited to match ordered, and use line vertices
       unvisited.length = 0;
       ordered.forEach(id => unvisited.push(id));
-      vertices = lineVertices;
+      vertices = soleBandSeed && current.id === anchorId
+        ? [{ x: minSeparation, y: 0 }]
+        : lineVertices;
     }
     
     unvisited.forEach((neighborId, index) => {
