@@ -221,6 +221,7 @@ export default async (req) => {
       bandId: result.band.id,
       bandName: result.band.name,
       actorUserId: user.id,
+      changeSummary: 'band added to the graph',
     });
 
     // Contributor thank-you (Aaron, 2026-10-19): thanks the person who
