@@ -125,17 +125,17 @@ test('updateChrome shows the row only on an island and publishes the state', () 
   assert.ok(EXPLORER.includes('islandEl.hidden = !currentIsland'), 'Expected updateChrome to toggle the island row.');
   assert.ok(EXPLORER.includes("'rbft:sigma-island'"), 'Expected the island state to be published for the page.');
   assert.ok(
-    EXPLORER.includes('expandBtn.disabled = !remaining && !currentIsland'),
+    EXPLORER.includes('expandBtn.disabled = false;'),
     'Expected Expand to stay enabled on an island so it can answer.'
   );
 });
 
-test('Expand answers an island with the pulse instead of a re-render', () => {
+test('Expand answers a whole view with its popup instead of a re-render', () => {
   assert.ok(
-    EXPLORER.includes('if (currentIsland) { pulseIsland(); return; }'),
+    EXPLORER.includes('if (currentExpandMessage) { toggleExpandNote(); return; }'),
     'Expected expand() to short-circuit on an island.'
   );
-  assert.ok(EXPLORER.includes("islandEl.classList.add('sigma-island--pulse')"), 'Expected the pulse to light the island row.');
+  assert.ok(EXPLORER.includes('expandNoteEl.textContent = currentExpandMessage.text;'), 'Expected the popup to carry the message.');
 });
 
 test('the island button announces its intent for the page to answer', () => {

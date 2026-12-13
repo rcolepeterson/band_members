@@ -20,24 +20,25 @@ test('counts panel collapsed by default, remembered, exact sentences inside', ()
     assert.ok(counts.includes(c), c);
 });
 
-test('pills are nav only, no dead pills, Expand out of the burger', () => {
-  assert.match(EXPLORER, /expandBtn\.hidden = !remaining && !currentIsland;/);
-  assert.match(EXPLORER, /otherGroupsBtn\.hidden = !\(currentIsland \|\| graphFiltersActive\(\)\);/);
+test('home words are nav only, Expand never leaves, Expand out of the burger', () => {
+  assert.match(EXPLORER, /expandBtn\.hidden = false;/); // footer-home-v1: Expand stays home
+  assert.match(EXPLORER, /currentExpandMessage\.kind === 'island'/);
   assert.match(EXPLORER, /Members \$\{info\.group \+ 1\}\/\$\{info\.groupCount\}/);
   assert.match(EXPLORER, /'Show next members'/);
   assert.match(EXPLORER, /'Show next group'/);
   assert.match(EXPLORER, /aria-label="Know a connection\? Add it"/);
   assert.doesNotMatch(EXPLORER, /key: 'expand',/);
   assert.match(EXPLORER, /expandBtn\.addEventListener\('click'/);
-  assert.match(EXPLORER, /\.sigma-footer-pills\{display:flex;flex-wrap:nowrap;/);
-  assert.match(EXPLORER, /\.sigma-footer-pill\{border:0;/);
+  assert.match(EXPLORER, /\.sigma-footer-home\{display:grid;grid-template-columns:1fr 82px 1fr;width:min\(364px,100%\);/); // footer-home QA: Counts true centre
+  assert.match(EXPLORER, /\.sigma-footer-word\{border:0;/);
 });
 
-test('Blabbermouth is a quiet gold link, story-gated, deep links included', () => {
+test('Blabbermouth is the third home word, story or site, deep links included', () => {
   assert.match(INDEX, /#opening-strip-link \{\s*\n\s*min-width: 0;\s*\n\s*overflow: hidden;\s*\n\s*text-overflow: ellipsis;/);
   assert.match(INDEX, /link\.title = story\.headline;/);
-  assert.match(INDEX, /Blabbermouth news: \$\{story\.headline\}/);
-  assert.match(EXPLORER, />Blabbermouth news<\/a>/);
+  assert.match(INDEX, /Blabbermouth: \$\{story\.headline\}/);
+  assert.match(EXPLORER, />Blabbermouth<\/a>/);
+  assert.match(INDEX, /link\.href = 'https:\/\/blabbermouth\.net\/';/);
   assert.equal((INDEX.match(/fetchOpeningPick\(\{ advanceCycle: false \}\)/g) || []).length, 2,
     'governor and local deep links load the link without burning a cycle step');
   assert.match(INDEX, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);

@@ -606,18 +606,28 @@ test('opening pick: the local boot resolves the pick before the master publishes
   assert.match(localBoot, /window\.RBFT_OPENING_ANCHOR = openingPick\.anchor;/);
 });
 
-test('article strip: markup lives in the Sigma footer under the pills, hidden by default', () => {
-  // HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip moved out of
-  // the panel (above the stage) and into the Sigma footer template, first
-  // child of .sigma-footer, directly above the "You are viewing..." line.
+test('article strip: markup is the third home word in the Sigma footer, present by default', () => {
+  // footer-home-v1 (Aaron, 2026-12-12) supersedes the quiet strip under
+  // the pills: Expand, Counts, Blabbermouth are three text-only words in
+  // one fixed grid, the occasional moves on a line above, legal touching
+  // below. The word is in the template, visible, pointing at the site
+  // itself until a story replaces the href.
   const footerAt = EXPLORER.indexOf('<div class="sigma-footer">');
-  const stripAt = EXPLORER.indexOf('id="opening-strip"', footerAt);
   const hintAt = EXPLORER.indexOf('sigma-hint', footerAt);
-  const pillsAt = EXPLORER.indexOf('sigma-footer-pills', footerAt);
-  assert.ok(footerAt >= 0 && hintAt > footerAt && pillsAt > hintAt && stripAt > pillsAt, 'pills first, quiet news link under them');
-  assert.doesNotMatch(INDEX_HTML, /<div class="opening-strip" id="opening-strip" hidden>/, 'strip no longer sits in the panel above the stage');
-  assert.match(EXPLORER, /<div class="opening-strip" id="opening-strip" hidden>/);
-  assert.match(EXPLORER, /<a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Blabbermouth news<\/a>/);
+  const occasionalAt = EXPLORER.indexOf('<div class="sigma-footer-occasional">', footerAt);
+  const homeAt = EXPLORER.indexOf('<div class="sigma-footer-home">', footerAt);
+  const expandAt = EXPLORER.indexOf('>Expand</button>', footerAt);
+  const countsAt = EXPLORER.indexOf('>Counts</button>', footerAt);
+  const stripAt = EXPLORER.indexOf('id="opening-strip"', footerAt);
+  const legalAt = EXPLORER.indexOf('<p class="sigma-legal">', footerAt);
+  assert.ok(footerAt >= 0 && hintAt > footerAt && occasionalAt > hintAt &&
+    homeAt > occasionalAt && expandAt > homeAt && countsAt > expandAt &&
+    stripAt > countsAt && legalAt > stripAt,
+    'occasional above home; Expand, Counts, Blabbermouth; legal below');
+  assert.doesNotMatch(INDEX_HTML, /<div class="opening-strip" id="opening-strip"/, 'strip does not sit in the panel above the stage');
+  assert.match(EXPLORER, /<div class="opening-strip" id="opening-strip">/);
+  assert.match(EXPLORER, /<a class="sigma-footer-word" id="opening-strip-link" href="https:\/\/blabbermouth\.net\/" target="_blank" rel="noopener noreferrer">Blabbermouth<\/a>/);
+  assert.doesNotMatch(EXPLORER, /Blabbermouth news/, '"news" dropped');
   assert.doesNotMatch(EXPLORER, /opening-strip-headline/);
 });
 
@@ -626,16 +636,22 @@ test('article strip: no Aaron chip/link in the footer (removed 2026-12-12)', () 
   assert.doesNotMatch(INDEX_HTML, /opening-aaron-chip/);
 });
 
-test('article strip: renderOpeningStrip shows the strip only with a story, story-gated', () => {
+test('article strip: renderOpeningStrip is story-or-site, never hidden', () => {
   assert.match(INDEX_HTML, /function renderOpeningStrip\(pick\)/);
   assert.match(INDEX_HTML, /const story = pick && pick\.source === 'highlight' \? pick\.story : null;/);
-  // HIGHLIGHT STRIP (highlight-strip-story-gate-v1): the strip is the
-  // article strip — no story, no strip. A daily pick carries an anchor
-  // but no story, so the whole strip stays hidden.
-  assert.match(INDEX_HTML, /if \(!story\) \{/);
-  assert.match(INDEX_HTML, /strip\.hidden = true;/);
-  assert.match(INDEX_HTML, /link\.title = story\.headline;/);
+  // footer-home-v1 supersedes the story gate: the word never leaves the
+  // home row. A story takes the href, headline in title/aria-label only;
+  // a daily pick, the Aaron fallback, a stale pick or a feed hiccup all
+  // land on blabbermouth.net itself, with no stale headline left behind.
+  assert.match(INDEX_HTML, /if \(story\) \{/);
   assert.match(INDEX_HTML, /link\.href = story\.articleUrl;/);
+  assert.match(INDEX_HTML, /link\.title = story\.headline;/);
+  assert.match(INDEX_HTML, /link\.setAttribute\('aria-label', `Blabbermouth: \$\{story\.headline\}`\);/);
+  assert.match(INDEX_HTML, /\} else \{\s*\n\s*link\.href = 'https:\/\/blabbermouth\.net\/';/);
+  assert.match(INDEX_HTML, /link\.removeAttribute\('title'\);/);
+  assert.match(INDEX_HTML, /link\.removeAttribute\('aria-label'\);/);
+  assert.match(INDEX_HTML, /link\.hidden = false;\s*\n\s*strip\.hidden = false;/);
+  assert.doesNotMatch(INDEX_HTML, /strip\.hidden = true;/, 'no story gate hides the word');
   assert.doesNotMatch(INDEX_HTML, /const showChip = Boolean\(pick && pick\.anchor\);/);
   assert.doesNotMatch(INDEX_HTML, /chip\.hidden = !showChip/);
   // The strip element only exists once the stage is built, but this runs
@@ -647,24 +663,33 @@ test('article strip: renderOpeningStrip shows the strip only with a story, story
 test('article strip: the stage boot re-applies the stored pick once the footer exists', () => {
   const init = EXPLORER.slice(EXPLORER.indexOf('const stage = buildStage(doc, host);'));
   assert.match(init, /win\.renderOpeningStrip\(win\.__openingStripPick\)/);
-  // Only when a pick was stored: a deep link never called
-  // renderOpeningStrip, so the strip stays hidden as before.
+  // Only when a pick was stored: no stored pick yet leaves the
+  // template's blabbermouth.net fallback in place (footer-home-v1).
   assert.match(init, /win\.__openingStripPick !== undefined/);
 });
 
-test('article strip: quiet gold footer styling at 13px (above the 12px legibility floor)', () => {
+test('article strip: white home word at 14px, gold on Expand, sheet keeps home', () => {
   assert.match(INDEX_HTML, /\.opening-strip \{/);
   assert.match(INDEX_HTML, /\.opening-strip \{\s*\n\s*display: flex;/);
   assert.match(INDEX_HTML, /\.opening-strip \{\s*[^}]*justify-content: center;/);
-  assert.match(INDEX_HTML, /\.opening-strip \{\s*[^}]*font-size: 13px;/);
-  // Gold is the exact value of the "Show next members" button
-  // (.sigma-hub-groups__btn) — the two footer golds must stay one value.
-  assert.match(INDEX_HTML, /\.opening-strip \{\s*[^}]*color: #ffb454;/);
+  // footer-home-v1: the page wrapper carries no size or colour of its
+  // own -- the explorer lays the word out (display:contents, so the link
+  // holds the grid column) at the home row's 14px, white. Gold #ffb454
+  // points at the action, Expand, and stays the exact value of the
+  // "Show next members" button (.sigma-hub-groups__btn).
+  assert.doesNotMatch(INDEX_HTML, /\.opening-strip \{\s*[^}]*color: #ffb454;/);
+  assert.match(EXPLORER, /\.sigma-footer \.opening-strip\{display:contents\}/);
+  assert.match(EXPLORER, /\.sigma-footer-word\{[^}]*font-size:14px;/);
+  assert.match(EXPLORER, /\.sigma-footer #opening-strip-link\{color:#eaf4fb\}/);
+  assert.match(EXPLORER, /\.sigma-expand-pill\{color:#ffb454\}/);
   assert.match(EXPLORER, /\.sigma-hub-groups__btn\{[^}]*color:#ffb454;/);
   assert.match(INDEX_HTML, /\.opening-strip\[hidden\] \{ display: none; \}/);
-  // While a node card sheet is open the strip hides with the other footer
-  // narration lines, so it cannot bleed out from under the card on phones.
-  assert.match(INDEX_HTML, /body\.node-card-sheet-open \.sigma-footer \.opening-strip,/);
+  // A node card sheet no longer hides the word with the narration lines:
+  // the three home words stay, lifted with the footer above the sheet.
+  assert.doesNotMatch(INDEX_HTML, /body\.node-card-sheet-open \.sigma-footer \.opening-strip/);
+  assert.doesNotMatch(INDEX_HTML, /body\.node-card-sheet-open \.sigma-footer \.sigma-footer-home/);
+  assert.match(INDEX_HTML, /body\.node-card-sheet-open \.sigma-footer \.sigma-counts,/,
+    'the Counts PANEL still stands down for the sheet');
 });
 
 test('opening anchor: initSigmaExplorer threads openingAnchor into the first paint', () => {
