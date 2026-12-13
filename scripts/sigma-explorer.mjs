@@ -86,6 +86,11 @@ import {
   exactSearchMatches,
   searchResultLabels,
 } from './search-picker.mjs';
+import {
+  THINKING_TIMING,
+  createThinkingController,
+  mountTwinkleStars,
+} from './twinkle-thinking.mjs';
 
 // ---------------------------------------------------------------------------
 // GOVERNOR SECTION START — client governor layer (?governor=1).
@@ -684,6 +689,48 @@ const STAGE_CSS = `
     radial-gradient(2px 2px at 85% 60%, rgba(255,255,255,0.3) 50%, transparent 51%);
   background-size:340px 340px,220px 220px,180px 180px,420px 420px;
   will-change:transform}
+/* TWINKLING-STARS THINKING (Aaron, 2026-12-12): a fetch that outlasts the
+   300ms beat fades the whole old constellation out over 350ms -- nodes,
+   threads, labels, home star, focus ring, satellite -- and only stars
+   remain: the CSS field above plus this canvas of individually twinkling
+   stars (the gradient tiles cannot twinkle one star at a time; see
+   scripts/twinkle-thinking.mjs). No spinner, box, or text. Header and the
+   Expand / Counts / Blabbermouth home row are NOT in these selectors, so
+   they stay lit and put; an open card (which travel only closes on
+   arrival) dims instead of vanishing. Arrival is a 400ms crossfade;
+   an error snaps everything back with no transition at all. The canvas
+   never takes a pointer event, and the invisible constellation stops
+   taking them while it is gone, so nobody taps a node they cannot see. */
+#${STAGE_ID} .sigma-twinkle-stars{position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;opacity:0;transition:opacity ${THINKING_TIMING.fadeOutMs}ms ease}
+#${STAGE_ID} .sigma-canvas-host,#${STAGE_ID} .sigma-home-star,#${STAGE_ID} .sigma-focus-ring,
+#${STAGE_ID} .sigma-star-label,#${STAGE_ID} .sigma-power-satellite{
+  transition:opacity ${THINKING_TIMING.fadeOutMs}ms ease}
+body.rbft-thinking #${STAGE_ID} .sigma-twinkle-stars{opacity:1}
+body.rbft-thinking #${STAGE_ID} .sigma-canvas-host,body.rbft-thinking #${STAGE_ID} .sigma-home-star,
+body.rbft-thinking #${STAGE_ID} .sigma-focus-ring,body.rbft-thinking #${STAGE_ID} .sigma-star-label,
+body.rbft-thinking #${STAGE_ID} .sigma-power-satellite{opacity:0;pointer-events:none}
+body.rbft-thinking .node-card.is-open,body.rbft-thinking #${STAGE_ID} .sigma-power-card{
+  opacity:.42;transition:opacity ${THINKING_TIMING.fadeOutMs}ms ease}
+body.rbft-thinking-arrival #${STAGE_ID} .sigma-twinkle-stars{opacity:0;
+  transition:opacity ${THINKING_TIMING.arrivalMs}ms ease}
+body.rbft-thinking-arrival #${STAGE_ID} .sigma-canvas-host,
+body.rbft-thinking-arrival #${STAGE_ID} .sigma-home-star,
+body.rbft-thinking-arrival #${STAGE_ID} .sigma-focus-ring,
+body.rbft-thinking-arrival #${STAGE_ID} .sigma-star-label,
+body.rbft-thinking-arrival #${STAGE_ID} .sigma-power-satellite{opacity:1;
+  transition:opacity ${THINKING_TIMING.arrivalMs}ms ease}
+body.rbft-thinking-arrival .node-card.is-open,
+body.rbft-thinking-arrival #${STAGE_ID} .sigma-power-card{opacity:1;
+  transition:opacity ${THINKING_TIMING.arrivalMs}ms ease}
+body.rbft-thinking-snap #${STAGE_ID} .sigma-twinkle-stars,
+body.rbft-thinking-snap #${STAGE_ID} .sigma-canvas-host,
+body.rbft-thinking-snap #${STAGE_ID} .sigma-home-star,
+body.rbft-thinking-snap #${STAGE_ID} .sigma-focus-ring,
+body.rbft-thinking-snap #${STAGE_ID} .sigma-star-label,
+body.rbft-thinking-snap #${STAGE_ID} .sigma-power-satellite,
+body.rbft-thinking-snap #${STAGE_ID} .sigma-power-card,
+body.rbft-thinking-snap .node-card.is-open{transition:none !important}
 /* Fog: fades the edge of the rendered region so the graph looks like it
    continues past the viewport instead of stopping at a hard boundary. */
 #${STAGE_ID} .sigma-fog{position:absolute;inset:0;pointer-events:none;
@@ -1093,14 +1140,23 @@ const STAGE_CSS = `
    Gold points at the action (Expand #ffb454), Counts grey, Blabbermouth
    white. No boxes, pills, separators or caret -- an outline is focus
    state only. Counts keeps its panel exactly as it was. */
-#${STAGE_ID} .sigma-counts{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:8px;
-  background:rgba(16,22,32,0.82);border-radius:14px;padding:14px 16px;max-width:100%;box-sizing:border-box}
+#${STAGE_ID} .sigma-counts{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:8px;
+  background:rgba(16,22,32,0.82);border-radius:14px;padding:14px 44px;max-width:100%;box-sizing:border-box}
+/* Panel close (2026-12-12): a quiet grey x in the top-right corner of
+   Counts and of Expand's island / whole-region popup. The 44px target is
+   invisible; both panels reserve 44px of side padding (symmetric, so the
+   centred text stays centred) and text can never run under it. */
+#${STAGE_ID} .sigma-panel-close{position:absolute;top:0;right:0;width:44px;height:44px;
+  border:0;margin:0;padding:0;background:none;color:#8b98a8;font:inherit;font-size:18px;
+  line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#${STAGE_ID} .sigma-panel-close:hover{color:#eaf4fb}
+#${STAGE_ID} .sigma-panel-close:focus-visible{outline:2px solid rgba(143,232,246,0.8);outline-offset:-2px}
 #${STAGE_ID} .sigma-counts[hidden]{display:none}
 #${STAGE_ID} .sigma-counts__explore{margin:0;font-size:13px;color:#93a1b2}
 /* Expand's answer when there is nowhere to go: a focused Counts-style
    popup above the home row, never a disappearing button. */
-#${STAGE_ID} .sigma-expand-note{margin:0 0 8px;background:rgba(16,22,32,0.92);border-radius:14px;
-  padding:12px 16px;max-width:min(440px,100%);box-sizing:border-box;font-size:13px;line-height:1.45;color:#d6e4f2}
+#${STAGE_ID} .sigma-expand-note{position:relative;margin:0 0 8px;background:rgba(16,22,32,0.92);border-radius:14px;
+  padding:12px 44px;max-width:min(440px,100%);box-sizing:border-box;font-size:13px;line-height:1.45;color:#d6e4f2}
 #${STAGE_ID} .sigma-expand-note[hidden]{display:none}
 #${STAGE_ID} .sigma-expand-note[data-kind="island"]{color:#ffb454}
 #${STAGE_ID} .sigma-footer-occasional{display:flex;flex-wrap:nowrap;justify-content:center;align-items:stretch;gap:4px;max-width:100%}
@@ -1223,6 +1279,7 @@ function buildStage(doc, mount) {
   }
   stage.innerHTML = `
     <div class="sigma-starfield" aria-hidden="true"></div>
+    <canvas class="sigma-twinkle-stars" aria-hidden="true"></canvas>
     <div class="sigma-canvas-host"></div>
     <div class="sigma-fog" aria-hidden="true"></div>
     <div class="sigma-scrim sigma-scrim--top" aria-hidden="true"></div>
@@ -1361,6 +1418,8 @@ function buildStage(doc, mount) {
            and real numbers, hideable and collapsed by default at every
            viewport. The choice is remembered in localStorage. -->
       <div class="sigma-counts" id="sigma-counts" hidden>
+        <button type="button" class="sigma-panel-close sigma-counts__close"
+                aria-label="Close Counts">&times;</button>
         <p class="sigma-counts__explore">${EXPLORE_COPY}</p>
         <p class="sigma-context" aria-live="polite"></p>
         <span class="sigma-frontier"></span>
@@ -1376,7 +1435,7 @@ function buildStage(doc, mount) {
       </div>
       <!-- Expand's popup when the view is already whole (island or fully
            expanded): the button stays home and explains itself. -->
-      <p class="sigma-expand-note" id="sigma-expand-note" aria-live="polite" hidden></p>
+      <p class="sigma-expand-note" id="sigma-expand-note" hidden><span class="sigma-expand-note__text" aria-live="polite"></span><button type="button" class="sigma-panel-close sigma-expand-note__close" aria-label="Close">&times;</button></p>
       <!-- The occasional moves, a line above home: present only when they
            apply, and the three words below never move for them. -->
       <div class="sigma-footer-occasional">
@@ -1598,6 +1657,36 @@ export function initSigmaExplorer({
   }
   const canvasHost = stage.querySelector('.sigma-canvas-host');
   const starfield = stage.querySelector('.sigma-starfield');
+  // Twinkling-stars thinking (2026-12-12). The controller owns the 300ms
+  // beat, the race token, and which outcome may paint; this wiring owns
+  // only the body classes the CSS fades on. Body, not stage, because the
+  // open node card lives outside the stage and dims with the rest.
+  const twinkleStars = mountTwinkleStars(stage.querySelector('.sigma-twinkle-stars'), win);
+  const thinking = createThinkingController({
+    onShow: () => {
+      doc.body.classList.remove('rbft-thinking-arrival', 'rbft-thinking-snap');
+      doc.body.classList.add('rbft-thinking');
+      twinkleStars.start();
+    },
+    onArrival: () => {
+      doc.body.classList.remove('rbft-thinking');
+      doc.body.classList.add('rbft-thinking-arrival');
+    },
+    onHide: () => {
+      doc.body.classList.remove('rbft-thinking-arrival');
+      twinkleStars.stop();
+    },
+    onRestore: () => {
+      // Error: stars stop immediately and the prior constellation is
+      // simply back -- the snap class kills every transition for one
+      // reflow, so even a mid-fade failure never twinkles over the retry.
+      twinkleStars.stop();
+      doc.body.classList.add('rbft-thinking-snap');
+      doc.body.classList.remove('rbft-thinking', 'rbft-thinking-arrival');
+      void stage.offsetWidth;
+      doc.body.classList.remove('rbft-thinking-snap');
+    },
+  });
   const homeStarEl = stage.querySelector('.sigma-home-star');
   const focusRingEl = stage.querySelector('.sigma-focus-ring');
   // JWST power-user satellite (v1): DOM overlay, never a graph node.
@@ -1731,17 +1820,39 @@ export function initSigmaExplorer({
   const countsEl = stage.querySelector('.sigma-counts');
   const countsToggle = stage.querySelector('.sigma-counts-toggle');
   const expandNoteEl = stage.querySelector('.sigma-expand-note');
+  const expandNoteTextEl = stage.querySelector('.sigma-expand-note__text');
   // Counts panel: collapsed by default, the visitor's choice remembered.
   // persist=false is for messages that must be seen (retry, search miss):
   // the panel opens for the moment without rewriting their preference.
+  // countsForcedOpen remembers that distinction so dismissing a forced
+  // message (x, outside tap, Escape, or the word itself) does not rewrite
+  // the preference either -- closing the retry note is not a vote about
+  // Counts, and it must never trap anyone: governorFailed and the pending
+  // fetch stand, so tapping the constellation still retries.
+  let countsForcedOpen = false;
   function setCountsOpen(open, persist = true) {
     if (!countsEl || !countsToggle) return;
+    countsForcedOpen = Boolean(open && !persist);
     countsEl.hidden = !open;
     countsToggle.setAttribute('aria-expanded', String(Boolean(open)));
     if (open && expandNoteEl) { expandNoteEl.hidden = true; const b = stage.querySelector('.sigma-expand-pill'); if (b) b.setAttribute('aria-expanded', 'false'); }
     if (persist) {
       try { window.localStorage.setItem('rbft:graph-counts-open', open ? '1' : '0'); } catch (e) { /* private mode */ }
     }
+    updateLabelBlocking();
+  }
+  // The one user-close for Counts, shared by the x, the word, an outside
+  // tap, and Escape: a normal close is remembered exactly like the toggle
+  // always was; a forced message closes without touching the preference.
+  function closeCountsPanel() {
+    if (!countsEl || countsEl.hidden) return;
+    setCountsOpen(false, !countsForcedOpen);
+  }
+  function closeExpandNote() {
+    if (!expandNoteEl || expandNoteEl.hidden) return;
+    expandNoteEl.hidden = true;
+    const b = stage.querySelector('.sigma-expand-pill');
+    if (b) b.setAttribute('aria-expanded', 'false');
     updateLabelBlocking();
   }
   if (countsToggle) {
@@ -1751,8 +1862,15 @@ export function initSigmaExplorer({
       countsEl.hidden = false;
       countsToggle.setAttribute('aria-expanded', 'true');
     }
-    countsToggle.addEventListener('click', () => setCountsOpen(countsEl.hidden));
+    countsToggle.addEventListener('click', () => {
+      if (countsEl.hidden) setCountsOpen(true);
+      else closeCountsPanel();
+    });
   }
+  const countsCloseEl = stage.querySelector('.sigma-counts__close');
+  if (countsCloseEl) countsCloseEl.addEventListener('click', closeCountsPanel);
+  const expandNoteCloseEl = stage.querySelector('.sigma-expand-note__close');
+  if (expandNoteCloseEl) expandNoteCloseEl.addEventListener('click', closeExpandNote);
   // Whether a scene/genre/recent filter is narrowing the tree -- read from
   // the page, same rule as syncFilterState(), so the two cannot drift.
   function graphFiltersActive() {
@@ -3190,7 +3308,7 @@ export function initSigmaExplorer({
     const open = expandNoteEl.hidden;
     if (open) {
       setCountsOpen(false, false);
-      expandNoteEl.textContent = currentExpandMessage.text;
+      if (expandNoteTextEl) expandNoteTextEl.textContent = currentExpandMessage.text;
       expandNoteEl.dataset.kind = currentExpandMessage.kind;
     }
     expandNoteEl.hidden = !open;
@@ -3268,13 +3386,31 @@ export function initSigmaExplorer({
     expandBtn.setAttribute('aria-disabled', 'true');
   }
 
-  async function governorLoadView({ anchorId, hops, maxNodes, hubGroup, animate = true }) {
+  async function governorLoadView({ anchorId, hops, maxNodes, hubGroup, animate = true, thinkingToken = null }) {
     // FIRST-GROUP ORDERING: hubGroup rides the URL as its own param (the
     // tested governorViewUrl shape is unchanged); the hub cap rides the
     // server default (hubSatelliteCap 10). A new anchor resets hubGroup
     // at the caller; Expand keeps it (same anchor).
     const group = hubGroup != null ? hubGroup : (state.hubGroup ?? 0);
     const pending = { kind: 'view', anchorId, hops, maxNodes, hubGroup: group, animate };
+    // TWINKLING STARS (2026-12-12): every governor fetch thinks the same
+    // way -- travel, search, Expand, members group, next group, home,
+    // retry. A submitted search hands in the token it began with, so the
+    // 300ms beat runs from the submit, not from the second fetch. Only
+    // the newest token may land or fail: a superseded fetch returns
+    // 'superseded' and paints nothing, so rapid travel can never land a
+    // stale constellation, flash a stale retry, or close the new card.
+    if (thinkingToken !== null && !thinking.isCurrent(thinkingToken)) return 'superseded';
+    const token = thinkingToken !== null ? thinkingToken : thinking.begin();
+    const fail = (status) => {
+      if (!thinking.isCurrent(token)) return 'superseded';
+      // Stars stop first, immediately; the prior constellation and the
+      // existing retry state are what the visitor sees. Never twinkle
+      // over an error, timeout included (the 8s abort lands here too).
+      thinking.restore(token);
+      governorShowRetry(pending, status);
+      return false;
+    };
     let response = null;
     try {
       response = await fetch(
@@ -3283,25 +3419,31 @@ export function initSigmaExplorer({
         { signal: AbortSignal.timeout(8000) }
       );
     } catch (e) {
-      governorShowRetry(pending, null);
-      return false;
+      return fail(null);
     }
+    if (!thinking.isCurrent(token)) return 'superseded';
     if (!response.ok || response.status === 202) {
-      governorShowRetry(pending, response.status);
-      return false;
+      return fail(response.status);
     }
     let view = null;
     try {
       view = await response.json();
     } catch (e) {
-      governorShowRetry(pending, null);
-      return false;
+      return fail(null);
     }
+    if (!thinking.isCurrent(token)) return 'superseded';
     if (!view || view.ok === false || !governorViewPayloadOk(view)) {
-      governorShowRetry(pending, response.status);
-      return false;
+      return fail(response.status);
     }
-    return setGovernorView(view, { animate });
+    // Draw the real constellation while it is still faded out, then let
+    // the controller crossfade it in. A load that beat the 300ms beat
+    // never showed stars, so succeed() changes nothing -- no flash. One
+    // that lands mid fade-out simply reverses the fade from wherever it
+    // had reached, over the 400ms arrival.
+    const landed = setGovernorView(view, { animate });
+    if (landed === false) { thinking.restore(token); return false; }
+    thinking.succeed(token);
+    return landed;
   }
 
   function governorRetry() {
@@ -3535,6 +3677,10 @@ export function initSigmaExplorer({
   async function governorExploreFor(rawQuery) {
     const query = normalizeAnchorKey(rawQuery);
     if (!query) return { ok: false, reason: 'empty' };
+    // A submitted search thinks from the submit (2026-12-12); the token
+    // rides into the view fetch below. Typeahead suggestions deliberately
+    // never begin one -- typing must not fade the constellation away.
+    const token = thinking.begin();
     let results = null;
     try {
       const response = await fetch(governorSearchUrl(rawQuery), { signal: AbortSignal.timeout(8000) });
@@ -3542,11 +3688,14 @@ export function initSigmaExplorer({
       const data = await response.json();
       results = data && Array.isArray(data.results) ? data.results : [];
     } catch (e) {
+      if (!thinking.isCurrent(token)) return { ok: false, reason: 'superseded' };
+      thinking.restore(token);
       contextEl.innerHTML = 'Search is unavailable right now — try again in a moment.';
       setCountsOpen(true, false);
       hideSuggestions();
       return { ok: false, reason: 'search-unavailable' };
     }
+    if (!thinking.isCurrent(token)) return { ok: false, reason: 'superseded' };
     // Exact match only, through the shared folded key the server ranked with
     // (scripts/search-picker.mjs): diacritics and punctuation fold, so
     // "Kings X", "King's X" and the curly-apostrophe form all exact-match
@@ -3558,12 +3707,14 @@ export function initSigmaExplorer({
       // bands, or two names folding equal): the picker asks, with labelled
       // rows. Silently taking the first is what made person and second
       // rows unreachable (2026-12-12).
+      thinking.restore(token); // a picker, not a constellation: sky back at once
       input.focus(); // before rendering: the focus handler hides the box
       renderSuggestions(matches);
       return { ok: false, reason: 'exact-multiples', results: matches };
     }
     const match = matches[0];
     if (!match) {
+      thinking.restore(token);
       contextEl.innerHTML =
         `No match for <strong>${escapeHtml(rawQuery)}</strong> in the tree yet.`;
       setCountsOpen(true, false);
@@ -3572,13 +3723,13 @@ export function initSigmaExplorer({
       );
       return { ok: false, reason: 'not-found' };
     }
-    return governorOpenSearchResult(match);
+    return governorOpenSearchResult(match, token);
   }
 
   // Open ONE picked search result by its UUID -- never by re-resolving its
   // plain name, which cannot tell same-name rows apart. A band opens at one
   // degree, a person at the member default (governorHopsForAnchor).
-  async function governorOpenSearchResult(match) {
+  async function governorOpenSearchResult(match, thinkingToken = null) {
     state.anchorSource = 'requested';
     state.hubGroup = 0;
     // INTEGRATION (governor v1): search results carry Neon uuids in `id`,
@@ -3594,7 +3745,9 @@ export function initSigmaExplorer({
       hops,
       maxNodes: NEIGHBORHOOD_BUDGET.MAX_NODES,
       animate: true,
+      thinkingToken,
     });
+    if (moved === 'superseded') return { ok: false, reason: 'superseded' };
     // state.anchorId is now the server-resolved display id (view.anchor),
     // which is what the view graph and the card actually key on.
     const resolvedId = state.anchorId;
@@ -3619,6 +3772,7 @@ export function initSigmaExplorer({
       maxNodes: NEIGHBORHOOD_BUDGET.MAX_NODES,
       animate: true,
     });
+    if (moved === 'superseded') return;
     stage.dispatchEvent(
       new CustomEvent('rbft:sigma-travel', { bubbles: true, detail: { anchorId: node } })
     );
@@ -4441,8 +4595,28 @@ export function initSigmaExplorer({
     hideTip();
     toggleFilters(false);
     toggleActionsMenu(false);
+    // Escape also puts the footer panels away (2026-12-12): Counts through
+    // the same remembered close as its x, and Expand's island /
+    // whole-region popup. They are exclusive, so at most one is up.
+    closeCountsPanel();
+    closeExpandNote();
   });
   doc.addEventListener('pointerdown', event => {
+    // Outside tap puts a footer panel away (2026-12-12) -- and ONLY that:
+    // no preventDefault, no stopPropagation, so the same tap still travels
+    // a node, retries a failed constellation, focuses search, opens the
+    // burger or filters, or works the card exactly as it did before. The
+    // panel and its own word are excluded; the word's click is the toggle.
+    if (countsEl && !countsEl.hidden
+        && !countsEl.contains(event.target)
+        && !(countsToggle && countsToggle.contains(event.target))) {
+      closeCountsPanel();
+    }
+    if (expandNoteEl && !expandNoteEl.hidden
+        && !expandNoteEl.contains(event.target)
+        && !(expandBtn && expandBtn.contains(event.target))) {
+      closeExpandNote();
+    }
     if (!actionRow.contains(event.target)) hideTip();
     if (!actionRow.contains(event.target) && !filterPanel.contains(event.target)) {
       toggleFilters(false);
@@ -4647,6 +4821,9 @@ export function initSigmaExplorer({
     highlightFrom,
     clearHighlight,
     destroy() {
+      thinking.dispose();
+      twinkleStars.stop();
+      doc.body.classList.remove('rbft-thinking', 'rbft-thinking-arrival', 'rbft-thinking-snap');
       renderer.kill();
       if (authObserver) authObserver.disconnect();
       if (chromeObserver) chromeObserver.disconnect();
