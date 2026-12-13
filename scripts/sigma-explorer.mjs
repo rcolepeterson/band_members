@@ -242,13 +242,21 @@ export function governorOtherGroups({
     (viewAnchorId ? list.find(group => group && group.anchorId === viewAnchorId) : undefined) ||
     null;
   const others = matched ? list.filter(group => group !== matched) : list.slice();
-  const currentCount = matched
-    ? matched.nodeCount
-    : (currentComponentNodeCount != null ? currentComponentNodeCount : null);
+  // ORPHAN-ANCHOR (2026-12-12): node counts come from the VIEW, never from
+  // summing the groups list. /api/graph-groups counts database rows; a view
+  // counts display nodes, and same-name rows that merge into one display
+  // node make the row sum larger -- summing it would print more "more
+  // nodes" than the Counts total it sits under. The server's component
+  // count is in display nodes, so it wins when present; the matched
+  // group's own count is only the fallback. Matching still decides which
+  // group is current, so the group count excludes it.
+  const currentCount = currentComponentNodeCount != null
+    ? currentComponentNodeCount
+    : (matched ? matched.nodeCount : null);
   const showRow = Boolean(matched || currentCount != null);
-  const otherNodeCount = matched
-    ? others.reduce((sum, group) => sum + (Number(group.nodeCount) || 0), 0)
-    : (currentCount != null ? totalNodes - currentCount : 0);
+  const otherNodeCount = currentCount != null && totalNodes != null && Number.isFinite(Number(totalNodes))
+    ? totalNodes - currentCount
+    : others.reduce((sum, group) => sum + (Number(group.nodeCount) || 0), 0);
   let unvisited = others.filter(group => group && !visited.has(group.anchorId));
   let restarted = false;
   if (showRow && !unvisited.length && others.length) {
@@ -2595,7 +2603,10 @@ export function initSigmaExplorer({
       const grouped = governorOtherGroups({
         totalNodes: chromeTotal,
         groups: state.governorGroups,
-        viewNodeIds: view.nodes.map(node => node.id),
+        // Groups anchor on database uuids, view nodes on display names --
+        // pass both, or no group ever matches and the current group counts
+        // itself among the "separate groups" (orphan-anchor-v1).
+        viewNodeIds: view.nodes.flatMap(node => [node.id, node.uuid].filter(Boolean)),
         currentAnchorId: state.anchorId,
         viewAnchorId: state.view && state.view.anchorId ? state.view.anchorId : null,
         currentComponentNodeCount: state.governorCurrentComponentNodeCount,
@@ -3118,6 +3129,17 @@ export function initSigmaExplorer({
     const kind = governorFailureKind(status == null ? null : status);
     contextEl.textContent = governorRetryMessage(kind);
     frontierEl.textContent = 'Tap the constellation to retry.';
+    // The constellation behind the message is the PRIOR view, so its Counts
+    // rows must not sit under the error as if they described the failed
+    // anchor (2026-12-12: a Lou Reed 404 kept the previous view's
+    // other-groups sentence). A successful retry re-runs updateChrome,
+    // which shows whichever rows the new view earns.
+    if (otherGroupsEl) otherGroupsEl.hidden = true;
+    if (otherGroupsBtn) otherGroupsBtn.hidden = true;
+    if (islandEl) islandEl.hidden = true;
+    if (islandBtn) islandBtn.hidden = true;
+    if (hubGroupsEl) hubGroupsEl.hidden = true;
+    if (hubGroupsBtn) hubGroupsBtn.hidden = true;
     setCountsOpen(true, false);
     expandBtn.disabled = true;
     expandBtn.setAttribute('aria-disabled', 'true');
