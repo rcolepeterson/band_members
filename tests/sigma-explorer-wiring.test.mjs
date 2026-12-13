@@ -600,7 +600,7 @@ test('hiding the suggestion list clears the offered names', () => {
     EXPLORER.indexOf('function hideSuggestions()'),
     EXPLORER.indexOf('function syncSuggestActive()'),
   );
-  assert.match(hide, /suggestNames = \[\];/, 'hideSuggestions clears suggestNames');
+  assert.match(hide, /suggestResults = \[\];/, 'hideSuggestions clears suggestResults');
 });
 
 test('typeahead waits for three characters and caps the dropdown', () => {
@@ -1017,7 +1017,7 @@ test('searching a missing band never redirects to a substring match', () => {
   // add-band card.
   const explore = EXPLORER.slice(EXPLORER.indexOf('function exploreFor(rawQuery)'), EXPLORER.indexOf('function expand()'));
   assert.ok(!explore.includes('.includes(query)'), 'exploreFor must not fall back to a substring match');
-  assert.match(explore, /foldDiacritics\(normalizeAnchorKey\(node\.id\)\) === foldedQuery/, 'the exact match folds diacritics so "husker du" still finds "Hüsker Dü"');
+  assert.match(explore, /exactSearchMatches\(master\.nodes, rawQuery\)/, 'the exact match uses the shared folded key so "husker du" and "Kings X" still find their bands');
 });
 
 test('reset retires the open card', () => {
