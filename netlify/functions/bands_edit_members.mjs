@@ -7,7 +7,14 @@
 // Route param extraction: same approach as bands_edit.mjs — prefer
 // context.params.id, fall back to parsing the URL path.
 //
-// Auth: any signed-in user may edit any band's roster — no ownership model.
+// Auth: any signed-in user may ADD to any band's roster and edit tenure /
+// weight / instruments. REMOVALS are gated (2026-12-12, Aaron): only the
+// band's creator (bands.added_by) or an admin-token holder may delete a
+// membership — the same rule as band links. Legacy bands with no creator
+// are admin-only for removals. A request carrying an unauthorized removal
+// is rejected whole (403) before anything is written, so a mixed
+// add+remove edit never lands half-applied. Deleted rows are preserved
+// in full in the contribution metadata, so any removal can be undone.
 // Attribution is via `bands.edited_by` plus one contributions log entry per
 // request (not per operation) capturing everything that changed.
 //
@@ -45,6 +52,7 @@ import {
   ok,
   badRequest,
   unauthorized,
+  forbidden,
   notFound,
   dbUnavailable,
   serverError,
@@ -53,6 +61,7 @@ import {
   findUserByToken,
 } from './_db.mjs';
 import { consume, tooManyRequests, LIMITS as RATE_LIMITS } from './_rate_limit.mjs';
+import { requestHasAdminToken } from './_links.mjs';
 import { notifyBandTouched, notifyMemberTouched, EVENT_BAND_MEMBER_JOINED, EVENT_MEMBER_BAND_CHANGED } from './_notify.mjs';
 
 const LIMITS = {
@@ -73,6 +82,15 @@ function clampWeight(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 2;
   return Math.min(3, Math.max(1, Math.trunc(n)));
+}
+
+// Removal gate, exported for tests. Mirrors canManageBandLinks: the
+// band's creator, or an admin-token holder. bandAddedBy may be null for
+// legacy rows — then only the admin token opens the gate.
+export function canRemoveMemberships({ bandAddedBy, userId, req }) {
+  if (requestHasAdminToken(req)) return true;
+  if (userId && bandAddedBy && userId === bandAddedBy) return true;
+  return false;
 }
 
 function extractBandId(req, context) {
@@ -136,9 +154,15 @@ export default async (req, context) => {
       );
     }
 
-    const bandRows = await sql`select id, name from bands where id = ${bandId} limit 1`;
+    const bandRows = await sql`select id, name, added_by from bands where id = ${bandId} limit 1`;
     if (!bandRows.length) return notFound('no band with that id');
     const band = bandRows[0];
+
+    // --- Removal gate (2026-12-12): before any validation or writes -----
+    const removeIds = remove.filter(id => typeof id === 'string' && id.trim()).map(id => id.trim());
+    if (removeIds.length && !canRemoveMemberships({ bandAddedBy: band.added_by, userId: user.id, req })) {
+      return forbidden('only the band creator or an admin can remove members — additions stay open, so resend without the removal or flag it for review');
+    }
 
     // --- Validate `add` entries -------------------------------------------
     const addById = [];
@@ -178,9 +202,14 @@ export default async (req, context) => {
     }
 
     // --- Validate `remove` ids belong to THIS band ------------------------
-    const removeIds = remove.filter(id => typeof id === 'string' && id.trim()).map(id => id.trim());
+    // Full rows (plus the person's name) are captured here so the
+    // contribution log preserves exactly what was deleted.
+    const removedAuditRows = [];
     if (removeIds.length) {
-      const rows = await sql`select id, band_id from memberships where id = any(${removeIds}::bigint[])`;
+      const rows = await sql`
+        select m.id, m.band_id, m.member_id, m.tenure, m.weight, m.relation, bm.name as member_name
+        from memberships m left join band_members bm on bm.id = m.member_id
+        where m.id = any(${removeIds}::bigint[])`;
       const byId = new Map(rows.map(r => [String(r.id), r]));
       for (const id of removeIds) {
         const row = byId.get(id);
@@ -188,6 +217,7 @@ export default async (req, context) => {
         if (String(row.band_id) !== String(bandId)) {
           return badRequest(`membership ${id} does not belong to this band`, { field: 'remove' });
         }
+        removedAuditRows.push(row);
       }
     }
 
@@ -398,7 +428,8 @@ export default async (req, context) => {
     const metadata = {
       added: addedForLog,
       already_linked: alreadyLinked,
-      removed: removeIds,
+      removed: removedAuditRows,
+      removed_ids: removeIds,
       updated: updateEntries.map(e => e.membershipId),
       renamed: renameLog,
       instrument_changes: [...instrumentEntries, ...addInstrumentEntries],
@@ -447,7 +478,7 @@ export default async (req, context) => {
     // the lineup change.
     const affectedMemberIds = [
       ...addedRows.map(r => r.member_id).filter(Boolean),
-      ...removedIds.filter(Boolean),
+      ...removedAuditRows.map(r => r.member_id).filter(Boolean),
     ];
     for (const memberId of [...new Set(affectedMemberIds)]) {
       try {
