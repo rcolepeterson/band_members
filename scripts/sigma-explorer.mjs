@@ -213,6 +213,27 @@ export function isIslandView({ anchorType, nodes, frontier, truncated } = {}) {
   return bands === 1;
 }
 
+// footer-home-v1 (Aaron, 2026-12-12): Expand keeps its home in every
+// state. A frontier (or a truncated view, where a bigger budget may yet
+// find more) means the button does its normal job and this returns null.
+// Only a proven-complete view gets a message: one band or none is an
+// island whoever the anchor is -- person-Dope standing in NSG is the same
+// dead end as NSG itself -- and a multi-band component already fully on
+// screen gets the Counts panel's existing sentence. isIslandView above
+// stays band-only on purpose: it also drives the band card note and the
+// Add-it edit flow, which are band moves.
+export const ISLAND_COPY = 'An island in the universe — no threads to other bands yet. This is the whole constellation.';
+export const EXPAND_COMPLETE_COPY = 'Every connection in this region is on screen';
+export function expandHomeMessage({ anchorType, nodes, frontier, truncated } = {}) {
+  if (anchorType !== 'band' && anchorType !== 'person') return null;
+  if (!Array.isArray(nodes) || !nodes.length || !Array.isArray(frontier)) return null;
+  if (truncated || frontier.length !== 0) return null;
+  const bands = nodes.filter(node => node && node.type === 'band').length;
+  return bands <= 1
+    ? { kind: 'island', text: ISLAND_COPY }
+    : { kind: 'complete', text: EXPAND_COMPLETE_COPY };
+}
+
 // Other-groups math for governor mode, where the client never sees the full
 // corpus. The groups endpoint returns ALL groups including the current one,
 // so the client finds the current group and treats the rest as "other".
@@ -881,14 +902,13 @@ const STAGE_CSS = `
   box-shadow:0 10px 30px rgba(3,6,10,0.7);pointer-events:none}
 #${STAGE_ID} .sigma-tip[hidden]{display:none}
 /* The running commentary sits at the bottom, out of the hero's way.
-   Border cleanup (2026-12-11): 8px between the narration rows, and the
-   strip / legal lines carry 16px more each (see .opening-strip in
-   graph/index.html and .sigma-legal below) so the groups sit 24px
-   apart -- space only, no pill, box or divider anywhere in the footer.
-   Copy, order, the story gate and every hidden state are untouched. */
-#${STAGE_ID} .sigma-footer{position:absolute;left:50%;bottom:clamp(14px,2.4vh,26px);
+   footer-home-v1: no footer gap at all -- the panels above carry their
+   own 8px, the home row and legal line touch (see .sigma-legal), and
+   chromeInsets() measures the real element, so every pixel given back
+   here is graph. */
+#${STAGE_ID} .sigma-footer{position:absolute;left:50%;bottom:calc(clamp(10px,1.6vh,18px) + env(safe-area-inset-bottom,0px));
   transform:translateX(-50%);width:min(620px,92vw);display:flex;flex-direction:column;
-  align-items:center;gap:8px;text-align:center;z-index:4}
+  align-items:center;gap:0;text-align:center;z-index:4}
 #${STAGE_ID} .sigma-prompt{width:100%;display:flex;flex-direction:column;gap:10px}
 /* The form IS the pill at every viewport: one bordered control with four
    zones (logo, field, search, menu), not separate pills in a row.
@@ -997,17 +1017,24 @@ const STAGE_CSS = `
 #${STAGE_ID} .sigma-prompt .sigma-submit-icon{display:block}
 #${STAGE_ID} .sigma-prompt button:focus-visible{outline:2px solid rgba(143,232,246,0.8);
   outline-offset:2px}
-#${STAGE_ID} .sigma-footer .sigma-hint{margin:0;font-size:13px;color:#93a1b2}
+#${STAGE_ID} .sigma-footer .sigma-hint{margin:0 0 8px;font-size:13px;color:#93a1b2}
 /* The greeting is in the gold of his star label, so the voice and the node the
    visitor is looking at are visibly the same thing. */
 #${STAGE_ID} .sigma-intro__hello{color:#ffc978;font-weight:500}
 #${STAGE_ID} .sigma-footer .sigma-frontier{font-size:12px;color:#8b98a8}
-/* Legal line: a 24px group space below the group jump (16px + the
-   footer's 8px gap), quiet like the rest. */
-#${STAGE_ID} .sigma-footer .sigma-legal{margin:16px 0 0;font-size:12px;color:#8b98a8}
-#${STAGE_ID} .sigma-footer .sigma-legal a{color:#9fb0c2;text-decoration:none}
+/* Legal line (footer-home-v1): no group space at all -- the words sit
+   directly under the home row (Aaron: "eliminate space between the 3 and
+   privacy"). The tap targets meet but never overlap: the home row's text
+   rides the bottom of its 44px targets, the legal text the top of its
+   own 34px targets, so the visible gap is a few pixels while every
+   target stays whole and in its own strip. */
+#${STAGE_ID} .sigma-footer .sigma-legal{margin:0;height:34px;display:flex;align-items:flex-start;
+  justify-content:center;font-size:12px;line-height:1.2;color:#8b98a8}
+#${STAGE_ID} .sigma-footer .sigma-legal a,#${STAGE_ID} .sigma-footer .sigma-howto-link{
+  box-sizing:border-box;height:34px;padding:3px 5px 0;display:flex;align-items:flex-start;color:#9fb0c2;text-decoration:none}
+#${STAGE_ID} .sigma-footer .sigma-legal>span{padding-top:3px}
 #${STAGE_ID} .sigma-footer .sigma-legal a:hover{color:#d6e4f2;text-decoration:underline}
-#${STAGE_ID} .sigma-footer .sigma-howto-link{background:none;border:0;padding:0;font:inherit;font-size:12px;color:#9fb0c2;text-decoration:none;cursor:pointer}
+#${STAGE_ID} .sigma-footer .sigma-howto-link{background:none;border:0;font:inherit;font-size:12px;cursor:pointer}
 #${STAGE_ID} .sigma-footer .sigma-howto-link:hover{color:#d6e4f2;text-decoration:underline}
 #${STAGE_ID} .sigma-context{margin:0;font-size:12px;color:#9aa7b6;line-height:1.45}
 #${STAGE_ID} .sigma-context strong{color:#dfe6ef;font-weight:500}
@@ -1057,27 +1084,46 @@ const STAGE_CSS = `
 #${STAGE_ID} .sigma-hub-groups__btn:focus-visible{outline:2px solid rgba(255,180,84,0.8);
   outline-offset:2px}
 
-/* graph-footer-pills-v1 (Aaron, 2026-12-12): the footer nav is 3-4 small
-   pills; every count sentence lives in the hideable Counts panel above
-   them, collapsed by default at every viewport. Borderless background
-   shift (cleanup tokens); a border/outline is state only (focus, open).
-   One nowrap row: short pill labels (full names in aria-labels) keep the
-   busiest state on one line at 360px. */
-#${STAGE_ID} .sigma-counts{display:flex;flex-direction:column;align-items:center;gap:8px;
+/* footer-home-v1 (Aaron, 2026-12-12, supersedes the pills): three words,
+   text only, one row -- "I like when all the buttons stay and don go
+   away. Make everything feel like home and nothing changed." Expand,
+   Counts and Blabbermouth hold fixed grid columns in every state, so
+   their centres never move; the occasional moves (Members, Add it, Next
+   group) take a line ABOVE, and the bottom-anchored footer grows upward.
+   Gold points at the action (Expand #ffb454), Counts grey, Blabbermouth
+   white. No boxes, pills, separators or caret -- an outline is focus
+   state only. Counts keeps its panel exactly as it was. */
+#${STAGE_ID} .sigma-counts{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:8px;
   background:rgba(16,22,32,0.82);border-radius:14px;padding:14px 16px;max-width:100%;box-sizing:border-box}
 #${STAGE_ID} .sigma-counts[hidden]{display:none}
 #${STAGE_ID} .sigma-counts__explore{margin:0;font-size:13px;color:#93a1b2}
-#${STAGE_ID} .sigma-footer-pills{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px;max-width:100%}
-#${STAGE_ID} .sigma-footer-pill{border:0;margin:0;padding:8px 11px;min-height:36px;box-sizing:border-box;
-  border-radius:999px;background:rgba(28,38,52,0.88);color:#d6e4f2;font:inherit;font-size:12px;
-  line-height:1.2;white-space:nowrap;cursor:pointer;text-decoration:none}
-#${STAGE_ID} .sigma-footer-pill:hover{background:rgba(40,54,72,0.95);color:#eaf4fb}
-#${STAGE_ID} .sigma-footer-pill:focus-visible{outline:2px solid rgba(143,232,246,0.8);outline-offset:2px}
-#${STAGE_ID} .sigma-footer-pill[hidden]{display:none}
-#${STAGE_ID} .sigma-footer-pill:disabled{opacity:.45;cursor:default}
-#${STAGE_ID} .sigma-counts-toggle[aria-expanded="true"]{background:rgba(143,232,246,0.18);color:#c3f2fb}
+/* Expand's answer when there is nowhere to go: a focused Counts-style
+   popup above the home row, never a disappearing button. */
+#${STAGE_ID} .sigma-expand-note{margin:0 0 8px;background:rgba(16,22,32,0.92);border-radius:14px;
+  padding:12px 16px;max-width:min(440px,100%);box-sizing:border-box;font-size:13px;line-height:1.45;color:#d6e4f2}
+#${STAGE_ID} .sigma-expand-note[hidden]{display:none}
+#${STAGE_ID} .sigma-expand-note[data-kind="island"]{color:#ffb454}
+#${STAGE_ID} .sigma-footer-occasional{display:flex;flex-wrap:nowrap;justify-content:center;align-items:stretch;gap:4px;max-width:100%}
+#${STAGE_ID} .sigma-footer-home{display:grid;grid-template-columns:1fr 82px 1fr;width:min(364px,100%);align-items:stretch}
+#${STAGE_ID} .sigma-footer .opening-strip{display:contents}
+#${STAGE_ID} .sigma-footer-word{border:0;margin:0;padding:0 10px 3px;box-sizing:border-box;background:none;
+  display:flex;align-items:flex-end;justify-content:center;font:inherit;font-size:14px;line-height:1.2;
+  white-space:nowrap;cursor:pointer;text-decoration:none}
+#${STAGE_ID} .sigma-footer-home .sigma-footer-word{height:44px;padding-left:4px;padding-right:4px}
+#${STAGE_ID} .sigma-footer-occasional .sigma-footer-word{height:40px;padding-bottom:5px}
+#${STAGE_ID} .sigma-footer-word:hover{text-decoration:underline;text-underline-offset:3px}
+#${STAGE_ID} .sigma-footer-word:focus-visible{outline:2px solid rgba(143,232,246,0.8);outline-offset:-2px}
+#${STAGE_ID} .sigma-footer-word[hidden]{display:none}
+#${STAGE_ID} .sigma-footer-word:disabled{opacity:.45;cursor:default;text-decoration:none}
+#${STAGE_ID} .sigma-expand-pill{color:#ffb454}
+#${STAGE_ID} .sigma-expand-pill:hover{color:#ffc978}
+#${STAGE_ID} .sigma-counts-toggle{color:#93a1b2}
+#${STAGE_ID} .sigma-counts-toggle:hover{color:#c3d2e0}
+#${STAGE_ID} .sigma-counts-toggle[aria-expanded="true"]{color:#eaf4fb}
+#${STAGE_ID} .sigma-footer #opening-strip-link{color:#eaf4fb}
+#${STAGE_ID} .sigma-footer #opening-strip-link:hover{color:#ffffff}
 #${STAGE_ID} .sigma-hub-groups__btn{color:#ffb454}
-#${STAGE_ID} .sigma-island__btn{color:#8fe8f6}
+#${STAGE_ID} .sigma-island__btn,#${STAGE_ID} .sigma-other-groups__btn{color:#8fe8f6}
 /* --------------------------------------------------------------------------
    The page's own chrome, stood down while Sigma is rendering.
 
@@ -1150,8 +1196,10 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
     same reason; the band card carries the full island sentence on a phone.
   */
   #${STAGE_ID} .sigma-footer .sigma-hint{font-size:12px}
-  #${STAGE_ID} .sigma-footer-pills{gap:4px}
-  #${STAGE_ID} .sigma-footer-pill{padding:8px}
+  /* footer-home-v1: the phone row sits as low as the safe area allows --
+     every pixel under it is graph. 4px of breathing room above the inset,
+     no more; the 44px home targets and 34px legal targets are untouched. */
+  #${STAGE_ID} .sigma-footer{bottom:calc(4px + env(safe-area-inset-bottom,0px))}
   /* graph-footer-pills-v1: the count sentences are not phone-hidden any
      more -- they live in the collapsed Counts panel, so opening it on a
      phone shows the exact same numbers a desktop sees. */
@@ -1326,28 +1374,32 @@ function buildStage(doc, mount) {
           <span class="sigma-other-groups__text"></span>
         </p>
       </div>
-      <!-- The main nav: small pills, only the moves this state actually
-           offers -- no dead pills. Short labels fit one row at 360px; the
-           full names stay in the aria-labels. -->
-      <div class="sigma-footer-pills">
-        <button type="button" class="sigma-footer-pill sigma-expand-pill" hidden
-                aria-label="Expand — push the horizon out one degree and pull in the bands just beyond this view">Expand</button>
-        <button type="button" class="sigma-footer-pill sigma-hub-groups__btn" hidden></button>
-        <button type="button" class="sigma-footer-pill sigma-island__btn" hidden
+      <!-- Expand's popup when the view is already whole (island or fully
+           expanded): the button stays home and explains itself. -->
+      <p class="sigma-expand-note" id="sigma-expand-note" aria-live="polite" hidden></p>
+      <!-- The occasional moves, a line above home: present only when they
+           apply, and the three words below never move for them. -->
+      <div class="sigma-footer-occasional">
+        <button type="button" class="sigma-footer-word sigma-hub-groups__btn" hidden></button>
+        <button type="button" class="sigma-footer-word sigma-island__btn" hidden
                 aria-label="Know a connection? Add it">Add it</button>
-        <button type="button" class="sigma-footer-pill sigma-other-groups__btn" hidden></button>
-        <button type="button" class="sigma-footer-pill sigma-counts-toggle"
-                aria-expanded="false" aria-controls="sigma-counts">Counts &#9662;</button>
+        <button type="button" class="sigma-footer-word sigma-other-groups__btn" hidden></button>
       </div>
-      <!-- HIGHLIGHT LINK (graph-footer-pills-v1, Aaron: "just a hyper link
-           would be even cleaner"): the day's Blabbermouth story as one quiet
-           gold hyperlink under the pills -- Expand is the first
-           intuitive thing; pills are nav moves only.
-           Story-gated exactly as before. Fixed text every day (Aaron,
-           2026-12-12: "Blabbermouth news. Same text everyday"); the
-           headline stays only in title/aria-label. -->
-      <div class="opening-strip" id="opening-strip" hidden>
-        <a id="opening-strip-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Blabbermouth news</a>
+      <!-- HOME (footer-home-v1, Aaron, 2026-12-12): three words, text only,
+           same places in every constellation. Expand is never hidden -- an
+           island or a whole region opens the popup above instead.
+           Blabbermouth is the day's story when the feeder has one (headline
+           in title/aria-label only) and blabbermouth.net itself when it does
+           not, so the word is never a dead link. -->
+      <div class="sigma-footer-home">
+        <button type="button" class="sigma-footer-word sigma-expand-pill"
+                aria-expanded="false" aria-controls="sigma-expand-note"
+                aria-label="Expand — push the horizon out one degree and pull in the bands just beyond this view">Expand</button>
+        <button type="button" class="sigma-footer-word sigma-counts-toggle"
+                aria-expanded="false" aria-controls="sigma-counts">Counts</button>
+        <div class="opening-strip" id="opening-strip">
+          <a class="sigma-footer-word" id="opening-strip-link" href="https://blabbermouth.net/" target="_blank" rel="noopener noreferrer">Blabbermouth</a>
+        </div>
       </div>
       <p class="sigma-legal"><a href="/privacy.html">Privacy</a><span aria-hidden="true"> &middot; </span><a href="/terms.html">Terms</a><span aria-hidden="true"> &middot; </span><button type="button" class="sigma-howto-link">How to explore</button></p>
     </div>
@@ -1539,8 +1591,8 @@ export function initSigmaExplorer({
   // HIGHLIGHT STRIP (highlight-strip-bottom-v1): the strip lives in the
   // footer template built above, but renderOpeningStrip ran during the
   // boot pick — before this stage existed. Re-apply the stored pick now
-  // that the strip element is in the DOM. No stored pick (deep link)
-  // means the strip stays hidden, as before.
+  // that the element is in the DOM. No stored pick yet leaves the
+  // template's blabbermouth.net fallback in place (footer-home-v1).
   if (win && typeof win.renderOpeningStrip === 'function' && win.__openingStripPick !== undefined) {
     win.renderOpeningStrip(win.__openingStripPick);
   }
@@ -1678,6 +1730,7 @@ export function initSigmaExplorer({
   const hubGroupsBtn = stage.querySelector('.sigma-hub-groups__btn');
   const countsEl = stage.querySelector('.sigma-counts');
   const countsToggle = stage.querySelector('.sigma-counts-toggle');
+  const expandNoteEl = stage.querySelector('.sigma-expand-note');
   // Counts panel: collapsed by default, the visitor's choice remembered.
   // persist=false is for messages that must be seen (retry, search miss):
   // the panel opens for the moment without rewriting their preference.
@@ -1685,7 +1738,7 @@ export function initSigmaExplorer({
     if (!countsEl || !countsToggle) return;
     countsEl.hidden = !open;
     countsToggle.setAttribute('aria-expanded', String(Boolean(open)));
-    countsToggle.innerHTML = open ? 'Counts &#9652;' : 'Counts &#9662;';
+    if (open && expandNoteEl) { expandNoteEl.hidden = true; const b = stage.querySelector('.sigma-expand-pill'); if (b) b.setAttribute('aria-expanded', 'false'); }
     if (persist) {
       try { window.localStorage.setItem('rbft:graph-counts-open', open ? '1' : '0'); } catch (e) { /* private mode */ }
     }
@@ -1697,7 +1750,6 @@ export function initSigmaExplorer({
     if (remembered === '1' && countsEl) {
       countsEl.hidden = false;
       countsToggle.setAttribute('aria-expanded', 'true');
-      countsToggle.innerHTML = 'Counts &#9652;';
     }
     countsToggle.addEventListener('click', () => setCountsOpen(countsEl.hidden));
   }
@@ -2577,6 +2629,10 @@ export function initSigmaExplorer({
   // computed by updateChrome(). expand() reads it to answer with the island
   // disclosure instead of re-rendering an identical view.
   let currentIsland = false;
+  // footer-home-v1: Expand's message for a proven-whole view (island for
+  // either anchor, or a fully expanded region), null while a frontier or
+  // truncation means Expand still has real work. See expandHomeMessage().
+  let currentExpandMessage = null;
 
   function updateChrome() {
     const view = state.view;
@@ -2614,15 +2670,21 @@ export function initSigmaExplorer({
       bubbles: true,
       detail: { anchorId: state.anchorId, island: currentIsland },
     }));
-    // Disabled rather than hidden: a shortcut row that changes length as you
-    // explore makes the others move under the pointer. An island keeps the
-    // button enabled even with an empty frontier, so Expand can answer with
-    // the disclosure (see expand()) instead of sitting dead.
-    expandBtn.disabled = !remaining && !currentIsland;
-    expandBtn.setAttribute('aria-disabled', String(!remaining && !currentIsland));
-    // No dead pills: Expand only when there is a frontier, or on an island
-    // where it answers with the disclosure.
-    expandBtn.hidden = !remaining && !currentIsland;
+    // footer-home-v1: Expand never leaves home and is never dead in a
+    // rendered view. A frontier expands; a whole view (island for a band
+    // OR a person anchor, or every connection already on screen) opens
+    // the popup that says so. A new view closes any popup the old one left.
+    currentExpandMessage = expandHomeMessage({
+      anchorType: viewAnchor && viewAnchor.type,
+      nodes: view.nodes,
+      frontier: view.frontier,
+      truncated: view.truncated,
+    });
+    if (expandNoteEl) expandNoteEl.hidden = true;
+    expandBtn.disabled = false;
+    expandBtn.setAttribute('aria-disabled', 'false');
+    expandBtn.setAttribute('aria-expanded', 'false');
+    expandBtn.hidden = false;
 
     // "Expand" only ever finds more of the anchor's own component. A filtered
     // scene can leave other bands with no shared members with it at all --
@@ -2660,7 +2722,7 @@ export function initSigmaExplorer({
         otherGroupsBtn.setAttribute('aria-label', grouped.otherGroupCount === 1 ? 'Show that group' : 'Show next group');
         // The jump pill is for islands and filtered scenes only; the count
         // sentence stays in Counts either way.
-        otherGroupsBtn.hidden = !(currentIsland || graphFiltersActive());
+        otherGroupsBtn.hidden = !((currentExpandMessage && currentExpandMessage.kind === 'island') || graphFiltersActive());
         otherGroupsEl.hidden = false;
       } else {
         state.nextGroupAnchor = null;
@@ -2695,7 +2757,7 @@ export function initSigmaExplorer({
         `no shared members with what's on screen.`;
       otherGroupsBtn.textContent = otherGroupCount === 1 ? 'That group' : 'Next group';
       otherGroupsBtn.setAttribute('aria-label', otherGroupCount === 1 ? 'Show that group' : 'Show next group');
-      otherGroupsBtn.hidden = !(currentIsland || graphFiltersActive());
+      otherGroupsBtn.hidden = !((currentExpandMessage && currentExpandMessage.kind === 'island') || graphFiltersActive());
       otherGroupsEl.hidden = false;
     } else {
       state.nextGroupAnchor = null;
@@ -3119,22 +3181,28 @@ export function initSigmaExplorer({
     return { ok: true, anchorId: partial.id };
   }
 
-  // Expand's answer on an island: brighten the footer's island row. The
-  // class carries a colour transition, so adding it and letting a timer
-  // remove it reads as one slow pulse -- the visitor's eye lands on the
-  // sentence that explains why nothing else happened.
-  function pulseIsland() {
-    if (!islandEl || islandEl.hidden) return;
-    setCountsOpen(true, false);
-    islandEl.classList.add('sigma-island--pulse');
-    window.setTimeout(() => islandEl.classList.remove('sigma-island--pulse'), 1600);
+  // Expand's answer when there is nowhere to go: the focused popup above
+  // the home row, Counts-style, carrying the island sentence or the
+  // whole-region sentence. Tapping Expand again puts it away; opening it
+  // closes Counts so the two panels never stack.
+  function toggleExpandNote() {
+    if (!expandNoteEl || !currentExpandMessage) return;
+    const open = expandNoteEl.hidden;
+    if (open) {
+      setCountsOpen(false, false);
+      expandNoteEl.textContent = currentExpandMessage.text;
+      expandNoteEl.dataset.kind = currentExpandMessage.kind;
+    }
+    expandNoteEl.hidden = !open;
+    expandBtn.setAttribute('aria-expanded', String(open));
+    updateLabelBlocking();
   }
 
   function expand() {
-    // Island: there is nothing beyond this constellation at any depth, so
-    // Expand answers with the island disclosure rather than fetching (or
-    // re-rendering) the identical view and reading as a hang.
-    if (currentIsland) { pulseIsland(); return; }
+    // A proven-whole view: nothing beyond this constellation, so Expand
+    // answers with its popup rather than fetching (or re-rendering) the
+    // identical view and reading as a hang.
+    if (currentExpandMessage) { toggleExpandNote(); return; }
     // GOVERNOR: Expand is another /api/graph-view fetch (hops+1, bigger
     // budget, both capped) — never a local traversal of a corpus that is
     // not on the phone.
@@ -3194,6 +3262,7 @@ export function initSigmaExplorer({
     if (islandBtn) islandBtn.hidden = true;
     if (hubGroupsEl) hubGroupsEl.hidden = true;
     if (hubGroupsBtn) hubGroupsBtn.hidden = true;
+    if (expandNoteEl) expandNoteEl.hidden = true;
     setCountsOpen(true, false);
     expandBtn.disabled = true;
     expandBtn.setAttribute('aria-disabled', 'true');
