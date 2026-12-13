@@ -159,7 +159,7 @@ export function cacheKeyFor(version, params) {
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-orphan1-v${versionHash}-${paramsHash}`;
+  return `graph-view-soleband1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
@@ -562,6 +562,7 @@ export function layoutView(viewNodes, rawParams) {
       links: viewNodes.links,
       anchorId: viewNodes.anchorId,
       minSeparation: params.minSeparation,
+      hops: params.hops,
     });
   } else {
     positionsMap = radialLayout({
