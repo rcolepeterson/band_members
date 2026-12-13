@@ -2375,6 +2375,7 @@ export function initSigmaExplorer({
         links: view.links,
         anchorId,
         minSeparation: 140,
+        hops: state.maxHops,
       });
     } else {
       positions = radialLayout({
