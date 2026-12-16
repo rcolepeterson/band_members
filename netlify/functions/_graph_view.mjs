@@ -159,7 +159,7 @@ export function cacheKeyFor(version, params) {
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-soleband1-v${versionHash}-${paramsHash}`;
+  return `graph-view-cappedexpand1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
