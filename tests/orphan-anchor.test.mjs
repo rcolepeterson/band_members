@@ -173,7 +173,7 @@ test('unknown anchor is still an empty view (the endpoint 404 shape)', () => {
 
 test('cache namespace retires views cached before orphans became nodes', () => {
   const key = cacheKeyFor('bands:2026-12-12T00:00:00.000Z:5', { anchor: 'Alpha' });
-  assert.match(key, /^graph-view-soleband1-v[0-9a-z]+-[0-9a-z]+$/);
+  assert.match(key, /^graph-view-cappedexpand1-v[0-9a-z]+-[0-9a-z]+$/);
 });
 
 test('island UI: a singleton band is an island, a singleton person is not', () => {
