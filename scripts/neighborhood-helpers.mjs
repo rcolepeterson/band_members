@@ -199,6 +199,9 @@ export function getConnectedComponents(nodes = [], links = [], adjacency = null)
  * (0-based; clamped to the last group, never empty). Deeper nodes always
  * use maxSatellites. Callers that want the hub cap bump (10) pass it
  * explicitly; bare-helper callers keep the old single-cap behavior.
+ * Neighbors outside the selected hub slice stay out of this view entirely:
+ * Expand goes deeper, Members goes wider, so a capped-out direct neighbor
+ * must never be readmitted at a later hop through an alternate path.
  *
  * Returns:
  *   nodes     — the visible subgraph's nodes, each carrying `hop`,
@@ -270,6 +273,12 @@ export function getNeighborhood({
   const hubGroupCount = Math.max(1, Math.ceil(hubOrdered.length / hubCap));
   const hubGroupClamped = Math.min(Math.max(0, hubGroup | 0), hubGroupCount - 1);
   const hubGroupInfo = { total: hubOrdered.length, group: hubGroupClamped, groupCount: hubGroupCount, cap: hubCap };
+  const selectedHubNeighbors = new Set(
+    hubOrdered.slice(hubGroupClamped * hubCap, (hubGroupClamped + 1) * hubCap),
+  );
+  const hiddenHubNeighbors = new Set(
+    hubOrdered.filter(neighbor => !selectedHubNeighbors.has(neighbor)),
+  );
 
   const depths = new Map([[anchorId, 0]]);
   const visible = new Set([anchorId]);
@@ -291,7 +300,8 @@ export function getNeighborhood({
       // The anchor's slice is a hub-group window, not the first slice, so
       // groups cycle in place; deeper nodes always take the first slice.
       const ordered = Array.from(adj.get(id) || new Set())
-        .filter(neighbor => !visible.has(neighbor) && !seenThisLayer.has(neighbor))
+        .filter(neighbor => !visible.has(neighbor) && !seenThisLayer.has(neighbor)
+          && (id === anchorId || !hiddenHubNeighbors.has(neighbor)))
         .sort(compareNeighbors(id));
       const neighbors = id === anchorId
         ? ordered.slice(hubGroupClamped * hubCap, (hubGroupClamped + 1) * hubCap)
