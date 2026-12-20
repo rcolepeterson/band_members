@@ -66,9 +66,11 @@ test('one shared decision: canvas, hover plate and blocker all call labelSideFor
   const block = EXPLORER.slice(EXPLORER.indexOf('function updateLabelBlocking()'), EXPLORER.indexOf('function updateParallax()'));
   assert.match(draw, /labelSide: labelSideFor\(data\.key\)/);
   assert.match(hover, /labelSide: labelSideFor\(data\.key\)/);
-  assert.match(block, /labelSide: labelSideFor\(id\)/);
-  // Only the anchor gets a side; neighbours are the view graph's direct ones.
-  const side = EXPLORER.slice(EXPLORER.indexOf('function labelSideFor('), EXPLORER.indexOf('function labelSideFor(') + 700);
+  assert.match(block, /labelSide: labelSideFor\(candidate\.id\)/);
+  // Only the anchor gets a preferred side; neighbours are the view graph's
+  // direct ones. Thread avoidance (graph-fixes-v1) may then flip/dodge any
+  // label, anchor included, via the shared placement.
+  const side = EXPLORER.slice(EXPLORER.indexOf('function preferredLabelSideFor('), EXPLORER.indexOf('function preferredLabelSideFor(') + 700);
   assert.match(side, /nodeId !== state\.anchorId/);
   assert.match(side, /forEachNeighbor/);
   assert.match(side, /anchorLabelSide\(/);
