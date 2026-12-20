@@ -255,34 +255,35 @@ export function mountTwinkleStars(canvas, win = typeof window !== 'undefined' ? 
 // ---------------------------------------------------------------------------
 // Boot shell: the same stars under the existing boot wording, spinner gone.
 // The shell is page markup (graph/index.html) shown before the explorer
-// module mounts; this module is loaded at the end of <body>, ahead of the
-// explorer, and the explorer imports it too -- one module instance either
-// way. Stars wait the same 300ms beat, stop the moment the live chrome
-// takes over, and never twinkle over the boot retry banner; removing the
-// banner (the retry tap) starts them again for the new attempt.
+// module mounts; this module's tag sits right after the boot shell and
+// rules card, ahead of the explorer that imports it -- one module
+// instance either way. On boot the stars start right away (Aaron,
+// 2026-12-19: with the rules card up at first paint, the twinkle is how
+// the visitor knows something is actually happening while the graph
+// loads behind it), stop the moment the live chrome takes over, and
+// never twinkle over the boot retry banner; removing the banner (the
+// retry tap) starts them again for the new attempt. The 300ms no-flash
+// beat above still governs travel/search fetches on the live stage --
+// only the boot wait is gone.
 // ---------------------------------------------------------------------------
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const bootCanvas = document.querySelector('.rbft-boot-shell__stars');
   if (bootCanvas && document.body.classList.contains('rbft-sigma-boot')) {
     const stars = mountTwinkleStars(bootCanvas, window);
-    let delayTimer = null;
     const sync = () => {
       const done = document.body.classList.contains('rbft-sigma-chrome');
       const failed = Boolean(document.getElementById('governor-retry'));
       if (done || failed) {
-        if (delayTimer !== null) clearTimeout(delayTimer);
-        delayTimer = null;
         bootCanvas.classList.remove('is-twinkling');
         stars.stop();
         if (done) observer.disconnect();
         return;
       }
-      if (delayTimer === null && !bootCanvas.classList.contains('is-twinkling')) {
-        delayTimer = setTimeout(() => {
-          delayTimer = null;
-          bootCanvas.classList.add('is-twinkling');
-          stars.start();
-        }, THINKING_TIMING.delayMs);
+      // Right away, no beat: boot is the one wait the visitor is
+      // guaranteed to sit through, card up, graph loading behind it.
+      if (!bootCanvas.classList.contains('is-twinkling')) {
+        bootCanvas.classList.add('is-twinkling');
+        stars.start();
       }
     };
     const observer = new MutationObserver(sync);
