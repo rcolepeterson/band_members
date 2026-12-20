@@ -229,12 +229,18 @@ test('initial load: same stars under the boot wording, spinner removed', () => {
   assert.match(INDEX_HTML, /Loading the bands&hellip;/);
   assert.match(INDEX_HTML, /Mapping the universe of rock&hellip;/);
   assert.match(INDEX_HTML, /\.rbft-boot-shell__stars \{[^}]*pointer-events: none;[^}]*transition: opacity 350ms ease;/);
-  // End of body, ahead of the explorer that imports it; never in head.
+  // Rules first (2026-12-19): right after the boot shell + rules card,
+  // ahead of the explorer that imports it; never in head. Execution is
+  // still deferred and in order -- the early tag only starts the fetch
+  // while the rest of the page parses, and the boot stars no longer
+  // wait the 300ms beat (tests/graph-rules-first.test.mjs).
   const twinkleTag = INDEX_HTML.indexOf('<script type="module" src="/scripts/twinkle-thinking.mjs"></script>');
   const sigmaTag = INDEX_HTML.indexOf('<script type="module" src="/scripts/sigma-explorer.mjs"></script>');
   assert.ok(twinkleTag > INDEX_HTML.indexOf('<body>') && twinkleTag < sigmaTag);
   assert.ok(twinkleTag > INDEX_HTML.indexOf("classList.add('rbft-sigma-boot')"),
     'after the synchronous boot script, per the module-order rule');
+  assert.ok(twinkleTag < INDEX_HTML.indexOf('<header'),
+    'fetched at first paint, not end of body');
   // Boot stars stop for the live chrome and for the retry banner alike.
   assert.match(TWINKLE, /rbft-sigma-chrome/);
   assert.match(TWINKLE, /document\.getElementById\('governor-retry'\)/);
