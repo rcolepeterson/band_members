@@ -410,6 +410,20 @@ export function resolveAnchor({
   adjacency = null,
 } = {}) {
   const byKey = new Map(nodes.map(node => [normalizeAnchorKey(node.id), node.id]));
+  // Prominence naming (2026-12-19) can move the plain name to a different
+  // twin than the one an old shared link meant, but a city-suffixed link
+  // ("Skid Row — Tom's River, NJ") names its band exactly and must keep
+  // landing there even when that band now reads plain. Register the
+  // suffixed form as an alias for every band node that carries a city;
+  // a real node id always wins over an alias.
+  for (const node of nodes) {
+    if (!node || node.type !== 'band' || !node.name || !node.city) continue;
+    const suffix = node.country && node.country !== 'USA'
+      ? `${node.city}, ${node.country}`
+      : node.state ? `${node.city}, ${node.state}` : node.city;
+    const alias = normalizeAnchorKey(`${node.name} — ${suffix}`);
+    if (!byKey.has(alias)) byKey.set(alias, node.id);
+  }
   const match = value => {
     const key = normalizeAnchorKey(value);
     return key && byKey.has(key) ? byKey.get(key) : null;
@@ -2350,15 +2364,18 @@ export function anchorLabelSide({ anchorX, neighborXs = [] } = {}) {
   return xs.every(x => x > anchorX) ? 'left' : 'right';
 }
 
-export function outwardLabelBox({ x, y, nodeSize, label, hubX, labelSize, measureText, labelSide }) {
-  // labelSide is the anchor's shared decision (anchorLabelSide), passed by
-  // the canvas draw, the hover plate and the blocker alike; every other
-  // node leaves it unset and reads outward from the hub as before.
+export function outwardLabelBox({ x, y, nodeSize, label, hubX, labelSize, measureText, labelSide, labelOffsetY = 0 }) {
+  // labelSide is the shared placement decision (chooseLabelPlacement, with
+  // anchorLabelSide as its preferred side for the anchor), passed by the
+  // canvas draw, hover plate, blocker and hit test alike; unset reads
+  // outward from the hub as before. labelOffsetY is that same decision's
+  // vertical dodge when both sides at node height have a thread through
+  // them. One box, every consumer, so measure/draw/click cannot drift.
   const side = labelSide === 'left' || labelSide === 'right'
     ? labelSide
     : hubX !== null && hubX !== undefined && x < hubX ? 'left' : 'right';
   const textWidth = measureText(label).width;
-  const baseline = y + labelSize / 3;
+  const baseline = y + (Number(labelOffsetY) || 0) + labelSize / 3;
   const top = baseline - labelSize * 0.78;
   const bottom = baseline + labelSize * 0.24;
   if (side === 'left') {
@@ -2367,6 +2384,91 @@ export function outwardLabelBox({ x, y, nodeSize, label, hubX, labelSize, measur
   }
   const left = x + nodeSize + 3;
   return { left, right: left + textWidth, top, bottom, side, baseline };
+}
+
+/**
+ * Does a straight thread segment pass through a label box? Liang-Barsky
+ * clipping against the box expanded by `pad` px, so a thread grazing the
+ * text edge counts as through it. Pure; viewport coordinates.
+ */
+export function segmentIntersectsBox(segment, box, pad = 2) {
+  if (!segment || !box) return false;
+  const x1 = Number(segment.x1), y1 = Number(segment.y1);
+  const x2 = Number(segment.x2), y2 = Number(segment.y2);
+  if (![x1, y1, x2, y2].every(Number.isFinite)) return false;
+  const left = box.left - pad, right = box.right + pad;
+  const top = box.top - pad, bottom = box.bottom + pad;
+  const dx = x2 - x1, dy = y2 - y1;
+  let t0 = 0, t1 = 1;
+  const clip = (p, q) => {
+    if (p === 0) return q >= 0;
+    const r = q / p;
+    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+    else { if (r < t0) return false; if (r < t1) t1 = r; }
+    return true;
+  };
+  return clip(-dx, x1 - left) && clip(dx, right - x1) &&
+    clip(-dy, y1 - top) && clip(dy, bottom - y1) && t0 <= t1;
+}
+
+/**
+ * Label placement that keeps threads off the text (Aaron, 2026-12-19:
+ * "band names are on the left and a thread goes right through them").
+ *
+ * Candidates, in preference order: preferred side at node height, other
+ * side at node height, then preferred/other side dodged one line up/down.
+ * Each candidate is scored by how many thread segments pass through its
+ * box (the fault being fixed, weighted heaviest), overlap with already
+ * placed label boxes, and its preference rank. Lowest score wins; ties
+ * keep the earlier (more outward, less dodged) candidate, so a label with
+ * no thread through it never moves from today's outward spot. Label-only:
+ * no node moves, so the 1-2 degree layout lock is untouched.
+ *
+ * `segments` are viewport-space thread endpoints; `placedBoxes` are label
+ * boxes already chosen for bigger nodes. Returns { side, offsetY, box,
+ * threadHits }.
+ */
+export function chooseLabelPlacement({
+  x, y, nodeSize, label, hubX, labelSize, measureText, preferredSide,
+  segments = [], placedBoxes = [],
+} = {}) {
+  const preferred = preferredSide === 'left' || preferredSide === 'right'
+    ? preferredSide
+    : hubX !== null && hubX !== undefined && x < hubX ? 'left' : 'right';
+  const other = preferred === 'left' ? 'right' : 'left';
+  const dodge = labelSize + 5;
+  const candidates = [
+    { side: preferred, offsetY: 0 },
+    { side: other, offsetY: 0 },
+    { side: preferred, offsetY: -dodge },
+    { side: preferred, offsetY: dodge },
+    { side: other, offsetY: -dodge },
+    { side: other, offsetY: dodge },
+  ];
+  const overlapArea = (a, b) => {
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return w > 0 && h > 0 ? w * h : 0;
+  };
+  let best = null;
+  candidates.forEach((candidate, rank) => {
+    const box = outwardLabelBox({
+      x, y, nodeSize, label, hubX, labelSize, measureText,
+      labelSide: candidate.side, labelOffsetY: candidate.offsetY,
+    });
+    let threadHits = 0;
+    for (const segment of segments) {
+      if (segmentIntersectsBox(segment, box)) threadHits += 1;
+    }
+    let overlap = 0;
+    for (const placed of placedBoxes) overlap += overlapArea(box, placed);
+    const score = threadHits * 100000 + overlap + rank;
+    if (!best || score < best.score) {
+      best = { ...candidate, box, threadHits, score };
+    }
+  });
+  const { score, ...placement } = best;
+  return placement;
 }
 
 /**

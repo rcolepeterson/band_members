@@ -66,6 +66,7 @@ import {
   layoutExtent,
   labelSettings,
   outwardLabelBox,
+  chooseLabelPlacement,
   anchorLabelSide,
   landingFit,
 } from './neighborhood-helpers.mjs';
@@ -1992,6 +1993,9 @@ export function initSigmaExplorer({
   const state = {
     displacedAnchorId: null,
     labelBlocked: new Set(),
+    labelPlacements: new Map(), // id -> {side, offsetY} thread-avoiding placement
+    labelPlacementKey: '',
+    openingCardPending: false,
     anchorId: null,
     anchorSource: 'none',
     maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
@@ -2143,14 +2147,12 @@ export function initSigmaExplorer({
     return point ? point.x : null;
   }
 
-  // The anchor's label side (anchor-label-v1): undefined for every other
-  // node, so outwardLabelBox keeps the outward rule for them. Graph
-  // coordinates decide -- the camera never rotates, so graph left/right is
-  // screen left/right. Recomputed live like hubViewportX, so a dragged
-  // neighbour flips the anchor label exactly when an outward label would
-  // flip; the canvas draw, hover plate and blocker all call this one
-  // function, so measure and draw cannot disagree.
-  function labelSideFor(nodeId) {
+  // Preferred label side before thread avoidance: the anchor keeps its
+  // anchor-label-v1 rule (left only when every neighbour sits right);
+  // every other node prefers outward from the hub. Graph coordinates
+  // decide -- the camera never rotates, so graph left/right is screen
+  // left/right.
+  function preferredLabelSideFor(nodeId) {
     if (!nodeId || nodeId !== state.anchorId || !viewGraph.hasNode(nodeId)) return undefined;
     const neighborXs = [];
     viewGraph.forEachNeighbor(nodeId, neighbor => {
@@ -2160,6 +2162,24 @@ export function initSigmaExplorer({
       anchorX: viewGraph.getNodeAttribute(nodeId, 'x'),
       neighborXs,
     });
+  }
+
+  // The shared label placement (2026-12-19): side + vertical dodge chosen
+  // by updateLabelBlocking() so no thread runs through the text, starting
+  // from the preferred side above. Canvas draw, hover plate, blocker and
+  // the label hit test all read this one decision, so the box measured,
+  // drawn and clicked is the same box. Before the first blocking pass
+  // there is no placement yet and the preferred side stands alone.
+  function labelPlacementFor(nodeId) {
+    return state.labelPlacements.get(nodeId) || null;
+  }
+  function labelSideFor(nodeId) {
+    const placement = labelPlacementFor(nodeId);
+    return placement ? placement.side : preferredLabelSideFor(nodeId);
+  }
+  function labelOffsetYFor(nodeId) {
+    const placement = labelPlacementFor(nodeId);
+    return placement ? placement.offsetY : 0;
   }
 
   /**
@@ -2192,6 +2212,7 @@ export function initSigmaExplorer({
       label: data.label,
       hubX: hubViewportX(),
       labelSide: labelSideFor(data.key),
+      labelOffsetY: labelOffsetYFor(data.key),
       labelSize: size,
       measureText: text => context.measureText(text),
     });
@@ -2242,13 +2263,14 @@ export function initSigmaExplorer({
       label,
       hubX: hubViewportX(),
       labelSide: labelSideFor(data.key),
+      labelOffsetY: labelOffsetYFor(data.key),
       labelSize: size,
       measureText: text => context.measureText(text),
     });
     const left = box.side === 'left'
       ? box.right + 3 - width - paddingX * 2
       : box.left - 3;
-    const top = data.y - plateHeight / 2;
+    const top = data.y + labelOffsetYFor(data.key) - plateHeight / 2;
     const radius = plateHeight / 2;
 
     context.beginPath();
@@ -2275,10 +2297,10 @@ export function initSigmaExplorer({
     context.fillStyle = HOVER_LABEL_COLOR;
     if (box.side === 'left') {
       context.textAlign = 'right';
-      context.fillText(label, right - paddingX - 2, data.y + size / 3);
+      context.fillText(label, right - paddingX - 2, data.y + labelOffsetYFor(data.key) + size / 3);
     } else {
       context.textAlign = 'left';
-      context.fillText(label, left + paddingX + 2, data.y + size / 3);
+      context.fillText(label, left + paddingX + 2, data.y + labelOffsetYFor(data.key) + size / 3);
     }
     context.textAlign = 'left';
   }
@@ -2714,6 +2736,13 @@ export function initSigmaExplorer({
       renderer.getCamera().setState(fitState);
       positionOverlays();
     }
+    // Governor boot lands here, not in first paint: the opening band's
+    // card goes up with the constellation (see openAnchorCardIfBand).
+    // One-shot -- Expand/travel/search manage their own cards after.
+    if (state.openingCardPending) {
+      state.openingCardPending = false;
+      openAnchorCardIfBand(anchorId);
+    }
     return true;
   }
 
@@ -3143,8 +3172,8 @@ export function initSigmaExplorer({
     const hubX = hubViewportX();
 
     const candidates = [];
+    const pointById = new Map();
     viewGraph.forEachNode((id, attrs) => {
-      if (!attrs.label) return;
       const display = renderer.getNodeDisplayData(id);
       if (!display) return;
       // graphToViewport, NOT display.x/display.y: getNodeDisplayData reports
@@ -3155,26 +3184,77 @@ export function initSigmaExplorer({
       // label pass draws at (data.x / data.y in the label renderer), so the
       // measured box and the drawn box agree.
       const point = renderer.graphToViewport({ x: attrs.x, y: attrs.y });
-      candidates.push({
-        id,
-        size: display.size,
-        box: outwardLabelBox({
-          x: point.x,
-          y: point.y,
-          nodeSize: display.size,
-          label: attrs.label,
-          hubX,
-          labelSide: labelSideFor(id),
-          labelSize: size,
-          measureText: text => labelMetrics.measureText(text),
-        }),
-      });
+      pointById.set(id, point);
+      if (!attrs.label) return;
+      candidates.push({ id, label: attrs.label, point, size: display.size });
     });
 
     // Bigger nodes keep their names when two would collide -- bands outrank
     // touring members -- and the id breaks ties so the same view always resolves
     // the same way rather than flickering between two equally good answers.
     candidates.sort((a, b) => b.size - a.size || (a.id < b.id ? -1 : 1));
+
+    // Thread-avoiding placement (2026-12-19): each label picks the side /
+    // vertical dodge with no thread through its text, preferring today's
+    // outward spot. Placement depends only on relative geometry, so it is
+    // cached on a pan-invariant key (positions relative to the anchor,
+    // rounded): panning never recomputes, zooming/dragging/travelling does.
+    const anchorPoint = pointById.get(state.anchorId) || { x: 0, y: 0 };
+    const placementKey = [
+      state.anchorId, size,
+      ...candidates.map(c =>
+        `${c.id}:${Math.round(c.point.x - anchorPoint.x)},${Math.round(c.point.y - anchorPoint.y)},${c.size.toFixed(1)},${c.label}`),
+    ].join('|');
+    let placementsChanged = false;
+    if (placementKey !== state.labelPlacementKey) {
+      const segments = [];
+      viewGraph.forEachEdge((edge, attrs, source, target) => {
+        const a = pointById.get(source);
+        const b = pointById.get(target);
+        if (a && b) segments.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      });
+      const placements = new Map();
+      const placedBoxes = [];
+      for (const candidate of candidates) {
+        const placement = chooseLabelPlacement({
+          x: candidate.point.x,
+          y: candidate.point.y,
+          nodeSize: candidate.size,
+          label: candidate.label,
+          hubX,
+          labelSize: size,
+          measureText: text => labelMetrics.measureText(text),
+          preferredSide: preferredLabelSideFor(candidate.id),
+          segments,
+          placedBoxes,
+        });
+        placements.set(candidate.id, { side: placement.side, offsetY: placement.offsetY });
+        placedBoxes.push(placement.box);
+      }
+      placementsChanged =
+        placements.size !== state.labelPlacements.size ||
+        [...placements].some(([id, placement]) => {
+          const before = state.labelPlacements.get(id);
+          return !before || before.side !== placement.side ||
+            before.offsetY !== placement.offsetY;
+        });
+      state.labelPlacements = placements;
+      state.labelPlacementKey = placementKey;
+    }
+
+    for (const candidate of candidates) {
+      candidate.box = outwardLabelBox({
+        x: candidate.point.x,
+        y: candidate.point.y,
+        nodeSize: candidate.size,
+        label: candidate.label,
+        hubX,
+        labelSide: labelSideFor(candidate.id),
+        labelOffsetY: labelOffsetYFor(candidate.id),
+        labelSize: size,
+        measureText: text => labelMetrics.measureText(text),
+      });
+    }
 
     const blocked = new Set();
     const placed = [];
@@ -3193,7 +3273,7 @@ export function initSigmaExplorer({
       placed.push(candidate.box);
     });
 
-    const changed =
+    const changed = placementsChanged ||
       blocked.size !== state.labelBlocked.size ||
       [...blocked].some(id => !state.labelBlocked.has(id));
     if (!changed) return;
@@ -3237,6 +3317,20 @@ export function initSigmaExplorer({
     stage.dispatchEvent(
       new CustomEvent('rbft:sigma-select', { bubbles: true, detail: { id, type: entityType } })
     );
+  }
+
+  // Opening card (Aaron, 2026-12-19): "The graph used to open a band with
+  // the card so folks knew the cards existed." A band anchor -- opening
+  // constellation, deep link, Reset, next group -- opens with its card up,
+  // exactly as search/travel already did. A person anchor (the Aaron
+  // default) does not: nobody needs his card on every front-door visit.
+  // highlightFrom is the one path that glows threads AND dispatches
+  // rbft:sigma-select, which the page turns into the card.
+  function openAnchorCardIfBand(id) {
+    if (!id || !viewGraph.hasNode(id)) return false;
+    if (viewGraph.getNodeAttribute(id, 'entityType') !== 'band') return false;
+    highlightFrom(id);
+    return true;
   }
 
   function exploreFor(rawQuery) {
@@ -3671,6 +3765,13 @@ export function initSigmaExplorer({
       renderer.getCamera().setState(fitState);
       positionOverlays();
     }
+    // Governor boot lands here, not in first paint: the opening band's
+    // card goes up with the constellation (see openAnchorCardIfBand).
+    // One-shot -- Expand/travel/search manage their own cards after.
+    if (state.openingCardPending) {
+      state.openingCardPending = false;
+      openAnchorCardIfBand(anchorId);
+    }
     return true;
   }
 
@@ -3798,24 +3899,31 @@ export function initSigmaExplorer({
   async function governorGoHome(home) {
     const hops = governorHopsForAnchor(home, null);
     state.hubGroup = 0;
-    await governorLoadView({
+    const moved = await governorLoadView({
       anchorId: home,
       hops,
       maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
       animate: true,
     });
+    if (moved && moved !== 'superseded') openAnchorCardIfBand(state.anchorId);
   }
 
   async function showNextGovernorGroup() {
     const target = state.nextGroupAnchor;
     if (!target) return;
     const hops = governorHopsForAnchor(target, null);
-    await governorLoadView({
+    const moved = await governorLoadView({
       anchorId: target,
       hops,
       maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
       animate: true,
     });
+    if (moved && moved !== 'superseded') {
+      stage.dispatchEvent(
+        new CustomEvent('rbft:sigma-travel', { bubbles: true, detail: { anchorId: state.anchorId } })
+      );
+      openAnchorCardIfBand(state.anchorId);
+    }
   }
 
   // -- wiring ---------------------------------------------------------------
@@ -3889,7 +3997,7 @@ export function initSigmaExplorer({
     } catch (err) { return null; }
   }
 
-  function findNodeNear(graphX, graphY, pointerType) {
+  function findNodeNear(graphX, graphY, pointerType, viewportPoint = null) {
     // Nearest node within grab radius (screen space converted to graph).
     // Touch gets a forgiving radius; mouse is precise (hover expands nodes).
     const grabPx = pointerType === 'touch' ? GRAB_RADIUS_TOUCH_PX : GRAB_RADIUS_MOUSE_PX;
@@ -3913,7 +4021,49 @@ export function initSigmaExplorer({
         }
       });
     } catch (err) {}
-    return closest;
+    if (closest) return closest;
+    // Label hit target (2026-12-19): the name is the readable target, and
+    // at Expand density the dot alone is a 10px mouse target -- clicking
+    // "Kreator" missed the dot, read as empty space, and no card opened.
+    // A visible (unblocked) label's box, padded a few px, hits its node;
+    // the same outwardLabelBox placement the renderer draws, so what you
+    // click is what you see. Dot hits above always win; among overlapping
+    // label boxes the nearest node centre wins.
+    if (!viewportPoint) return null;
+    const pad = pointerType === 'touch' ? 8 : 4;
+    const size = renderer.getSetting('labelSize') || 12;
+    labelMetrics.font = `${renderer.getSetting('labelWeight') || 'normal'} ${size}px `
+      + `${renderer.getSetting('labelFont') || 'sans-serif'}`;
+    const hubX = hubViewportX();
+    let labelHit = null;
+    let labelHitDist = Infinity;
+    try {
+      viewGraph.forEachNode((nodeId, attrs) => {
+        if (!attrs.label || state.labelBlocked.has(nodeId)) return;
+        const display = renderer.getNodeDisplayData(nodeId);
+        if (!display) return;
+        const point = renderer.graphToViewport({ x: attrs.x, y: attrs.y });
+        const box = outwardLabelBox({
+          x: point.x,
+          y: point.y,
+          nodeSize: display.size,
+          label: attrs.label,
+          hubX,
+          labelSide: labelSideFor(nodeId),
+          labelOffsetY: labelOffsetYFor(nodeId),
+          labelSize: size,
+          measureText: text => labelMetrics.measureText(text),
+        });
+        if (viewportPoint.x < box.left - pad || viewportPoint.x > box.right + pad ||
+            viewportPoint.y < box.top - pad || viewportPoint.y > box.bottom + pad) return;
+        const dist = Math.hypot(point.x - viewportPoint.x, point.y - viewportPoint.y);
+        if (dist < labelHitDist) {
+          labelHitDist = dist;
+          labelHit = nodeId;
+        }
+      });
+    } catch (err) {}
+    return labelHit;
   }
 
   // Single-node drag: only the grabbed node moves. Neighbors stay put,
@@ -4025,7 +4175,11 @@ export function initSigmaExplorer({
     const graphPos = pointerToGraph(e.clientX, e.clientY);
     if (!graphPos) return;
 
-    const nodeId = findNodeNear(graphPos.x, graphPos.y, e.pointerType);
+    const rect = canvasHost.getBoundingClientRect();
+    const nodeId = findNodeNear(graphPos.x, graphPos.y, e.pointerType, {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    });
     if (!nodeId) return; // pressed empty space: let it pan normally
 
     if (startDrag(nodeId, e.clientX, e.clientY)) {
@@ -4315,10 +4469,13 @@ export function initSigmaExplorer({
       animate: true,
     });
     // Resetting is navigation too: retire any open card, since the view it
-    // described is gone. Nothing is selected afterwards, so no new card.
+    // described is gone -- then the opening band's card goes back up, the
+    // same opening state a fresh visit gets (2026-12-19). Travel first,
+    // highlight second, or the close would kill the card just opened.
     stage.dispatchEvent(
       new CustomEvent('rbft:sigma-travel', { bubbles: true, detail: { anchorId: home } })
     );
+    if (!state.governor) openAnchorCardIfBand(home);
   }
 
   /**
@@ -4574,11 +4731,16 @@ export function initSigmaExplorer({
     if (state.governor) { void showNextGovernorGroup(); return; }
     if (!state.nextGroupAnchor) return;
     state.hubGroup = 0;
+    const target = state.nextGroupAnchor;
     renderNeighborhood({
-      anchorId: state.nextGroupAnchor,
+      anchorId: target,
       maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
       animate: true,
     });
+    stage.dispatchEvent(
+      new CustomEvent('rbft:sigma-travel', { bubbles: true, detail: { anchorId: target } })
+    );
+    openAnchorCardIfBand(target);
   });
 
   // GOVERNOR retry: while a view fetch has failed, tapping the (empty)
@@ -4760,6 +4922,7 @@ export function initSigmaExplorer({
   // initialHopsForAnchor; starting at the default 2 hops made /?anchor=<band>
   // draw a big view and then snap to the small one (Cole, 2026-10-11).
   state.maxHops = initialHopsForAnchor(resolved.anchorId);
+  state.openingCardPending = Boolean(skipFirstPaint);
   if (skipFirstPaint) {
     // Governor boot: do NOT paint a local view. The caller (bootFromPage)
     // applies the server view via setGovernorView immediately after init,
@@ -4773,6 +4936,7 @@ export function initSigmaExplorer({
       maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
       animate: false,
     });
+    openAnchorCardIfBand(resolved.anchorId);
   }
   // The one and only write: canonicalise the link this visit arrived on. From
   // here the address bar stays put, so a refresh returns to this view.
