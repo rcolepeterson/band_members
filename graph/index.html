@@ -7510,10 +7510,24 @@ function downloadPngBlob(blob) {
       // node. Group bands by normalized name, then cluster each group by
       // location (soft city rule + country). One cluster -> the plain band
       // name stays the node id, exactly as before. Several clusters -> the
-      // earliest-created band keeps the plain name (existing links and
-      // anchors keep working) and the rest get suffixed ids
-      // ("Skid Row — Tom's River, NJ"). bandName always carries the plain
-      // display name so node titles never show the suffix.
+      // most prominent cluster keeps the plain name and the rest get
+      // suffixed ids ("Skid Row — Aberdeen, WA"): Aaron, 2026-12-19, the
+      // world-famous Tom's River Skid Row reads plain "Skid Row" and the
+      // obscure twins carry the city. Prominence is roster size plus 3 per
+      // official link, summed over the cluster, earliest-created only as
+      // tiebreak -- the same rule as netlify/functions/_graph_view.mjs, so
+      // local and governor views mint identical ids. bandName always
+      // carries the plain display name so node titles never show the suffix.
+      const memberCountByBandId = new Map();
+      for (const membership of data.memberships || []) {
+        memberCountByBandId.set(membership.band_id,
+          (memberCountByBandId.get(membership.band_id) || 0) + 1);
+      }
+      const linkCountByBandId = new Map();
+      for (const link of data.band_links || []) {
+        linkCountByBandId.set(link.band_id,
+          (linkCountByBandId.get(link.band_id) || 0) + 1);
+      }
       const nodeIdByBandId = new Map();
       const groups = new Map();
       for (const band of bandsById.values()) {
@@ -7531,15 +7545,30 @@ function downloadPngBlob(blob) {
           if (!cluster) { cluster = []; clusters.push(cluster); }
           cluster.push(band);
         }
-        const ordered = group.slice().sort((a, b) =>
+        // Clusters are built in payload order; sort each by created_at so
+        // the tiebreak (earliest cluster wins) is order-independent, then
+        // score prominence exactly as the server does.
+        clusters.forEach(cluster => cluster.sort((a, b) =>
           String(a.created_at || '').localeCompare(String(b.created_at || ''))
-          || String(a.id).localeCompare(String(b.id)));
-        ordered.forEach((band, index) => {
-          nodeIdByBandId.set(band.id,
-            (clusters.length < 2 || index === 0)
-              ? band.name
-              : disambiguatedBandId(band.name, band.city, band.state, band.country));
-        });
+          || String(a.id).localeCompare(String(b.id))));
+        clusters.sort((a, b) =>
+          String(a[0].created_at || '').localeCompare(String(b[0].created_at || ''))
+          || String(a[0].id).localeCompare(String(b[0].id)));
+        const clusterScore = cluster => cluster.reduce((sum, band) =>
+          sum + (memberCountByBandId.get(band.id) || 0)
+            + 3 * (linkCountByBandId.get(band.id) || 0), 0);
+        let winner = clusters[0];
+        for (const cluster of clusters.slice(1)) {
+          if (clusterScore(cluster) > clusterScore(winner)) winner = cluster;
+        }
+        for (const cluster of clusters) {
+          for (const band of cluster) {
+            nodeIdByBandId.set(band.id,
+              (clusters.length < 2 || cluster === winner)
+                ? band.name
+                : disambiguatedBandId(band.name, band.city, band.state, band.country));
+          }
+        }
       }
 
       return (data.memberships || []).map(membership => {
