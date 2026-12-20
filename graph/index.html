@@ -258,7 +258,27 @@
     .graph-howto-noshow input{width:15px;height:15px;min-height:0;margin:0;padding:0;flex:none;accent-color:#ffb454;cursor:pointer}
     .graph-howto-gotit{display:block;width:100%;min-height:52px;margin-top:14px;border-radius:999px;border:0;background:#ffb454;color:#14100a;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
     .graph-howto-gotit:focus-visible,.graph-howto-noshow input:focus-visible{outline:2px solid #8fe8f6;outline-offset:2px}
-    @media (max-width:480px){.graph-howto-card{padding:20px 16px}}
+    /* Mobile compact (Aaron, 2026-12-19): the complete card was too
+       tall on phones and Got it sat below a scroll. Desktop is
+       untouched (.graph-howto-scroll is display:contents there);
+       on phones the directions become the only scrolling region, so
+       Don't-show + Got it are always visible, and tighter spacing
+       lets the whole card fit common phone heights outright. */
+    .graph-howto-scroll{display:contents}
+    @media (max-width:480px){
+      /* Band-card language (Aaron, 2026-12-19): same midnight
+         surface, radius, shadow, blur, label and section tokens as
+         .node-card, so the compact card still feels like family. */
+      .graph-howto-card{display:flex;flex-direction:column;max-height:calc(100dvh - 24px);overflow:hidden;padding:14px 16px;background:rgba(11,15,22,.96);border-radius:var(--radius-card);box-shadow:0 18px 44px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
+      .graph-howto-card h2{flex:none;font-size:17px;line-height:1.25;margin-bottom:10px}
+      .graph-howto-scroll{display:block;overflow-y:auto;min-height:0;padding-right:2px}
+      .graph-howto-group-label{margin-bottom:6px;color:rgba(230,236,243,.55)}
+      .graph-howto-card ul{font-size:13px;line-height:1.38;padding-left:18px}
+      .graph-howto-card li + li{margin-top:5px}
+      .graph-howto-wander{margin-top:14px;padding:12px}
+      .graph-howto-noshow{flex:none;margin-top:12px;color:rgba(230,236,243,.72)}
+      .graph-howto-gotit{flex:none;min-height:48px;margin-top:10px}
+    }
     .header-right{display:flex;align-items:center;gap:var(--space-3)}
     .header-btn{min-height:44px;padding:0 var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-full);display:inline-flex;align-items:center;gap:var(--space-2);background:rgba(255,255,255,0.02)}
     .header-btn:hover{border-color:rgba(82,174,182,0.45);color:var(--color-primary-hover)}
@@ -3712,6 +3732,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
  <div class="graph-howto-backdrop" id="graph-howto-popover" hidden>
    <div class="graph-howto-card" role="dialog" aria-label="How to explore">
      <h2>How to explore</h2>
+     <div class="graph-howto-scroll">
      <p class="graph-howto-group-label">The moves</p>
      <ul>
        <li>Search for another band or musician.</li>
@@ -3736,6 +3757,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
          <li class="wander-howto-item">Your wander is already recording. Every band you tap or travel to joins the saucer up top — the number is your count.</li>
          <li class="wander-howto-item">When you're done exploring, tap the saucer. You'll get your bands in order, each with a listen link. No account needed.</li>
        </ul>
+     </div>
      </div>
      <label class="graph-howto-noshow"><input type="checkbox" id="graph-howto-dismiss" /> Don't show this again</label>
      <button class="graph-howto-gotit" type="button" id="graph-howto-close">Got it</button>
