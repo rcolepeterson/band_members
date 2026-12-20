@@ -21,9 +21,14 @@
 // MASTER-GRAPH ADAPTATION: mirrors graph/index.html buildMasterGraph() +
 // normalizeNeonToRows() for ids/types:
 //   - band node id = plain band name, UNLESS several bands share a normalized
-//     name in different locations, in which case the earliest-created keeps
-//     the plain name and the rest get "Name — City, State" ids (the client's
-//     disambiguatedBandId). Display name stays the plain name.
+//     name in different locations, in which case the most prominent location
+//     cluster keeps the plain name and the rest get "Name — City, State" ids
+//     (the client's disambiguatedBandId). Display name stays the plain name.
+//     Prominence (Aaron, 2026-12-19: the world-famous Skid Row is Tom's
+//     River, NJ, so it reads plain "Skid Row" and Aberdeen/Dublin carry the
+//     city): roster size plus official-link count, summed over the cluster,
+//     earliest-created only as the tiebreak. UUIDs already carry identity;
+//     this decides only which twin a visitor reads unadorned.
 //   - person node id = plain member name, UNLESS a band shares that name, in
 //     which case the person gets "Name (musician)" (PERSON_ID_SUFFIX).
 //   - links: one per membership, source = band node id, target = person id.
@@ -159,7 +164,7 @@ export function cacheKeyFor(version, params) {
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-cappedexpand1-v${versionHash}-${paramsHash}`;
+  return `graph-view-prominence1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
@@ -224,6 +229,14 @@ export function buildMasterFromPayload(payload = {}) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(band);
   }
+  const memberCountByBandId = new Map();
+  for (const m of memberships) {
+    memberCountByBandId.set(m.band_id, (memberCountByBandId.get(m.band_id) || 0) + 1);
+  }
+  const linkCountByBandId = new Map();
+  for (const link of payload.band_links || []) {
+    linkCountByBandId.set(link.band_id, (linkCountByBandId.get(link.band_id) || 0) + 1);
+  }
   const nodeIdByBandId = new Map();
   for (const group of groups.values()) {
     const clusters = [];
@@ -238,14 +251,28 @@ export function buildMasterFromPayload(payload = {}) {
       if (!cluster) { const next = [band]; clusters.push(next); }
       else cluster.push(band);
     }
-    // `group` is already in (created_at, id) order: index 0 keeps the plain
-    // name, exactly as normalizeNeonToRows does.
-    group.forEach((band, index) => {
-      nodeIdByBandId.set(band.id,
-        (clusters.length < 2 || index === 0)
-          ? band.name
-          : disambiguatedBandId(band.name, band.city, band.state, band.country));
-    });
+    // Prominence decides the plain name (see header): each cluster scores
+    // its bands' roster sizes plus 3 per official link (a verified badge
+    // row is a fame signal a bare roster is not). Highest score keeps the
+    // plain name; ties keep the earliest-created cluster, so equal twins
+    // never flip between loads. Every band in the winning cluster shares
+    // the plain id (same-name/same-place rows already merge to one node);
+    // losing clusters carry their city.
+    const clusterScore = (cluster) => cluster.reduce((sum, band) =>
+      sum + (memberCountByBandId.get(band.id) || 0) +
+        3 * (linkCountByBandId.get(band.id) || 0), 0);
+    let winner = clusters[0];
+    for (const cluster of clusters.slice(1)) {
+      if (clusterScore(cluster) > clusterScore(winner)) winner = cluster;
+    }
+    for (const cluster of clusters) {
+      for (const band of cluster) {
+        nodeIdByBandId.set(band.id,
+          (clusters.length < 2 || cluster === winner)
+            ? band.name
+            : disambiguatedBandId(band.name, band.city, band.state, band.country));
+      }
+    }
   }
 
   const personNodeId = (name) => {
@@ -401,6 +428,16 @@ function resolveAnchorId(masterNodes, anchor, anchorAliases = null) {
   const key = normalizeAnchorKey(anchor);
   for (const node of masterNodes) {
     if (normalizeAnchorKey(node.id) === key) return node.id;
+  }
+  // City-suffixed alias (prominence naming, 2026-12-19): an old link to
+  // "Skid Row — Tom's River, NJ" names that band exactly and must keep
+  // landing there now that it reads plain "Skid Row".
+  for (const node of masterNodes) {
+    if (!node || node.type !== 'band' || !node.name || !node.city) continue;
+    const suffix = node.country && node.country !== 'USA'
+      ? `${node.city}, ${node.country}`
+      : node.state ? `${node.city}, ${node.state}` : node.city;
+    if (normalizeAnchorKey(`${node.name} — ${suffix}`) === key) return node.id;
   }
   // INTEGRATION (governor v1): search results carry Neon uuids, while graph
   // display ids are names (city-suffixed for colliding bands). A uuid anchor
