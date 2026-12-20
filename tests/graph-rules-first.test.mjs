@@ -20,6 +20,7 @@ import vm from 'node:vm';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX = readFileSync(join(__dirname, '..', 'graph/index.html'), 'utf8');
 const TWINKLE = readFileSync(join(__dirname, '..', 'scripts/twinkle-thinking.mjs'), 'utf8');
+const WANDER = readFileSync(join(__dirname, '..', 'scripts/wander.mjs'), 'utf8');
 
 const idx = (needle) => {
   const at = INDEX.indexOf(needle);
@@ -55,11 +56,40 @@ test('the card is the existing card: copy and styling untouched', () => {
     '<li>Short press a node to light up its threads and open its card. Threads light up gold for bands, blue for members.</li>',
     '<li>Long-press a node to travel to its constellation.</li>',
     '<li>Tap empty space to release the glow and close the card.</li>',
+    '<li class="wander-howto-item">Your wander is already recording. Every band you tap or travel to joins the saucer up top — the number is your count.</li>',
     "<label class=\"graph-howto-noshow\"><input type=\"checkbox\" id=\"graph-howto-dismiss\" /> Don't show this again</label>",
     '<button class="graph-howto-gotit" type="button" id="graph-howto-close">Got it</button>',
   ]) assert.ok(INDEX.includes(line), `copy unchanged: ${line}`);
   assert.match(INDEX, /\.graph-howto-backdrop\{position:fixed;inset:0;background:rgba\(2,5,9,\.74\);z-index:600\}/);
   assert.match(INDEX, /\.graph-howto-card\{position:fixed;left:50%;top:50%;transform:translate\(-50%,-50%\);z-index:601;/);
+});
+
+test('Wander copy is static in the first-paint card; sigma shows it, SVG hides it', () => {
+  const cardStart = idx('id="graph-howto-popover"');
+  const bootScript = idx('Rules first (Aaron, 2026-12-19)');
+  const wanderGroup = idx('id="graph-howto-wander" hidden');
+  const lines = [
+    'Your wander is already recording. Every band you tap or travel to joins the saucer up top — the number is your count.',
+    "When you're done exploring, tap the saucer. You'll get your bands in order, each with a listen link. No account needed.",
+  ];
+  assert.ok(cardStart < wanderGroup && wanderGroup < bootScript,
+    'complete Wander group is in the initial card markup, before the boot script');
+  for (const line of lines) {
+    assert.ok(INDEX.includes(`<li class="wander-howto-item">${line}</li>`),
+      `exact static Wander copy: ${line}`);
+    assert.ok(WANDER.includes(line), 'static copy matches pinned WANDER_HOWTO_COPY');
+  }
+  assert.equal(INDEX.split('class="wander-howto-item"').length - 1, 2,
+    'exactly two static Wander items, no duplicate second piece');
+  // Renderer is decided before first paint: sigma boot reveals the
+  // already-complete group; without that class (SVG) [hidden] wins.
+  assert.match(INDEX, /\.graph-howto-wander\[hidden\]\{display:none\}/);
+  assert.match(INDEX, /body\.rbft-sigma-boot \.graph-howto-wander\[hidden\]\{display:block\}/);
+  // Activation dedupes static items and still unhides the group; the
+  // append loop is fallback-only when no static item exists.
+  assert.match(WANDER, /if \(!list\.querySelector\('\.wander-howto-item'\)\) \{[\s\S]*?list\.appendChild\(item\);[\s\S]*?\}\s*group\.hidden = false;/);
+  assert.doesNotMatch(WANDER, /if \(!group \|\| !list \|\| list\.querySelector\('\.wander-howto-item'\)\) return;/,
+    'old early-return could leave static group hidden');
 });
 
 function runBootScript({ seen }) {

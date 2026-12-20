@@ -35,7 +35,7 @@ test('card: borderless, gold kept, 480px, capped height with internal scroll', (
   assert.match(rule(INDEX, '.graph-howto-card h2{'), /color:#ffb454/);
 });
 
-test('groups: quiet 12px labels, Wander background shift hidden until filled', () => {
+test('groups: quiet 12px labels, Wander static complete in sigma, hidden in SVG', () => {
   assert.match(rule(INDEX, '.graph-howto-group-label{'), /font-size:12px/);
   assert.match(rule(INDEX, '.graph-howto-wander{'), /background:rgba\(255,255,255,\.05\)/);
   assert.match(rule(INDEX, '.graph-howto-wander{'), /margin-top:24px/);
@@ -43,6 +43,9 @@ test('groups: quiet 12px labels, Wander background shift hidden until filled', (
   assert.match(INDEX, /id="graph-howto-wander" hidden/);
   assert.match(INDEX, /<p class="graph-howto-group-label">Wander<\/p>/);
   assert.match(INDEX, /id="graph-howto-wander-list"/);
+  assert.match(INDEX, /body\.rbft-sigma-boot \.graph-howto-wander\[hidden\]\{display:block\}/);
+  assert.equal(INDEX.split('class="wander-howto-item"').length - 1, 2,
+    'both Wander lines are static in the initial card');
 });
 
 test('checkbox overrides the page form globals; Got it is full-width primary', () => {
