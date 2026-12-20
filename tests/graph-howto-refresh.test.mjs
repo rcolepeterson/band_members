@@ -80,3 +80,53 @@ test('copy, key, and behavior unchanged; Wander retargeted to its group', () => 
   assert.match(WANDER, /group\.hidden = false/);
   assert.doesNotMatch(WANDER, /#graph-howto-popover \.graph-howto-card ul/);
 });
+
+test('mobile: compact card, directions scroll, Got it always visible; desktop untouched', () => {
+  // Desktop base rules unchanged; scroll wrapper is inert there.
+  assert.match(rule(INDEX, '.graph-howto-scroll{'), /display:contents/);
+  assert.match(rule(INDEX, '.graph-howto-card{'), /padding:24px/);
+  assert.match(rule(INDEX, '.graph-howto-card ul{'), /font-size:14px;line-height:1\.55/);
+  assert.match(rule(INDEX, '.graph-howto-gotit{'), /min-height:52px/);
+  // Mobile block: flex column, only directions scroll, footer pinned.
+  const mobile = INDEX.slice(INDEX.indexOf('@media (max-width:480px){'));
+  const block = mobile.slice(0, mobile.indexOf('\n    }'));
+  assert.match(block, /\.graph-howto-card\{display:flex;flex-direction:column;max-height:calc\(100dvh - 24px\);overflow:hidden;padding:14px 16px/);
+  assert.match(block, /\.graph-howto-scroll\{display:block;overflow-y:auto;min-height:0/);
+  assert.match(block, /\.graph-howto-noshow\{flex:none;margin-top:12px;color:rgba\(230,236,243,\.72\)\}/);
+  assert.match(block, /\.graph-howto-gotit\{flex:none;min-height:48px;margin-top:10px\}/);
+  assert.match(block, /\.graph-howto-card ul\{font-size:13px;line-height:1\.38/);
+  assert.match(block, /\.graph-howto-card li \+ li\{margin-top:5px\}/);
+  assert.match(block, /\.graph-howto-wander\{margin-top:14px;padding:12px\}/);
+  // No mobile text under the 12px floor.
+  for (const m of block.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) {
+    assert.ok(Number(m[1]) >= 12, `mobile font-size ${m[1]}px >= 12px`);
+  }
+  // Wrapper wraps directions only; checkbox + Got it stay outside it.
+  const scrollAt = INDEX.indexOf('<div class="graph-howto-scroll">');
+  const wanderAt = INDEX.indexOf('id="graph-howto-wander"');
+  const noshowAt = INDEX.indexOf('class="graph-howto-noshow"');
+  const gotitAt = INDEX.indexOf('id="graph-howto-close"');
+  assert.ok(scrollAt !== -1 && scrollAt < wanderAt && wanderAt < noshowAt && noshowAt < gotitAt);
+  const between = INDEX.slice(wanderAt, noshowAt);
+  assert.match(between, /<\/ul>\s*<\/div>\s*<\/div>/, 'scroll wrapper closes before the footer');
+});
+
+test('mobile: directions card keeps the band-card (.node-card) language', () => {
+  const mobile = INDEX.slice(INDEX.indexOf('@media (max-width:480px){'));
+  const block = mobile.slice(0, mobile.indexOf('\n    }'));
+  // Same tokens as .node-card: midnight surface, card radius,
+  // two-layer shadow, backdrop blur, 14/16 padding.
+  assert.match(block, /background:rgba\(11,15,22,\.96\)/);
+  assert.match(block, /border-radius:var\(--radius-card\)/);
+  assert.match(block, /box-shadow:0 18px 44px rgba\(0,0,0,\.55\),0 2px 6px rgba\(0,0,0,\.35\)/);
+  assert.match(block, /backdrop-filter:blur\(8px\)/);
+  assert.match(rule(INDEX, '.node-card {'), /background: rgba\(11, 15, 22, 0\.96\)/);
+  // Heading scale matches band-card name; gold accent preserved.
+  assert.match(block, /\.graph-howto-card h2\{flex:none;font-size:17px;line-height:1\.25/);
+  assert.match(rule(INDEX, '.graph-howto-card h2{'), /color:#ffb454/);
+  // Quiet 12px uppercase labels at band-card muted strength;
+  // Wander section = band-card shift group (12px radius/padding).
+  assert.match(block, /\.graph-howto-group-label\{margin-bottom:6px;color:rgba\(230,236,243,\.55\)\}/);
+  assert.match(rule(INDEX, '.graph-howto-wander{'), /background:rgba\(255,255,255,\.05\);border-radius:12px/);
+  assert.match(block, /\.graph-howto-wander\{margin-top:14px;padding:12px\}/);
+});
