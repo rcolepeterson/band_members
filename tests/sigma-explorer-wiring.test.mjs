@@ -814,8 +814,8 @@ test('label placement is measured, collision-free and stable', () => {
   // (2026-11-07: 2 labels survived out of 45). graphToViewport is exactly
   // what Sigma's label pass draws at.
   assert.match(block, /const point = renderer\.graphToViewport\(\{ x: attrs\.x, y: attrs\.y \}\);/);
-  assert.match(block, /x: point\.x,/);
-  assert.match(block, /y: point\.y,/);
+  assert.match(block, /x: candidate\.point\.x,/);
+  assert.match(block, /y: candidate\.point\.y,/);
   assert.match(block, /measureText: text => labelMetrics\.measureText\(text\)/);
   // Chrome zones: the wordmark/field/pills block, the footer, and the gold label.
   assert.match(block, /addZone\(heroEl\)/);
