@@ -212,11 +212,23 @@ test('how-to direction copy is pinned verbatim (two lines)', () => {
   assert.doesNotMatch(WANDER_SRC, /turn it into a playlist/, 'old how-to line is gone');
 });
 
-test('the module appends the direction to the how-to card Wander group', () => {
+test('Wander direction is static at first paint; module dedupes, never appends a second piece', () => {
   assert.match(WANDER_SRC, /getElementById\('graph-howto-wander-list'\)/, 'targets the Wander group list');
-  assert.match(WANDER_SRC, /group\.hidden = false/, 'reveals the group only once filled');
-  assert.match(WANDER_SRC, /wander-howto-item/, 'marks the injected line so it is added once');
+  assert.match(WANDER_SRC, /group\.hidden = false/, 'activation unhides the group');
+  assert.match(WANDER_SRC, /if \(!list\.querySelector\('\.wander-howto-item'\)\)/,
+    'append loop is fallback-only when static items are missing');
+  assert.doesNotMatch(WANDER_SRC, /list\.querySelector\('\.wander-howto-item'\)\) return/,
+    'static items do not early-return before unhiding');
   assert.match(INDEX_HTML, /id="graph-howto-popover"/, 'the how-to card exists on the page');
+  for (const line of WANDER_HOWTO_COPY) {
+    assert.ok(INDEX_HTML.includes(`<li class="wander-howto-item">${line}</li>`),
+      `exact copy static in initial card: ${line}`);
+  }
+  assert.equal(INDEX_HTML.split('class="wander-howto-item"').length - 1, 2);
+  assert.match(INDEX_HTML, /body\.rbft-sigma-boot \.graph-howto-wander\[hidden\]\{display:block\}/,
+    'sigma boot shows complete group at first paint');
+  assert.match(INDEX_HTML, /\.graph-howto-wander\[hidden\]\{display:none\}/,
+    'SVG mode keeps Wander group hidden');
 });
 
 test('panel copy is pinned verbatim (2026-12-04 finalize)', () => {
