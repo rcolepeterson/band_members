@@ -155,9 +155,11 @@ export function parseWanderParam(search) {
 
 // Wander directions ride on the page's own first-visit guide
 // (#graph-howto-popover) as two of its direction lines — one card, not
-// a separate sequenced card (Aaron, 2026-12-03). The lines are appended
-// to the card's list when Wander activates, so they inherit the card's
-// styling and its existing seen behaviour (shows on arrival until
+// a separate sequenced card (Aaron, 2026-12-03). The exact lines are static
+// in the card markup so the first-paint card is already complete in sigma
+// mode; this copy remains the pinned source/fallback and activation dedupes
+// the static items instead of appending a second piece. They inherit the
+// card's styling and its existing seen behaviour (shows on arrival until
 // "Don't show this again"; reopenable from the footer link). Copy is
 // pinned by tests. Two lines (Aaron, 2026-12-04 finalize): the pill has
 // no visible text — it is the saucer with a count beside it — so the
@@ -386,20 +388,24 @@ function initWander() {
 
   // --- directions on the how-to card ---------------------------------------
   // Two more lines in the page's own first-visit guide, styled by the
-  // card itself. Added only when Wander activates (sigma mode), so the
-  // SVG renderer never describes a pill it doesn't have. The card's
-  // seen behaviour is the page's own — nothing Wander-specific to store.
+  // card itself. Since 2026-12-19 they are static in the initial card
+  // and shown at first paint in sigma boot mode, so activation must not
+  // append/grow the card. The SVG renderer keeps the group hidden and
+  // never describes a pill it doesn't have. The card's seen behaviour
+  // is the page's own — nothing Wander-specific to store.
   function addHowtoDirection() {
-    // 2026-12-12 refresh: Wander gets its own group on the card,
-    // hidden in the markup until filled here (sigma mode only).
     const group = document.getElementById('graph-howto-wander');
     const list = document.getElementById('graph-howto-wander-list');
-    if (!group || !list || list.querySelector('.wander-howto-item')) return;
-    for (const line of WANDER_HOWTO_COPY) {
-      const item = document.createElement('li');
-      item.className = 'wander-howto-item';
-      item.textContent = line;
-      list.appendChild(item);
+    if (!group || !list) return;
+    if (!list.querySelector('.wander-howto-item')) {
+      // Fallback only if the static items are missing; normal sigma
+      // boot already has the complete card and takes the dedupe path.
+      for (const line of WANDER_HOWTO_COPY) {
+        const item = document.createElement('li');
+        item.className = 'wander-howto-item';
+        item.textContent = line;
+        list.appendChild(item);
+      }
     }
     group.hidden = false;
   }
