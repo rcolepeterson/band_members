@@ -239,8 +239,9 @@
     /* Refresh (2026-12-12, approved preview): games' rules-card pattern
        + Dec 11 cleanup tokens. Borderless #0e1521, max-height + internal
        scroll like the games; graph keeps its gold and 480px width (the
-       card carries 9 lines). Wander is a background-shift group, hidden
-       until wander.mjs fills it in sigma mode. */
+       card carries 9 lines). Wander is a background-shift group whose
+       copy is static in the card; sigma boot shows it at first paint,
+       while the SVG renderer keeps it hidden. */
     .graph-howto-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:601;width:min(92vw,480px);max-height:calc(100dvh - 32px);overflow:auto;background:#0e1521;color:#edf7ff;border:0;border-radius:16px; corner-shape: squircle;padding:24px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
     .graph-howto-card h2{margin:0 0 16px;font-size:20px;line-height:1.2;color:#ffb454}
     .graph-howto-group-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#c2d5e2;margin:0 0 10px;font-weight:700}
@@ -249,6 +250,7 @@
     .graph-howto-card li::marker{color:#c2d5e2}
     .graph-howto-wander{margin-top:24px;background:rgba(255,255,255,.05);border-radius:12px; corner-shape: squircle;padding:16px}
     .graph-howto-wander[hidden]{display:none}
+    body.rbft-sigma-boot .graph-howto-wander[hidden]{display:block}
     /* The fix: games' .sd-noshow, explicitly overriding this page's
        global label{uppercase} and input{width:100%;padding;min-height:48px}
        that made the checkbox huge and the text wrap over three lines. */
@@ -3721,12 +3723,19 @@ main.layout { padding: 0 !important; gap: 0 !important; }
        <li>Next group: jump to another part of the graph.</li>
        <li>Counts: the node numbers for this view, when you want them.</li>
      </ul>
-     <!-- Wander directions (2026-12-12 refresh): hidden until
-          wander.mjs fills the list in sigma mode, so the SVG
-          renderer never shows an empty Wander box. -->
+     <!-- Wander directions (2026-12-12 refresh; complete at first
+          paint 2026-12-19): the exact copy is static in the card so it
+          cannot arrive as a second piece after the graph loads. The
+          renderer is decided before first paint: sigma boot shows this
+          group immediately, while ?renderer=svg keeps it hidden so it
+          never describes a pill it doesn't have. wander.mjs dedupes
+          these static items instead of appending another copy. -->
      <div class="graph-howto-wander" id="graph-howto-wander" hidden>
        <p class="graph-howto-group-label">Wander</p>
-       <ul id="graph-howto-wander-list"></ul>
+       <ul id="graph-howto-wander-list">
+         <li class="wander-howto-item">Your wander is already recording. Every band you tap or travel to joins the saucer up top — the number is your count.</li>
+         <li class="wander-howto-item">When you're done exploring, tap the saucer. You'll get your bands in order, each with a listen link. No account needed.</li>
+       </ul>
      </div>
      <label class="graph-howto-noshow"><input type="checkbox" id="graph-howto-dismiss" /> Don't show this again</label>
      <button class="graph-howto-gotit" type="button" id="graph-howto-close">Got it</button>
