@@ -1356,8 +1356,10 @@ body.rbft-sigma-chrome .site-footer { display: none !important; }
 }
 /* Twinkling stars, not a spinner (Aaron, 2026-12-12): the same sky the
    live stage thinks under (scripts/twinkle-thinking.mjs), behind the boot
-   wording. It waits the same 300ms beat before fading in over 350ms, so a
-   fast boot never flashes it; reduced motion gets static stars. */
+   wording. On boot they start right away (2026-12-19: the visitor should
+   see something happening while the rules card is up and the graph loads
+   behind it), fading in over the same 350ms; reduced motion gets static
+   stars. The 300ms no-flash beat still applies to travel fetches. */
 .rbft-boot-shell__stars {
   position: absolute;
   inset: 0;
@@ -3703,6 +3705,80 @@ main.layout { padding: 0 !important; gap: 0 !important; }
      <p class="rbft-boot-shell__note">Mapping the universe of rock&hellip;</p>
    </div>
  </div>
+ <!-- Graph directions popover (2026-11-04): first-visit guide, same
+      pattern as the games' how-to card. -->
+ <div class="graph-howto-backdrop" id="graph-howto-popover" hidden>
+   <div class="graph-howto-card" role="dialog" aria-label="How to explore">
+     <h2>How to explore</h2>
+     <p class="graph-howto-group-label">The moves</p>
+     <ul>
+       <li>Search for another band or musician.</li>
+       <li>Short press a node to light up its threads and open its card. Threads light up gold for bands, blue for members.</li>
+       <li>Long-press a node to travel to its constellation.</li>
+       <li>Tap empty space to release the glow and close the card.</li>
+       <li>Members: more of this band's members, without leaving this view.</li>
+       <li>Expand: go one degree deeper.</li>
+       <li>Next group: jump to another part of the graph.</li>
+       <li>Counts: the node numbers for this view, when you want them.</li>
+     </ul>
+     <!-- Wander directions (2026-12-12 refresh): hidden until
+          wander.mjs fills the list in sigma mode, so the SVG
+          renderer never shows an empty Wander box. -->
+     <div class="graph-howto-wander" id="graph-howto-wander" hidden>
+       <p class="graph-howto-group-label">Wander</p>
+       <ul id="graph-howto-wander-list"></ul>
+     </div>
+     <label class="graph-howto-noshow"><input type="checkbox" id="graph-howto-dismiss" /> Don't show this again</label>
+     <button class="graph-howto-gotit" type="button" id="graph-howto-close">Got it</button>
+   </div>
+ </div>
+ <script>
+   // Rules first (Aaron, 2026-12-19): the existing How-to-explore card
+   // shows at first paint, over the boot stars, while the graph data and
+   // constellation load behind it -- reading the card is the wait, so the
+   // page feels loaded right away. Same card, same words, same styling;
+   // only the order changed. This runs synchronously right after the
+   // card markup, before the rest of the page is even parsed, and wires
+   // Got it / backdrop / Escape / Don't-show immediately so dismissing
+   // before the graph arrives is safe. initGraphHowTo() later adds the
+   // footer/mobile reopen links and must not reopen a card that was
+   // already shown (or dismissed) here -- dataset.bootHowTo is that flag.
+   (function () {
+     var popover = document.getElementById('graph-howto-popover');
+     if (!popover) return;
+     var dismissBox = document.getElementById('graph-howto-dismiss');
+     var closeBtn = document.getElementById('graph-howto-close');
+     var KEY = 'sdr-graph-howto-seen';
+     function close() { popover.hidden = true; }
+     if (closeBtn) closeBtn.addEventListener('click', close);
+     popover.addEventListener('click', function (event) {
+       if (event.target === popover) close();
+     });
+     document.addEventListener('keydown', function (event) {
+       if (event.key === 'Escape' && !popover.hidden) close();
+     });
+     if (dismissBox) dismissBox.addEventListener('change', function () {
+       try {
+         if (dismissBox.checked) localStorage.setItem(KEY, '1');
+         else localStorage.removeItem(KEY);
+       } catch (e) {}
+     });
+     window.__sdrGraphHowToBootWired = true;
+     var seen = false;
+     try { seen = !!localStorage.getItem(KEY); } catch (e) { seen = false; }
+     if (!seen) {
+       popover.dataset.bootHowTo = 'shown';
+       popover.hidden = false;
+     }
+   })();
+ </script>
+ <!-- Twinkling stars right away (Aaron, 2026-12-19): the module tag sits
+      here, right after the boot shell and rules card, so the browser
+      fetches it while the rest of the page parses. Module execution is
+      still deferred and in order (ahead of the explorer that imports
+      it); the boot stars themselves no longer wait the 300ms beat --
+      see scripts/twinkle-thinking.mjs. -->
+ <script type="module" src="/scripts/twinkle-thinking.mjs"></script>
  <!--
    Hidden static form for Netlify Forms build-time discovery. Netlify's
    form parser only sees forms present in the deployed HTML at build time,
@@ -4768,33 +4844,6 @@ main.layout { padding: 0 !important; gap: 0 !important; }
       <button type="button" class="site-footer-howto" id="graph-howto-footer-link">How to explore</button>
     </footer>
 
-    <!-- Graph directions popover (2026-11-04): first-visit guide, same
-         pattern as the games' how-to card. -->
-    <div class="graph-howto-backdrop" id="graph-howto-popover" hidden>
-      <div class="graph-howto-card" role="dialog" aria-label="How to explore">
-        <h2>How to explore</h2>
-        <p class="graph-howto-group-label">The moves</p>
-        <ul>
-          <li>Search for another band or musician.</li>
-          <li>Short press a node to light up its threads and open its card. Threads light up gold for bands, blue for members.</li>
-          <li>Long-press a node to travel to its constellation.</li>
-          <li>Tap empty space to release the glow and close the card.</li>
-          <li>Members: more of this band's members, without leaving this view.</li>
-          <li>Expand: go one degree deeper.</li>
-          <li>Next group: jump to another part of the graph.</li>
-          <li>Counts: the node numbers for this view, when you want them.</li>
-        </ul>
-        <!-- Wander directions (2026-12-12 refresh): hidden until
-             wander.mjs fills the list in sigma mode, so the SVG
-             renderer never shows an empty Wander box. -->
-        <div class="graph-howto-wander" id="graph-howto-wander" hidden>
-          <p class="graph-howto-group-label">Wander</p>
-          <ul id="graph-howto-wander-list"></ul>
-        </div>
-        <label class="graph-howto-noshow"><input type="checkbox" id="graph-howto-dismiss" /> Don't show this again</label>
-        <button class="graph-howto-gotit" type="button" id="graph-howto-close">Got it</button>
-      </div>
-    </div>
   </div>
 
   <script>
@@ -5036,7 +5085,8 @@ main.layout { padding: 0 !important; gap: 0 !important; }
       window.addEventListener('rbft:sigma-stage-tap', () => closeNodeCard());
 
       // Graph directions popover (2026-11-04): first-visit guide, same
-      // pattern as the games' how-to card -- shows on arrival until
+      // pattern as the games' how-to card -- shown at first paint by the
+      // boot script beside its markup (2026-12-19), until
       // "Don't show this again" is checked; reopenable from the footer
       // link and the mobile sheet chip.
       (function initGraphHowTo() {
@@ -5050,14 +5100,20 @@ main.layout { padding: 0 !important; gap: 0 !important; }
         const open = () => { popover.hidden = false; };
         const close = () => { popover.hidden = true; };
         window.openGraphHowTo = open;
-        if (closeBtn) closeBtn.addEventListener('click', close);
-        popover.addEventListener('click', event => { if (event.target === popover) close(); });
-        document.addEventListener('keydown', event => {
-          if (event.key === 'Escape' && !popover.hidden) close();
-        });
-        if (dismissBox) dismissBox.addEventListener('change', () => {
-          try { if (dismissBox.checked) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch {}
-        });
+        // Rules-first boot (2026-12-19): the synchronous script beside the
+        // card markup already wired Got it / backdrop / Escape /
+        // Don't-show and showed the card at first paint. Only wire them
+        // here if that script somehow did not run.
+        if (!window.__sdrGraphHowToBootWired) {
+          if (closeBtn) closeBtn.addEventListener('click', close);
+          popover.addEventListener('click', event => { if (event.target === popover) close(); });
+          document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !popover.hidden) close();
+          });
+          if (dismissBox) dismissBox.addEventListener('change', () => {
+            try { if (dismissBox.checked) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch {}
+          });
+        }
         if (footerLink) footerLink.addEventListener('click', open);
         // The stage footer re-renders on travel, so its How-to-explore
         // link is wired by delegation, not by id.
@@ -5069,9 +5125,14 @@ main.layout { padding: 0 !important; gap: 0 !important; }
           if (sheetClose) sheetClose.click();
           open();
         });
-        try {
-          if (!localStorage.getItem(KEY)) open();
-        } catch { open(); }
+        // Already shown at first paint by the boot script -- including
+        // the case where the visitor dismissed it before the graph
+        // arrived. Never reopen it from here.
+        if (!popover.dataset.bootHowTo) {
+          try {
+            if (!localStorage.getItem(KEY)) open();
+          } catch { open(); }
+        }
       })();
 
       // "No Rawk Found", with the offer to add the band.
@@ -14903,10 +14964,6 @@ function downloadPngBlob(blob) {
        checks ?renderer= and returns immediately unless it is 'sigma', so the
        shipped SVG renderer is untouched for normal visitors. Opt in with
        ?renderer=sigma; the SVG path stays reachable at ?renderer=svg. -->
-  <!-- Twinkling-stars thinking (2026-12-12): loaded at the end of body,
-       ahead of the explorer that imports it, so the boot shell's stars can
-       start while the first view is still fetching. -->
-  <script type="module" src="/scripts/twinkle-thinking.mjs"></script>
   <script type="module" src="/scripts/sigma-explorer.mjs"></script>
   <!-- Query routing moved to the hub (2026-10-24 migration): the root page
        routes ?game= / ?invite= / ?match= to /daily and ?band= / ?anchor= /
