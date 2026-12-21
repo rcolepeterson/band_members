@@ -390,6 +390,30 @@ export function governorDrawKind({ nodeId, homeStarId, serverKind, node, links =
   return 'planet';
 }
 
+// Mobile bottom-nav (bottom-nav-mobile-v1, Aaron 2026-12-20): the degree
+// segments set the horizon directly instead of Expand's one-step walk.
+// Budget mirrors Expand's own steps from the opening view (+60 nodes per
+// degree, capped at the Expand ceiling), so tapping 3° lands on the same
+// budget three Expand presses would have reached. Degrees are clamped to
+// the segment set the pill offers (1-4); production Expand itself still
+// walks to 6, and a view already beyond 4 keeps its degree -- the pill
+// simply shows 4° as the nearest segment (see updateMobileNav).
+export function mobileDegreeBudget(degree) {
+  const deg = Math.max(1, Math.min(4, Math.round(Number(degree) || 1)));
+  return { degree: deg, maxNodes: Math.min(60 * deg, 400) };
+}
+
+// Anchor history for the mobile Back button: a stack of prior anchors.
+// Pushing the anchor you are already on (Expand, hub-group cycle, a
+// re-render) is a no-op, and the stack is capped so a long session does
+// not grow it without bound. Returns a NEW stack; the caller owns it.
+export function pushAnchorHistory(stack, previousAnchorId, nextAnchorId, cap = 50) {
+  const list = Array.isArray(stack) ? stack.slice() : [];
+  if (!previousAnchorId || !nextAnchorId || previousAnchorId === nextAnchorId) return list;
+  if (list[list.length - 1] !== previousAnchorId) list.push(previousAnchorId);
+  return list.slice(-Math.max(1, cap));
+}
+
 // GOVERNOR-SECTION-END
 
 // ---------------------------------------------------------------------------
@@ -1227,6 +1251,14 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
   body.${BODY_ACTIVE_CLASS} .node-card.node-card--below{transform:none}
 }
 
+/* Mobile bottom nav (bottom-nav-mobile-v1): desktop never sees it. The
+   two tiers live in the max-width:720px block below; this base rule is
+   the whole desktop story, so desktop chrome is byte-for-byte the old
+   footer home row. */
+#${STAGE_ID} .sigma-mobile-nav{display:none}
+#${STAGE_ID} .sigma-mobile-drawer{display:none}
+#${STAGE_ID} .sigma-mobile-toast{display:none}
+
 @media (max-width:720px){
   #${STAGE_ID} .sigma-hero{width:min(94vw,620px);gap:8px}
   #${STAGE_ID} .sigma-prompt{gap:8px}
@@ -1253,13 +1285,74 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
     same reason; the band card carries the full island sentence on a phone.
   */
   #${STAGE_ID} .sigma-footer .sigma-hint{font-size:12px}
-  /* footer-home-v1: the phone row sits as low as the safe area allows --
-     every pixel under it is graph. 4px of breathing room above the inset,
-     no more; the 44px home targets and 34px legal targets are untouched. */
-  #${STAGE_ID} .sigma-footer{bottom:calc(4px + env(safe-area-inset-bottom,0px))}
-  /* graph-footer-pills-v1: the count sentences are not phone-hidden any
-     more -- they live in the collapsed Counts panel, so opening it on a
-     phone shows the exact same numbers a desktop sees. */
+  /* bottom-nav-mobile-v1 (Aaron, 2026-12-20, Comet two-tier mockup v9):
+     on a phone the footer home row and legal line retire into the
+     bottom nav -- Expand becomes the degree segments in the context
+     pill, Counts and Blabbermouth move into the More drawer, Privacy /
+     Terms / How to explore with them. Nothing is deleted: the footer
+     element stays as the occasional-moves line (Members / Add it /
+     Next group) plus the Counts and Expand-note panels, parked 10px
+     above the nav so chromeInsets() frames the graph clear of both.
+     Desktop keeps footer-home-v1 exactly as it was. */
+  #${STAGE_ID} .sigma-footer{bottom:calc(var(--mobile-bottom-nav-h,134px) + 10px);width:min(94vw,620px)}
+  #${STAGE_ID} .sigma-footer-home{display:none}
+  #${STAGE_ID} .sigma-footer .sigma-legal{display:none}
+  /* Brand inset to the search pill's arc centre: the pill is 44px tall
+     on a phone, so its end arcs centre 22px in; 24px at mockup scale.
+     The wordmark left-aligns over the left arc; Sign in (page header)
+     mirrors it over the right arc from graph/index.html. */
+  #${STAGE_ID} .sigma-wordmark{align-self:flex-start;text-align:left;padding-left:24px}
+  /* Two tiers, 10px rhythm throughout (mockup v3/v9): context pill,
+     action row, and the bio card 10px above the pill (page CSS). */
+  #${STAGE_ID} .sigma-mobile-nav{position:absolute;left:0;right:0;bottom:0;z-index:15;
+    display:flex;flex-direction:column;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));
+    background:linear-gradient(0deg,rgba(6,9,14,0.95) 55%,rgba(6,9,14,0))}
+  /* Keyboard up: the nav slides under it and the bio card does NOT bump
+     up over the graph (Aaron, mockup v4). Search stays pinned at top. */
+  #${STAGE_ID}.sigma-kb-open .sigma-mobile-nav{transform:translateY(120%)}
+  #${STAGE_ID} .sigma-mobile-nav{transition:transform 200ms ease}
+  #${STAGE_ID} .sigma-mobile-pill{display:flex;align-items:center;gap:8px;height:48px;box-sizing:border-box;
+    background:rgba(11,15,22,0.96);border:1px solid rgba(230,236,243,0.14);border-radius:999px;
+    padding:6px 8px 6px 18px;box-shadow:0 12px 32px rgba(0,0,0,0.5)}
+  #${STAGE_ID} .sigma-mobile-ctx{flex:1;min-width:0;border:0;background:none;margin:0;padding:0;
+    text-align:left;font:inherit;font-size:14px;color:#e6ecf3;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;cursor:pointer}
+  #${STAGE_ID} .sigma-mobile-ctx b{color:#ffc978;font-weight:600}
+  #${STAGE_ID} .sigma-mobile-ctx span{color:rgba(230,236,243,0.62)}
+  #${STAGE_ID} .sigma-mobile-expand{display:flex;gap:2px;flex:none;background:rgba(255,255,255,0.05);
+    border-radius:999px;padding:3px}
+  #${STAGE_ID} .sigma-mobile-expand button{border:0;background:none;color:rgba(230,236,243,0.62);
+    font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:0}
+  #${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#f0a13c;color:#1a1206;font-weight:600}
+  #${STAGE_ID} .sigma-mobile-actions{display:flex;gap:6px}
+  #${STAGE_ID} .sigma-mobile-act{flex:1;height:56px;box-sizing:border-box;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;margin:0;padding:7px 2px;position:relative;
+    background:rgba(11,15,22,0.96);border:1px solid rgba(230,236,243,0.14);border-radius:16px;
+    color:#e6ecf3;font:inherit;font-size:12px;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.45)}
+  #${STAGE_ID} .sigma-mobile-act:active{border-color:#f0a13c;color:#ffc978}
+  #${STAGE_ID} .sigma-mobile-act[aria-expanded="true"]{border-color:#f0a13c;color:#ffc978}
+  #${STAGE_ID} .sigma-mobile-act.is-unavailable{color:rgba(230,236,243,0.4)}
+  #${STAGE_ID} .sigma-mobile-badge{position:absolute;top:4px;right:calc(50% - 24px);min-width:20px;
+    box-sizing:border-box;text-align:center;background:#f0a13c;color:#1a1206;font-size:12px;font-weight:700;
+    line-height:1.35;border-radius:999px;padding:0 5px}
+  #${STAGE_ID} .sigma-mobile-badge[hidden]{display:none}
+  /* Games / More drawers: one sheet above the nav, same card language. */
+  #${STAGE_ID} .sigma-mobile-drawer{position:absolute;left:14px;right:14px;z-index:16;
+    bottom:var(--mobile-bottom-nav-h,134px);display:flex;flex-direction:column;
+    background:rgba(11,15,22,0.97);border:1px solid rgba(230,236,243,0.14);border-radius:16px;
+    padding:8px;box-shadow:0 18px 44px rgba(0,0,0,0.55)}
+  #${STAGE_ID} .sigma-mobile-drawer[hidden]{display:none}
+  #${STAGE_ID} .sigma-mobile-drawer a,#${STAGE_ID} .sigma-mobile-drawer button{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;
+    margin:0;padding:13px 14px;border:0;border-radius:10px;background:none;color:#e6ecf3;
+    font:inherit;font-size:15px;text-align:left;text-decoration:none;cursor:pointer;min-height:0}
+  #${STAGE_ID} .sigma-mobile-drawer a:active,#${STAGE_ID} .sigma-mobile-drawer button:active{background:rgba(255,255,255,0.06)}
+  #${STAGE_ID} .sigma-mobile-drawer .sigma-mobile-drawer__hint{font-size:12px;color:rgba(230,236,243,0.55)}
+  #${STAGE_ID} .sigma-mobile-toast{position:absolute;left:50%;transform:translateX(-50%);z-index:17;
+    bottom:var(--mobile-bottom-nav-h,134px);display:block;max-width:86%;width:max-content;
+    background:rgba(11,15,22,0.97);border:1px solid #f0a13c;border-radius:12px;padding:10px 16px;
+    font-size:13px;color:#e6ecf3;box-shadow:0 18px 44px rgba(0,0,0,0.55);pointer-events:none}
+  #${STAGE_ID} .sigma-mobile-toast[hidden]{display:none}
 }
 `;
 
@@ -1463,6 +1556,51 @@ function buildStage(doc, mount) {
       </div>
       <p class="sigma-legal"><a href="/privacy.html">Privacy</a><span aria-hidden="true"> &middot; </span><a href="/terms.html">Terms</a><span aria-hidden="true"> &middot; </span><button type="button" class="sigma-howto-link">How to explore</button></p>
     </div>
+    <!-- Mobile bottom nav (bottom-nav-mobile-v1, Aaron 2026-12-20): two
+         tiers in thumb reach, Comet-style. Context pill (anchor, degree,
+         node count, Expand segments) over the action row. Display:none
+         above 720px -- desktop chrome is untouched. Back retraces
+         constellations, Home is the main page, Wander is the saucer
+         (badge mirrors the search-pill trail count), Games and More
+         open drawers, Sign in proxies the page header's own control.
+         Unavailable actions stay put and explain themselves (Aaron's
+         stable-controls rule). -->
+    <nav class="sigma-mobile-nav" aria-label="Graph navigation">
+      <div class="sigma-mobile-pill">
+        <button type="button" class="sigma-mobile-ctx" aria-label="Show this band's card"></button>
+        <div class="sigma-mobile-expand" role="group" aria-label="Expand degree">
+          <button type="button" data-degree="1" aria-pressed="false">1&deg;</button>
+          <button type="button" data-degree="2" aria-pressed="false">2&deg;</button>
+          <button type="button" data-degree="3" aria-pressed="false">3&deg;</button>
+          <button type="button" data-degree="4" aria-pressed="false">4&deg;</button>
+        </div>
+      </div>
+      <div class="sigma-mobile-actions">
+        <button type="button" class="sigma-mobile-act" data-mobile-act="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 5 8 12 14.5 19"/></svg>Back</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/></svg>Home</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="wander"><span class="sigma-mobile-badge" hidden></span><svg width="22" height="20" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><ellipse cx="14" cy="14" rx="12" ry="4.6"/><path d="M8.5 11.5a5.5 4.4 0 0 1 11 0"/></svg>Wander</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="games" aria-expanded="false" aria-controls="sigma-mobile-games"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="5.5"/><line x1="8" y1="10.5" x2="8" y2="15"/><line x1="5.8" y1="12.7" x2="10.2" y2="12.7"/><circle cx="16" cy="11.4" r=".6" fill="currentColor"/><circle cx="18.2" cy="14" r=".6" fill="currentColor"/></svg>Games</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="signin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg>Sign in</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="more" aria-expanded="false" aria-controls="sigma-mobile-more"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>More</button>
+      </div>
+    </nav>
+    <div class="sigma-mobile-drawer" id="sigma-mobile-games" role="menu" aria-label="Games" hidden>
+      <a href="/daily" role="menuitem">Daily Chain <span class="sigma-mobile-drawer__hint">today&rsquo;s chain</span></a>
+      <a href="/rawkle" role="menuitem">Rawkle <span class="sigma-mobile-drawer__hint">guess the band</span></a>
+      <a href="/cards" role="menuitem">The Card Game <span class="sigma-mobile-drawer__hint">52 band cards</span></a>
+      <a href="/fantasy" role="menuitem">Fantasy <span class="sigma-mobile-drawer__hint">draft under $100</span></a>
+      <a href="/hinge" role="menuitem">The Hinge <span class="sigma-mobile-drawer__hint">same thread, opposite universe</span></a>
+    </div>
+    <div class="sigma-mobile-drawer" id="sigma-mobile-more" role="menu" aria-label="More" hidden>
+      <button type="button" class="sigma-howto-link" role="menuitem">How to explore</button>
+      <a href="/" role="menuitem">About <span class="sigma-mobile-drawer__hint">the main page</span></a>
+      <button type="button" data-mobile-more="counts" role="menuitem">Counts</button>
+      <a data-mobile-more="blabbermouth" href="https://blabbermouth.net/" target="_blank" rel="noopener noreferrer" role="menuitem">Blabbermouth</a>
+      <button type="button" data-mobile-more="account" role="menuitem">Account</button>
+      <a href="/privacy.html" role="menuitem">Privacy</a>
+      <a href="/terms.html" role="menuitem">Terms</a>
+    </div>
+    <div class="sigma-mobile-toast" role="status" hidden></div>
   `;
   stage.hidden = false;
   return stage;
@@ -2940,6 +3078,7 @@ export function initSigmaExplorer({
       hintEl.classList.toggle('sigma-hint--intro', onHomeStar);
     }
     positionOverlays();
+    updateMobileNav();
 
     stage.dispatchEvent(new CustomEvent('rbft:sigma-view', {
       bubbles: true,
@@ -4731,6 +4870,284 @@ export function initSigmaExplorer({
   hubGroupsBtn.addEventListener('click', () => { cycleHubGroup(); });
   if (expandBtn) expandBtn.addEventListener('click', () => { expand(); });
 
+  // -- mobile bottom nav (bottom-nav-mobile-v1) ---------------------------
+  // DOM exists at every viewport; CSS shows it only at <=720px, so every
+  // handler here is inert on desktop. The nav never owns state the graph
+  // does not already have: degree segments write state.maxHops/maxNodes
+  // through the same render paths Expand uses, Wander/Sign in press the
+  // page's own controls, and Back is an anchor stack fed by updateChrome.
+  const mobileNavEl = stage.querySelector('.sigma-mobile-nav');
+  const mobileCtxEl = stage.querySelector('.sigma-mobile-ctx');
+  const mobileToastEl = stage.querySelector('.sigma-mobile-toast');
+  const mobileDrawers = {
+    games: stage.querySelector('#sigma-mobile-games'),
+    more: stage.querySelector('#sigma-mobile-more'),
+  };
+  let mobileAnchorHistory = [];
+  let mobileLastAnchorId = null;
+  let mobileSuppressHistory = false;
+  let mobileToastTimer = null;
+  let mobileWanderObserved = null;
+
+  function mobileToast(message) {
+    if (!mobileToastEl) return;
+    mobileToastEl.textContent = message;
+    mobileToastEl.hidden = false;
+    if (mobileToastTimer) clearTimeout(mobileToastTimer);
+    mobileToastTimer = setTimeout(() => { mobileToastEl.hidden = true; }, 3200);
+  }
+
+  function syncMobileWanderBadge() {
+    const badge = stage.querySelector('.sigma-mobile-badge');
+    if (!badge) return;
+    const pill = doc.querySelector('#wander-pill');
+    const count = pill ? pill.querySelector('.wander-pill-count') : null;
+    const text = count ? count.textContent.trim() : '';
+    badge.textContent = text;
+    badge.hidden = !text || text === '0';
+    // The trail count changes without a view change (travel appends to
+    // it), so watch the pill's own count node once it exists.
+    if (pill && mobileWanderObserved !== pill && typeof MutationObserver !== 'undefined') {
+      mobileWanderObserved = pill;
+      new MutationObserver(syncMobileWanderBadge)
+        .observe(pill, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
+  function syncMobileSignIn() {
+    const button = stage.querySelector('[data-mobile-act="signin"]');
+    if (!button) return;
+    const headerUser = doc.querySelector('#header-user');
+    const signedIn = Boolean(headerUser && !headerUser.hidden);
+    const label = signedIn ? 'Account' : 'Sign in';
+    if (button.dataset.label !== label) {
+      button.dataset.label = label;
+      button.lastChild.textContent = label;
+      button.setAttribute('aria-label', label);
+    }
+  }
+
+  // Called from updateChrome on every view change: context pill text,
+  // segment pressed state, Back availability, wander badge, and the
+  // anchor-history push (previous anchor, once, when the anchor moves).
+  function updateMobileNav() {
+    if (!mobileNavEl || !state.view) return;
+    if (mobileLastAnchorId && state.anchorId !== mobileLastAnchorId && !mobileSuppressHistory) {
+      mobileAnchorHistory = pushAnchorHistory(
+        mobileAnchorHistory, mobileLastAnchorId, state.anchorId);
+    }
+    mobileSuppressHistory = false;
+    mobileLastAnchorId = state.anchorId;
+    if (mobileCtxEl) {
+      mobileCtxEl.innerHTML = `<b>${escapeHtml(state.anchorId || '')}</b> ` +
+        `<span>&middot; ${state.maxHops}&deg; &middot; ${state.view.nodes.length} nodes</span>`;
+      mobileCtxEl.setAttribute('aria-label',
+        `Show the card for ${state.anchorId || 'this constellation'}`);
+    }
+    stage.querySelectorAll('.sigma-mobile-expand button').forEach(button => {
+      const degree = Number(button.dataset.degree);
+      // A view expanded past 4° (desktop Expand walks to 6) shows 4° as
+      // the nearest segment rather than none.
+      button.setAttribute('aria-pressed',
+        String(degree === Math.min(state.maxHops, 4)));
+    });
+    const backButton = stage.querySelector('[data-mobile-act="back"]');
+    if (backButton) {
+      // Visual only, never aria-disabled/disabled: the button must stay
+      // tappable so it can explain itself (stable-controls rule).
+      backButton.classList.toggle('is-unavailable', mobileAnchorHistory.length === 0);
+    }
+    const blabbermouth = stage.querySelector('[data-mobile-more="blabbermouth"]');
+    const stripLink = doc.querySelector('#opening-strip-link');
+    if (blabbermouth && stripLink && stripLink.href) blabbermouth.href = stripLink.href;
+    syncMobileWanderBadge();
+    syncMobileSignIn();
+  }
+
+  function setMobileDegree(degree) {
+    const { degree: deg, maxNodes } = mobileDegreeBudget(degree);
+    if (!state.anchorId) return;
+    if (deg === state.maxHops) {
+      mobileToast(`Already ${deg} degree${deg === 1 ? '' : 's'} out.`);
+      return;
+    }
+    // A proven-whole view explains itself instead of fetching the same
+    // constellation wider -- Expand's own popup, same as the footer word.
+    if (deg > state.maxHops && currentExpandMessage) { toggleExpandNote(); return; }
+    state.maxHops = deg;
+    state.maxNodes = maxNodes;
+    if (state.governor) {
+      void governorLoadView({
+        anchorId: state.anchorId, hops: deg, maxNodes, animate: false,
+      });
+      return;
+    }
+    renderNeighborhood({ anchorId: state.anchorId, maxNodes, animate: false });
+  }
+
+  function mobileGoBack() {
+    const target = mobileAnchorHistory[mobileAnchorHistory.length - 1];
+    if (!target) {
+      mobileToast('No previous constellation yet — tap a band or musician to travel, then Back retraces your steps.');
+      return;
+    }
+    mobileAnchorHistory = mobileAnchorHistory.slice(0, -1);
+    mobileSuppressHistory = true;
+    state.anchorSource = 'requested';
+    state.hubGroup = 0;
+    if (state.governor) {
+      const hops = governorHopsForAnchor(target, null);
+      state.maxHops = hops;
+      state.maxNodes = NEIGHBORHOOD_BUDGET.MAX_NODES;
+      void governorLoadView({
+        anchorId: target, hops, maxNodes: state.maxNodes, animate: true,
+      }).then(moved => {
+        if (moved && moved !== 'superseded') {
+          stage.dispatchEvent(new CustomEvent('rbft:sigma-travel', {
+            bubbles: true, detail: { anchorId: target },
+          }));
+          openAnchorCardIfBand(target);
+        }
+      });
+      return;
+    }
+    state.maxHops = initialHopsForAnchor(target);
+    const moved = renderNeighborhood({
+      anchorId: target, maxNodes: NEIGHBORHOOD_BUDGET.MAX_NODES,
+    });
+    stage.dispatchEvent(new CustomEvent('rbft:sigma-travel', {
+      bubbles: true, detail: { anchorId: target },
+    }));
+    if (moved !== false) openAnchorCardIfBand(target);
+  }
+
+  function closeMobileDrawers() {
+    Object.entries(mobileDrawers).forEach(([key, drawer]) => {
+      if (drawer) drawer.hidden = true;
+      const button = stage.querySelector(`[data-mobile-act="${key}"]`);
+      if (button) button.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function toggleMobileDrawer(key) {
+    const drawer = mobileDrawers[key];
+    if (!drawer) return;
+    const open = drawer.hidden;
+    closeMobileDrawers();
+    drawer.hidden = !open;
+    const button = stage.querySelector(`[data-mobile-act="${key}"]`);
+    if (button) button.setAttribute('aria-expanded', String(open));
+  }
+
+  // Sign in / Account press the page header's own control, whichever
+  // state it is in, so auth has one implementation. If neither is up
+  // yet (session still resolving), the button stays and says so.
+  function mobileSignIn() {
+    const signInBtn = doc.querySelector('#sign-in-btn');
+    if (signInBtn && !signInBtn.hidden) { signInBtn.click(); return; }
+    const headerUser = doc.querySelector('#header-user');
+    const initials = doc.querySelector('#header-user-initials');
+    if (headerUser && !headerUser.hidden && initials) { initials.click(); return; }
+    mobileToast('Sign-in is still loading — give it a second and tap again.');
+  }
+
+  // Bio card hide/show (mockup v6): the card is a tool. A \u2304 in its
+  // corner hides it for graph real estate; tapping the anchor name in
+  // the context pill brings it back. A fresh selection or travel always
+  // un-hides -- a new card must never arrive invisible.
+  function setMobileCardHidden(hidden) {
+    if (nodeCardEl) nodeCardEl.classList.toggle('node-card--nav-hidden', Boolean(hidden));
+    doc.body.classList.toggle('node-card-nav-hidden', Boolean(hidden));
+  }
+  if (nodeCardEl && !nodeCardEl.querySelector('.node-card__nav-hide')) {
+    const hideButton = doc.createElement('button');
+    hideButton.type = 'button';
+    hideButton.className = 'node-card__nav-hide';
+    hideButton.textContent = '\u2304';
+    hideButton.setAttribute('aria-label', 'Hide card');
+    hideButton.addEventListener('click', event => {
+      event.stopPropagation();
+      setMobileCardHidden(true);
+      mobileToast('Card hidden — tap the name in the pill to bring it back.');
+    });
+    nodeCardEl.appendChild(hideButton);
+  }
+  stage.addEventListener('rbft:sigma-select', () => setMobileCardHidden(false));
+  stage.addEventListener('rbft:sigma-travel', () => setMobileCardHidden(false));
+
+  if (mobileCtxEl) {
+    mobileCtxEl.addEventListener('click', event => {
+      event.stopPropagation();
+      closeMobileDrawers();
+      if (nodeCardEl && nodeCardEl.classList.contains('node-card--nav-hidden')) {
+        setMobileCardHidden(false);
+        return;
+      }
+      if (nodeCardEl && nodeCardEl.classList.contains('is-open')) {
+        setMobileCardHidden(true);
+        return;
+      }
+      if (!openAnchorCardIfBand(state.anchorId)) {
+        mobileToast('No card for this constellation yet.');
+      }
+    });
+  }
+  stage.querySelectorAll('.sigma-mobile-expand button').forEach(button => {
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      closeMobileDrawers();
+      setMobileDegree(Number(button.dataset.degree));
+    });
+  });
+  stage.querySelectorAll('[data-mobile-act]').forEach(button => {
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      const act = button.dataset.mobileAct;
+      if (act === 'games' || act === 'more') { toggleMobileDrawer(act); return; }
+      closeMobileDrawers();
+      if (act === 'back') mobileGoBack();
+      else if (act === 'home') { if (win) win.location.assign('/'); }
+      else if (act === 'wander') {
+        const pill = doc.querySelector('#wander-pill');
+        if (pill) pill.click();
+        else mobileToast('Wander wakes up once you start travelling the graph.');
+      } else if (act === 'signin') mobileSignIn();
+    });
+  });
+  stage.querySelectorAll('[data-mobile-more]').forEach(item => {
+    item.addEventListener('click', event => {
+      const key = item.dataset.mobileMore;
+      closeMobileDrawers();
+      if (key === 'counts') {
+        event.stopPropagation();
+        if (countsEl && countsEl.hidden) setCountsOpen(true);
+        else closeCountsPanel();
+      } else if (key === 'account') {
+        event.stopPropagation();
+        mobileSignIn();
+      }
+    });
+  });
+
+  // Keyboard (mockup v4/v5): search is pinned at the top and never
+  // moves; the keyboard covers the bottom nav and bio instead of
+  // bumping either up over the graph. Tapping the constellation
+  // dismisses it (blur), so tap-through travel keeps working.
+  if (input) {
+    input.addEventListener('focus', () => stage.classList.add('sigma-kb-open'));
+    input.addEventListener('blur', () => stage.classList.remove('sigma-kb-open'));
+  }
+  canvasHost.addEventListener('pointerdown', () => {
+    if (input && doc.activeElement === input) input.blur();
+  });
+  if (win && win.visualViewport) {
+    win.visualViewport.addEventListener('resize', () => {
+      const kbOpen = win.innerHeight - win.visualViewport.height > 120;
+      stage.classList.toggle('sigma-kb-open',
+        kbOpen || Boolean(input && doc.activeElement === input));
+    });
+  }
+
   // The island row's "Know a connection? Add it": the edit flow lives in
   // the page (the same popover the band card's pencil opens), so the stage
   // announces the intent and lets the page answer it.
@@ -4783,6 +5200,7 @@ export function initSigmaExplorer({
     // whole-region popup. They are exclusive, so at most one is up.
     closeCountsPanel();
     closeExpandNote();
+    closeMobileDrawers();
   });
   doc.addEventListener('pointerdown', event => {
     // Outside tap puts a footer panel away (2026-12-12) -- and ONLY that:
@@ -4799,6 +5217,10 @@ export function initSigmaExplorer({
         && !expandNoteEl.contains(event.target)
         && !(expandBtn && expandBtn.contains(event.target))) {
       closeExpandNote();
+    }
+    if (mobileNavEl && !mobileNavEl.contains(event.target)
+        && !Object.values(mobileDrawers).some(drawer => drawer && drawer.contains(event.target))) {
+      closeMobileDrawers();
     }
     if (!actionRow.contains(event.target)) hideTip();
     if (!actionRow.contains(event.target) && !filterPanel.contains(event.target)) {
