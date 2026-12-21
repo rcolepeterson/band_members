@@ -158,13 +158,18 @@ export function hashString(value) {
 // retires those views once, so Counts is right immediately after deploy
 // instead of after the next data edit. Giant views recompute once through
 // the background worker, the same as after any data-version change.
+// NAMESPACE (fan-layout-v1): band -> members placement changed from the
+// 360° polygon to the leaf fan, and the edge cap now keeps spanning-tree
+// edges first. Positions change with no data edit, so the 'fan1' segment
+// retires every polygon-era cached view once at deploy; giant views
+// recompute once through the background worker, same as above.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-prominence1-v${versionHash}-${paramsHash}`;
+  return `graph-view-fan1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
