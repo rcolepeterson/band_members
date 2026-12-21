@@ -8,6 +8,8 @@
 // fetches exactly one full card (graph-card.mjs) and exactly one
 // neighborhood view for the node the visitor picks.
 //
+// instrument1 rides along (same-name-people-v1) so two same-name people
+// are tellable apart in the picker by instrument as well as city/bands.
 // What is deliberately NOT here: bio, links, popularity_score, genre,
 // label, albums, years_active, created_at, added_by — none of those columns
 // are selected, and searchNames() allowlist-maps every row to the public
@@ -63,8 +65,9 @@ import { normalizeSearchKey } from '../../scripts/search-picker.mjs';
 // (a person's bands, a band's solo flag) is derived from them.
 export const SEARCH_TABLES = ['bands', 'band_members', 'memberships'];
 // v2: payload rows gained contextBands + solo; a v1 blob must never serve
-// the new picker rows without them.
-export const SEARCH_BLOB_PREFIX = 'graph-search-names-v2';
+// the new picker rows without them. v3: rows gained instrument1
+// (same-name-people-v1 picker disambiguation).
+export const SEARCH_BLOB_PREFIX = 'graph-search-names-v3';
 
 // Same values as bands_neon.mjs BANDS_CACHE_CONTROL (kept as a local
 // constant so this file does not import the whole bands endpoint).
@@ -74,7 +77,7 @@ export const MAX_LIMIT = 50;
 
 // The ONLY fields a search result may carry. searchNames() maps through
 // this list, so extra columns on a cached/Neon row can never leak out.
-export const SEARCH_RESULT_FIELDS = ['id', 'name', 'type', 'city', 'state', 'country', 'contextBands', 'solo'];
+export const SEARCH_RESULT_FIELDS = ['id', 'name', 'type', 'city', 'state', 'country', 'instrument1', 'contextBands', 'solo'];
 
 /**
  * Clamp a raw `limit` query value into [1, 50]; anything missing or
@@ -128,6 +131,7 @@ export function searchNames(entries = [], q = '', limit = DEFAULT_LIMIT) {
       city: row?.city ?? null,
       state: row?.state ?? null,
       country: row?.country ?? null,
+      instrument1: typeof row?.instrument1 === 'string' && row.instrument1 ? row.instrument1 : null,
       // Picker context only, sanitized here so a cached row can never push
       // anything but band-name strings and a boolean into a response.
       contextBands: Array.isArray(row?.contextBands)
@@ -153,7 +157,7 @@ export async function buildNamesPayload(sql) {
   //     (Ozzy Osbourne the act vs Ozzy Osbourne the person). A same-name
   //     person who is NOT a member does not make a band solo.
   const rows = await sql`
-    select b.id, b.name, b.city, b.state, b.country, 'band' as type,
+    select b.id, b.name, b.city, b.state, b.country, null as instrument1, 'band' as type,
            '[]'::jsonb as "contextBands",
            exists (
              select 1 from memberships m
@@ -162,7 +166,7 @@ export async function buildNamesPayload(sql) {
            ) as solo
     from bands b
     union all
-    select p.id, p.name, p.city, p.state, p.country, 'member' as type,
+    select p.id, p.name, p.city, p.state, p.country, p.instrument1, 'member' as type,
            coalesce((
              select jsonb_agg(ctx.name order by ctx.weight, ctx.members desc, ctx.name)
              from (
@@ -189,6 +193,7 @@ export async function buildNamesPayload(sql) {
       city: row.city ?? null,
       state: row.state ?? null,
       country: row.country ?? null,
+      instrument1: row.instrument1 ?? null,
       contextBands: Array.isArray(row.contextBands) ? row.contextBands : [],
       solo: row.solo === true,
       // Cache-internal folded keys; searchNames allowlist-maps them out of
