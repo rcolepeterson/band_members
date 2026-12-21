@@ -20,10 +20,11 @@ const INDEX_HTML = readFileSync(join(__dirname, '..', 'graph', 'index.html'), 'u
 const bridgeStart = INDEX_HTML.indexOf('GOVERNOR card bridge');
 assert.ok(bridgeStart >= 0, 'governor card bridge comment must exist in graph/index.html');
 // Window covers the whole bridge: 8000 was enough until the member-links
-// fold (Dec 2026) lengthened the governor branch by ~1k; the bridge's own
-// open() calls now sit just past 8000. 9000 still stops well short of the
-// unrelated open() calls further down the file (~10200+).
-const bridge = INDEX_HTML.slice(bridgeStart, bridgeStart + 9000);
+// fold (Dec 2026) lengthened the governor branch by ~1k; the same-name
+// people uuid resolution (Dec 2026) lengthened it again, so the bridge's
+// own open() calls now sit just past 10000. 10500 still stops well short
+// of the unrelated open() calls further down the file (~12600+).
+const bridge = INDEX_HTML.slice(bridgeStart, bridgeStart + 10500);
 
 test('bridge looks the target up by the selected node id', () => {
   assert.ok(

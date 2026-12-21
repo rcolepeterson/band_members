@@ -131,7 +131,7 @@ test('search payload: context sanitized, solo boolean, nothing else rides along'
   assert.ok(!('bio' in row) && !('memberships' in row));
   // Context is derived in the cached build, and memberships invalidate it.
   assert.match(SEARCH, /'memberships'\]/);
-  assert.match(SEARCH, /graph-search-names-v2/);
+  assert.match(SEARCH, /graph-search-names-v3/);
   assert.match(SEARCH, /lower\(p\.name\) = lower\(b\.name\)/, 'solo = the band name is one of its members');
 });
 
@@ -171,7 +171,7 @@ test('the context SQL runs on a real Postgres: solo flag and ranked band context
   const db = new PGlite();
   await db.exec(`
     create table bands (id text primary key, name text, city text, state text, country text);
-    create table band_members (id text primary key, name text, city text, state text, country text);
+    create table band_members (id text primary key, name text, city text, state text, country text, instrument1 text);
     create table memberships (band_id text, member_id text, weight integer);
     insert into bands values
       ('b-ozzy','Ozzy Osbourne','Birmingham',null,'England'),
@@ -180,10 +180,10 @@ test('the context SQL runs on a real Postgres: solo flag and ranked band context
       ('b-arcadia','Arcadia','London',null,'England'),
       ('b-queen','Queen','London',null,'England');
     insert into band_members values
-      ('p-ozzy','Ozzy Osbourne',null,null,null),
-      ('p-roger-d','Roger Taylor',null,null,null),
-      ('p-roger-q','Roger Taylor',null,null,null),
-      ('p-a','A',null,null,null),('p-b','B',null,null,null),('p-c','C',null,null,null);
+      ('p-ozzy','Ozzy Osbourne',null,null,null,'vocals'),
+      ('p-roger-d','Roger Taylor',null,null,null,'drums'),
+      ('p-roger-q','Roger Taylor',null,null,null,'drums'),
+      ('p-a','A',null,null,null,null),('p-b','B',null,null,null,null),('p-c','C',null,null,null,null);
     insert into memberships values
       ('b-ozzy','p-ozzy',1),('b-sabbath','p-ozzy',1),('b-sabbath','p-a',1),('b-sabbath','p-b',1),
       ('b-duran','p-roger-d',1),('b-duran','p-a',1),('b-duran','p-b',1),('b-duran','p-c',1),
