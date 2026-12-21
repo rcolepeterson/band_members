@@ -52,6 +52,7 @@ import {
   canRenderEdge,
   nodeLabel,
   displayNameForId,
+  PERSON_ID_SUFFIX,
   NEIGHBORHOOD_BUDGET,
   NODE_KINDS,
   NODE_TYPES,
@@ -2109,6 +2110,42 @@ export function initSigmaExplorer({
   master.nodes.filter(node => node.type === 'person').map(node => displayNameForId(node.id))
   )];
   const foldedMemberDisplayNames = allMemberDisplayNames.map(name => normalizeSearchKey(name));
+  // Same-name people (same-name-people-v1): the deduped name list above
+  // would offer ONE "Amy Lee" row that cannot say which Amy. People whose
+  // plain name collides get object rows instead (localId + city /
+  // instrument / own bands, exactly the governor picker shape), and the
+  // plain-name string row is suppressed for that name.
+  const personNameCounts = new Map();
+  for (const node of master.nodes) {
+    if (node.type !== 'person') continue;
+    const key = normalizeSearchKey(node.name || displayNameForId(node.id));
+    personNameCounts.set(key, (personNameCounts.get(key) || 0) + 1);
+  }
+  const collidingMemberSuggestions = master.nodes
+    .filter(node => node.type === 'person'
+      && personNameCounts.get(normalizeSearchKey(node.name || displayNameForId(node.id))) > 1)
+    .map(node => ({
+      localId: node.id,
+      name: node.name || displayNameForId(node.id),
+      type: 'member',
+      city: node.city || null,
+      state: node.state || null,
+      country: node.country || null,
+      instrument1: node.instrument1 || null,
+      contextBands: [...new Set(
+        master.links
+          .filter(link => linkEndpoints(link)[1] === node.id)
+          .map(link => {
+            const band = masterById.get(linkEndpoints(link)[0]);
+            return band ? (band.name || displayNameForId(band.id)) : null;
+          })
+          .filter(Boolean)
+      )].sort().slice(0, 3),
+      solo: false,
+    }));
+  const foldedCollidingMemberNames = collidingMemberSuggestions
+    .map(entry => normalizeSearchKey(entry.name));
+  const collidingMemberIds = new Set(collidingMemberSuggestions.map(entry => entry.localId));
   // Also computed once per filter, not per view: which nodes can reach which
   // others depends on the filtered graph's shape, not on where the anchor is.
   let components = getConnectedComponents(master.nodes, master.links, adjacency);
@@ -2810,13 +2847,19 @@ export function initSigmaExplorer({
       viewGraph.addNode(node.id, {
         // The label is the display NAME, not the id: a musician who shares a
         // band's name carries a suffixed id and must still read as himself.
-        // Exception: when several BANDS share one name, the colliding nodes'
-        // ids carry a city suffix ("Skid Row — Tom's River, NJ") while their
-        // names stay plain — render the suffixed id so the two nodes are
-        // distinguishable on the canvas.
+        // Exception: when several bands -- or several PEOPLE
+        // (same-name-people-v1) -- share one name, the colliding nodes'
+        // ids carry a differentiator suffix while their names stay plain
+        // — render the suffixed id so the twins are distinguishable.
         label: (() => {
           const master = masterById.get(node.id);
-          if (master && master.type === 'band' && master.name && master.id !== master.name) return master.id;
+          // Same-name bands AND same-name people (same-name-people-v1):
+          // a suffixed id ("Skid Row — Aberdeen, WA", "Amy Lee — North
+          // Adams, MA") is the label, so twins in one view are tellable
+          // apart. The "(musician)" id is not a differentiator a visitor
+          // needs -- that person still reads as himself.
+          if (master && master.name && master.id !== master.name
+            && !master.id.endsWith(PERSON_ID_SUFFIX)) return master.id;
           return nodeLabel(node);
         })(),
         x: point.x,
@@ -3534,7 +3577,19 @@ export function initSigmaExplorer({
         city: node.city || null,
         state: node.state || null,
         country: node.country || null,
-        contextBands: [],
+        instrument1: node.instrument1 || null,
+        // Same-name people must be tellable apart in the picker
+        // (same-name-people-v1): her own bands, from the local links --
+        // the governor picker gets the same context from graph-search.
+        contextBands: node.type === 'band' ? [] : [...new Set(
+          master.links
+            .filter(link => linkEndpoints(link)[1] === node.id)
+            .map(link => {
+              const band = masterById.get(linkEndpoints(link)[0]);
+              return band ? (band.name || displayNameForId(band.id)) : null;
+            })
+            .filter(Boolean)
+        )].sort().slice(0, 3),
         solo: false,
       })));
       return { ok: false, reason: 'exact-multiples' };
@@ -3863,7 +3918,13 @@ export function initSigmaExplorer({
       viewGraph.addNode(node.id, {
         label: (() => {
           const master = masterById.get(node.id);
-          if (master && master.type === 'band' && master.name && master.id !== master.name) return master.id;
+          // Same-name bands AND same-name people (same-name-people-v1):
+          // a suffixed id ("Skid Row — Aberdeen, WA", "Amy Lee — North
+          // Adams, MA") is the label, so twins in one view are tellable
+          // apart. The "(musician)" id is not a differentiator a visitor
+          // needs -- that person still reads as himself.
+          if (master && master.name && master.id !== master.name
+            && !master.id.endsWith(PERSON_ID_SUFFIX)) return master.id;
           return nodeLabel(node);
         })(),
         x: point.x,
@@ -4604,11 +4665,21 @@ export function initSigmaExplorer({
     }
     // Also match musician names (2026-10-12): members share the dropdown.
     for (let i = 0; i < allMemberDisplayNames.length; i++) {
+      // A colliding plain name is offered as its distinct object rows
+      // below, never as one ambiguous string row.
+      if (personNameCounts.get(normalizeSearchKey(allMemberDisplayNames[i])) > 1) continue;
+      if (collidingMemberIds.has(allMemberDisplayNames[i])) continue;
       const folded = foldedMemberDisplayNames[i];
       if (folded.startsWith(query)) starts.push(allMemberDisplayNames[i]);
       else if (folded.includes(query)) contains.push(allMemberDisplayNames[i]);
     }
-    const alpha = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+    for (let i = 0; i < collidingMemberSuggestions.length; i++) {
+      const folded = foldedCollidingMemberNames[i];
+      if (folded.startsWith(query)) starts.push(collidingMemberSuggestions[i]);
+      else if (folded.includes(query)) contains.push(collidingMemberSuggestions[i]);
+    }
+    const alpha = (a, b) => String(a && a.name ? a.name : a)
+      .localeCompare(String(b && b.name ? b.name : b), undefined, { sensitivity: 'base', numeric: true });
     renderSuggestions([...starts.sort(alpha), ...contains.sort(alpha)]
       .slice(0, MAX_TYPEAHEAD_SUGGESTIONS));
   });
