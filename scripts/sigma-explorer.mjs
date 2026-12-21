@@ -2494,9 +2494,24 @@ export function initSigmaExplorer({
     };
     const hero = measure(heroEl);
     const footer = measure(footerEl);
+    let bottom = footer ? Math.max(0, host.bottom - footer.top) + MARGIN : 0;
+    // Mobile (Aaron, 2026-12-20): the constellation lives in the sky
+    // ABOVE the bio card. The two-tier bottom nav and the open card are
+    // chrome too -- framing must clear them, not centre behind them.
+    // Card hidden: only the nav claims space, graph reclaims the rest.
+    // Desktop untouched (card docks to the side there).
+    if (host.width > 0 && host.width <= NARROW_VIEWPORT_PX) {
+      const nav = measure(stage.querySelector('.sigma-mobile-nav'));
+      if (nav) bottom = Math.max(bottom, Math.max(0, host.bottom - nav.top) + MARGIN);
+      if (nodeCardEl && nodeCardEl.classList.contains('is-open')
+          && !nodeCardEl.classList.contains('node-card--nav-hidden')) {
+        const card = measure(nodeCardEl);
+        if (card) bottom = Math.max(bottom, Math.max(0, host.bottom - card.top) + 28);
+      }
+    }
     return {
       top: hero ? Math.max(0, hero.bottom - host.top) + MARGIN : 0,
-      bottom: footer ? Math.max(0, host.bottom - footer.top) + MARGIN : 0,
+      bottom,
     };
   }
 
@@ -2601,13 +2616,17 @@ export function initSigmaExplorer({
     const perPixelX = Math.abs((toX.x - from.x) / 100);
     const perPixelY = Math.abs((toY.y - from.y) / 100);
     if (!(perPixelX > 0) || !(perPixelY > 0) || !(currentRatio > 0)) return null;
-    const allowancePx = Math.min(
-      LANDING_LABEL_ALLOWANCE_MAX_PX,
-      Math.max(
-        LANDING_LABEL_ALLOWANCE_MIN_PX,
-        LANDING_LABEL_ALLOWANCE_FRACTION * Math.min(area.width, area.height)
-      )
-    );
+    // Mobile: long names (Adrian Erlandsson) clipped at the screen edge
+    // with the desktop allowance; phones get a wider label allowance.
+    const allowancePx = area.width <= NARROW_VIEWPORT_PX
+      ? Math.min(150, Math.max(96, 0.32 * area.width))
+      : Math.min(
+        LANDING_LABEL_ALLOWANCE_MAX_PX,
+        Math.max(
+          LANDING_LABEL_ALLOWANCE_MIN_PX,
+          LANDING_LABEL_ALLOWANCE_FRACTION * Math.min(area.width, area.height)
+        )
+      );
     // Label allowance is screen pixels; convert at the current zoom, fit,
     // then convert once more at the fitted zoom -- one refinement pass, so
     // the allowance is right at the zoom the visitor actually lands on.
@@ -4416,8 +4435,24 @@ export function initSigmaExplorer({
 
   // Closing the card is a class change, not a resize, so the size observer above
   // can miss it and leave a zone standing where there is no longer a card.
+  let cardWasOpenForFit = false;
   const cardStateObserver = nodeCardEl && typeof MutationObserver === 'function'
-    ? new MutationObserver(() => updateLabelBlocking())
+    ? new MutationObserver(() => {
+        updateLabelBlocking();
+        // Card arriving after landing (card-on-open) shrinks the free
+        // sky on mobile: reframe above it. Hide/reopen via the nav
+        // chevron reframes in setMobileCardHidden; this covers opens
+        // and closes from selection/travel.
+        const open = nodeCardEl.classList.contains('is-open')
+          && !nodeCardEl.classList.contains('node-card--nav-hidden');
+        if (open !== cardWasOpenForFit) {
+          cardWasOpenForFit = open;
+          if (state.isNarrowViewport && state.view) {
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reframeForCardChange);
+            else reframeForCardChange();
+          }
+        }
+      })
     : null;
   if (cardStateObserver) {
     cardStateObserver.observe(nodeCardEl, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
@@ -5055,9 +5090,24 @@ export function initSigmaExplorer({
   // corner hides it for graph real estate; tapping the anchor name in
   // the context pill brings it back. A fresh selection or travel always
   // un-hides -- a new card must never arrive invisible.
+  // Card hide/reopen changes the free sky: gently reframe into it
+  // (existing 520ms landing animation, no jump).
+  function reframeForCardChange() {
+    if (!state.isNarrowViewport) return;
+    const fit = landingFitState();
+    if (!fit) return;
+    const camera = renderer.getCamera();
+    if (typeof camera.animate === 'function') camera.animate(fit, { duration: 520 }, positionOverlays);
+    else camera.setState(fit);
+  }
   function setMobileCardHidden(hidden) {
+    const was = nodeCardEl && nodeCardEl.classList.contains('node-card--nav-hidden');
     if (nodeCardEl) nodeCardEl.classList.toggle('node-card--nav-hidden', Boolean(hidden));
     doc.body.classList.toggle('node-card-nav-hidden', Boolean(hidden));
+    if (Boolean(was) !== Boolean(hidden)) {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reframeForCardChange);
+      else reframeForCardChange();
+    }
   }
   if (nodeCardEl && !nodeCardEl.querySelector('.node-card__nav-hide')) {
     const hideButton = doc.createElement('button');
