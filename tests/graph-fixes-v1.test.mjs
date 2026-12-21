@@ -193,8 +193,15 @@ test('chooseLabelPlacement: threads both sides dodge one line', () => {
 
 test('opening card: band anchor opens its card on boot, reset and next group', () => {
   assert.match(explorer, /function openAnchorCardIfBand\(id\)/);
-  assert.match(explorer, /entityType'\) !== 'band'\) return false;/,
-    'person anchors do not open a card');
+  // Person anchors (the rotating Blabbermouth opening pick names people:
+  // Mike Ness, Joey Tempest) open their dominant band's card, never their
+  // own -- Aaron, 2026-12-20, after two refreshes landed cardless.
+  assert.match(explorer, /viewGraph\.forEachNeighbor\(id, neighbor => \{/);
+  assert.match(explorer, /getNodeAttribute\(neighbor, 'entityType'\) !== 'band'\) return;/,
+    'only band neighbours are card candidates');
+  assert.match(explorer, /const degree = viewGraph\.degree\(neighbor\);/,
+    'dominant band wins by threads on screen');
+  assert.match(explorer, /highlightFrom\(best\);/);
   assert.match(explorer, /state\.openingCardPending = Boolean\(skipFirstPaint\);/);
   assert.match(explorer, /if \(state\.openingCardPending\) \{[\s\S]{0,200}?openAnchorCardIfBand\(anchorId\);/,
     'governor boot opens the card in setGovernorView');
