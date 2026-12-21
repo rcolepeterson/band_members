@@ -3322,14 +3322,35 @@ export function initSigmaExplorer({
   // Opening card (Aaron, 2026-12-19): "The graph used to open a band with
   // the card so folks knew the cards existed." A band anchor -- opening
   // constellation, deep link, Reset, next group -- opens with its card up,
-  // exactly as search/travel already did. A person anchor (the Aaron
-  // default) does not: nobody needs his card on every front-door visit.
+  // exactly as search/travel already did.
+  // Person anchors open a band card too (Aaron, 2026-12-20): the rotating
+  // opening pick is usually a PERSON (the Blabbermouth highlight names
+  // Mike Ness, Joey Tempest, ...), so the front door landed on a band
+  // constellation with no card at all. The person's dominant band in this
+  // view -- most threads on screen, name order breaks ties -- gets the
+  // card, never the person's own. Search/travel to a person is untouched:
+  // those paths highlight the person directly and never call this.
   // highlightFrom is the one path that glows threads AND dispatches
   // rbft:sigma-select, which the page turns into the card.
   function openAnchorCardIfBand(id) {
     if (!id || !viewGraph.hasNode(id)) return false;
-    if (viewGraph.getNodeAttribute(id, 'entityType') !== 'band') return false;
-    highlightFrom(id);
+    if (viewGraph.getNodeAttribute(id, 'entityType') === 'band') {
+      highlightFrom(id);
+      return true;
+    }
+    let best = null;
+    let bestDegree = -1;
+    viewGraph.forEachNeighbor(id, neighbor => {
+      if (viewGraph.getNodeAttribute(neighbor, 'entityType') !== 'band') return;
+      const degree = viewGraph.degree(neighbor);
+      if (degree > bestDegree
+        || (degree === bestDegree && best && String(neighbor).localeCompare(best) < 0)) {
+        best = neighbor;
+        bestDegree = degree;
+      }
+    });
+    if (!best) return false;
+    highlightFrom(best);
     return true;
   }
 
