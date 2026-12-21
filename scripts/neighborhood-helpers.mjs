@@ -434,7 +434,16 @@ export function resolveAnchor({
   // suffixed form as an alias for every band node that carries a city;
   // a real node id always wins over an alias.
   for (const node of nodes) {
-    if (!node || node.type !== 'band' || !node.name || !node.city) continue;
+    // A uuid anchor (search results carry Neon uuids) lands on its node.
+    if (node && node.uuid) {
+      const uuidKey = normalizeAnchorKey(node.uuid);
+      if (uuidKey && !byKey.has(uuidKey)) byKey.set(uuidKey, node.id);
+    }
+    // Same-name people (same-name-people-v1): the winner reads plain, so
+    // an explicit city-suffixed link to her ("Amy Lee — Little Rock, AR")
+    // aliases to the plain id, exactly as for bands; a loser's suffixed
+    // form is already its real id and wins above.
+    if (!node || !node.name || !node.city) continue;
     const suffix = node.country && node.country !== 'USA'
       ? `${node.city}, ${node.country}`
       : node.state ? `${node.city}, ${node.state}` : node.city;
@@ -880,6 +889,144 @@ export function nodeLabel(node) {
   if (!node) return '';
   if (typeof node === 'string') return displayNameForId(node);
   return node.name || displayNameForId(node.id);
+}
+
+/**
+ * Same-name people (same-name-people-v1, Aaron 2026-12-20): node ids are
+ * display names, so two DIFFERENT musicians who share a name (Amy Lee of
+ * Evanescence, Little Rock, vocals/piano, vs Amy Lee the North Adams, MA
+ * saxophonist) used to mint the identical id and fuse into one node
+ * bridging both bands. Bands already solved this with city-cluster
+ * disambiguation; people never got it -- personNodeId only suffixes a
+ * person who collides with a BAND.
+ *
+ * The rule mirrors the band rule (Aaron, 2026-12-19: the world-famous
+ * twin reads plain, the others carry a differentiator):
+ *   - Group person records by normalized name. A lone record keeps the
+ *     plain name, byte-identical to before (or "Name (musician)" when a
+ *     band shares the name, exactly as before).
+ *   - In a group, the most prominent record keeps the plain name.
+ *     Prominence is lexicographic: popularity_score desc (the fame
+ *     signal -- Amy Lee the singer scores 12.1, the saxophonist ~0),
+ *     then distinct-band membership count desc, then a deterministic
+ *     tiebreak (location, instrument, first band, uuid, all ascending,
+ *     present-before-absent) so shuffled input mints identical ids.
+ *   - Every other record gets "Name — <differentiator>": location label
+ *     ("North Adams, MA") first; when the city is missing or that id is
+ *     already taken, instrument, then first band name, then pairwise
+ *     combinations, then a stable numeric ("Name — 2", "Name — 3", ...
+ *     in prominence order). Ids are unique across the whole graph:
+ *     plain/winner ids and caller-reserved ids (band node ids) are
+ *     claimed before any differentiator is minted.
+ *   - When a band also shares the name, the winner keeps the existing
+ *     "Name (musician)" id and the losers take the differentiator form,
+ *     so the band keeps the plain name and every id stays distinct.
+ *
+ * `members` are raw member records ({ id, name, city, state, country,
+ * instrument1, popularity_score }); `membershipCounts` / `firstBandNames`
+ * are Maps keyed by member id; `bandNameKeys` is a Set of normalizeKey'd
+ * band names; `reservedIds` is a Set of ids already owned (band nodes).
+ * Returns a Map member id -> node id. Pure and order-independent.
+ *
+ * graph/index.html carries a hand-synced inline copy (classic script,
+ * cannot import); tests/same-name-people.test.mjs runs both copies and
+ * the governor against the same fixtures, so drift surfaces there.
+ */
+export function assignPersonNodeIds(members, options) {
+  members = members || [];
+  options = options || {};
+  const membershipCounts = options.membershipCounts || new Map();
+  const firstBandNames = options.firstBandNames || new Map();
+  const bandNameKeys = options.bandNameKeys || new Set();
+  const reservedIds = options.reservedIds || new Set();
+  const identityKey = (value) => String(value || '')
+    .toLowerCase()
+    .replace(/['\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  const plainKey = (value) => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const clean = (value) => String(value || '').trim();
+  const locationOf = (member) => {
+    const city = clean(member && member.city);
+    if (!city) return '';
+    const state = clean(member && member.state);
+    const country = clean(member && member.country);
+    if (country === 'USA') return state ? `${city}, ${state}` : city;
+    return country ? `${city}, ${country}` : city;
+  };
+  const groups = new Map();
+  for (const member of members || []) {
+    const name = clean(member && member.name);
+    if (!name) continue;
+    const key = identityKey(name);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(member);
+  }
+  const prominence = (a, b) => {
+    const pop = (Number(b.popularity_score) || 0) - (Number(a.popularity_score) || 0);
+    if (pop) return pop;
+    const bands = (membershipCounts.get(b.id) || 0) - (membershipCounts.get(a.id) || 0);
+    if (bands) return bands;
+    for (const field of [
+      (m) => locationOf(m),
+      (m) => clean(m.instrument1),
+      (m) => clean(firstBandNames.get(m.id)),
+      (m) => clean(m.id),
+    ]) {
+      const av = field(a);
+      const bv = field(b);
+      if (!!av !== !!bv) return av ? -1 : 1;
+      const cmp = av.localeCompare(bv);
+      if (cmp) return cmp;
+    }
+    return 0;
+  };
+  const sortedGroups = [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, group]) => group.slice().sort(prominence));
+  const taken = new Set(reservedIds);
+  const assigned = new Map();
+  // Pass 1: every group's winner (or lone record) claims its plain id
+  // before any differentiator is minted, so a loser can never steal
+  // another group's plain name.
+  for (const group of sortedGroups) {
+    const winner = group[0];
+    const name = clean(winner.name);
+    const id = bandNameKeys.has(plainKey(name)) ? name + PERSON_ID_SUFFIX : name;
+    assigned.set(winner.id, id);
+    taken.add(id);
+  }
+  // Pass 2: differentiators for the rest, most prominent first.
+  for (const group of sortedGroups) {
+    for (const member of group.slice(1)) {
+      const name = clean(member.name);
+      const location = locationOf(member);
+      const instrument = clean(member.instrument1);
+      const firstBand = clean(firstBandNames.get(member.id));
+      const candidates = [
+        location,
+        instrument,
+        firstBand,
+        location && instrument ? `${location} · ${instrument}` : '',
+        instrument && firstBand ? `${instrument} · ${firstBand}` : '',
+        location && firstBand ? `${location} · ${firstBand}` : '',
+      ].filter(Boolean);
+      let id = null;
+      for (const candidate of candidates) {
+        const candidateId = `${name} — ${candidate}`;
+        if (!taken.has(candidateId)) { id = candidateId; break; }
+      }
+      for (let n = 2; !id; n++) {
+        const candidateId = `${name} — ${n}`;
+        if (!taken.has(candidateId)) id = candidateId;
+      }
+      assigned.set(member.id, id);
+      taken.add(id);
+    }
+  }
+  return assigned;
 }
 
 // ---------------------------------------------------------------------------

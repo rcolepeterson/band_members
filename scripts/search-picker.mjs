@@ -90,10 +90,23 @@ export function searchResultLabels(results = []) {
     const person = result.type === 'member' || result.type === 'person';
     const hint = [person ? 'Person' : result.solo ? 'Solo' : 'Band'];
     if (counts.get(normalizeSearchKey(result.name)) > 1) {
-      const extra = person
-        ? (Array.isArray(result.contextBands) ? result.contextBands.filter(Boolean).slice(0, 2).join(', ') : '')
-        : locationHint(result);
-      if (extra) hint.push(extra);
+      if (person) {
+        // Same-name people (same-name-people-v1): bands first (the name a
+        // fan recognizes), then city and instrument -- "Person ·
+        // Evanescence · Little Rock, AR · vocals" vs "Person · Coral
+        // Reefer Band · North Adams, MA · saxophone". Any one of the
+        // three separates most twins; together they separate all of them.
+        const bands = Array.isArray(result.contextBands)
+          ? result.contextBands.filter(Boolean).slice(0, 2).join(', ') : '';
+        if (bands) hint.push(bands);
+        const where = locationHint(result);
+        if (where) hint.push(where);
+        const instrument = String(result.instrument1 || '').trim();
+        if (instrument) hint.push(instrument);
+      } else {
+        const extra = locationHint(result);
+        if (extra) hint.push(extra);
+      }
     }
     return { name, hint: hint.join(' · ') };
   });
