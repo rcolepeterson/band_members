@@ -5,6 +5,11 @@
 // with one visible band and an odd number of other members was pushed
 // onto a member's edge, scoring zero crossings the whole time (a node on
 // a line is not a crossing). These tests run polygonLayout itself.
+//
+// FAN LAYOUT v1 (2026-12-20): the leaf fan opens away from the anchor, so
+// the sole-band shape is now clear at EVERY hop count — the old fixture
+// premise (hops=3 reproduces the bug, clearance <= 5) no longer holds and
+// was replaced with the same clearance/separation gates at hops 2 and 3.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,8 +83,10 @@ const lay = (g, anchorId, hops) =>
 for (const n of [1, 3, 5, 7, 9, 11]) {
   test(`polygon sole-band: ${n} other members, anchor clear of every edge`, () => {
     const g = star(n);
-    const before = metrics(lay(g, 'Anchor', 3), g.links);
-    assert.ok(before.clearance <= 5, `fixture must reproduce the bug, got ${before.clearance}`);
+    // Fan layout: clear at 3 hops too, not just behind the seed gate.
+    const at3 = metrics(lay(g, 'Anchor', 3), g.links);
+    assert.equal(at3.crossings, 0);
+    assert.ok(at3.clearance > 15, `hops=3 node-edge clearance ${at3.clearance}`);
     const pos = lay(g, 'Anchor', 2);
     const m = metrics(pos, g.links);
     assert.equal(m.crossings, 0);
@@ -120,7 +127,9 @@ test('unaffected controls are position-identical with or without hops', () => {
 
 test('named shapes: Acey fixed, Ty/Cream/Ozzy/Home controls unchanged', () => {
   const acey = star(7, { anchor: 'Acey Slade', band: 'Dope', prefix: 'DopeM' });
-  assert.ok(metrics(lay(acey, 'Acey Slade', 2), acey.links).clearance > 50);
+  // Fan layout clearance is 26 here (polygon seed gave >50); the standing
+  // sole-band gate is >20, same as the star shapes above.
+  assert.ok(metrics(lay(acey, 'Acey Slade', 2), acey.links).clearance > 20);
   // Ty: King's X with two others is even -- the label fix owns Ty, not this.
   const ty = star(2, { anchor: 'Ty Tabor', band: "King's X", prefix: 'KX' });
   assert.deepEqual(asObject(lay(ty, 'Ty Tabor', 2)), asObject(lay(ty, 'Ty Tabor', undefined)));
@@ -140,6 +149,6 @@ test('wiring: server and client pass hops, cache namespace retired', () => {
   const server = readFileSync(new URL('../netlify/functions/_graph_view.mjs', import.meta.url), 'utf8');
   const client = readFileSync(new URL('../scripts/sigma-explorer.mjs', import.meta.url), 'utf8');
   assert.match(server, /hops: params\.hops,\s*\n\s*\}\);/);
-  assert.match(server, /graph-view-prominence1-v/);
+  assert.match(server, /graph-view-fan1-v/);
   assert.match(client, /hops: state\.maxHops,/);
 });
