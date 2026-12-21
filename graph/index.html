@@ -5094,6 +5094,11 @@ main.layout { padding: 0 !important; gap: 0 !important; }
                     master.nodes.push(target);
                   }
                   if (target) {
+                    if (entity.id) target.uuid = entity.id;
+                    if (entity.name) target.name = entity.name;
+                    ['city', 'state', 'country'].forEach(field => {
+                      if (entity[field] != null) target[field] = entity[field];
+                    });
                     ['bio', 'genre', 'label', 'albums', 'instrument1', 'instrument2'].forEach(field => {
                       if (entity[field] != null) target[field] = entity[field];
                     });
@@ -5109,10 +5114,35 @@ main.layout { padding: 0 !important; gap: 0 !important; }
                     const otherName = type === 'band' ? m.member_name : m.band_name;
                     if (!otherName) return;
                     const otherType = type === 'band' ? 'person' : 'band';
-                    let otherNode = master.nodes.find(n => n.name === otherName && n.type === otherType)
-                      || master.nodes.find(n => n.id === otherName);
+                    // Same-name people (same-name-people-v1): resolve the
+                    // other node by its Neon uuid -- in the page master or
+                    // the current view -- never by plain name alone, which
+                    // would fuse the Coral Reefer Amy Lee onto the plain
+                    // Evanescence node in the card's band/member list.
+                    const otherUuid = type === 'band' ? m.member_id : m.band_id;
+                    let otherNode = (otherUuid && master.nodes.find(n => n.uuid === otherUuid))
+                      || (otherUuid && viewNodes.find(n => n.uuid === otherUuid)
+                        && master.nodes.find(n => n.id === viewNodes.find(v => v.uuid === otherUuid).id))
+                      || master.nodes.find(n => n.name === otherName && n.type === otherType
+                        && (!otherUuid || !n.uuid))
+                      || master.nodes.find(n => n.id === otherName && (!otherUuid || !n.uuid));
                     if (!otherNode) {
-                      otherNode = { id: otherName, name: otherName, type: otherType };
+                      // Not in the page master yet: seed it under the view's
+                      // id for that uuid when known (the suffixed twin id),
+                      // else the plain name, carrying the uuid so later
+                      // cards resolve exactly.
+                      const viewOther = otherUuid ? viewNodes.find(n => n.uuid === otherUuid) : null;
+                      otherNode = {
+                        id: viewOther ? viewOther.id : otherName,
+                        name: otherName,
+                        type: otherType,
+                        uuid: otherUuid || '',
+                        city: viewOther ? (viewOther.city || '') : '',
+                        state: viewOther ? (viewOther.state || '') : '',
+                        country: viewOther ? (viewOther.country || '') : '',
+                        instrument1: viewOther ? (viewOther.instrument1 || '') : '',
+                        instrument2: viewOther ? (viewOther.instrument2 || '') : '',
+                      };
                       master.nodes.push(otherNode);
                     }
                     const source = type === 'band' ? detail.id : otherNode.id;
@@ -5520,6 +5550,144 @@ main.layout { padding: 0 !important; gap: 0 !important; }
       if (typeof node === 'string') return displayNameForId(node);
       return node.name || displayNameForId(node.id);
     }
+
+/**
+ * Same-name people (same-name-people-v1, Aaron 2026-12-20): node ids are
+ * display names, so two DIFFERENT musicians who share a name (Amy Lee of
+ * Evanescence, Little Rock, vocals/piano, vs Amy Lee the North Adams, MA
+ * saxophonist) used to mint the identical id and fuse into one node
+ * bridging both bands. Bands already solved this with city-cluster
+ * disambiguation; people never got it -- personNodeId only suffixes a
+ * person who collides with a BAND.
+ *
+ * The rule mirrors the band rule (Aaron, 2026-12-19: the world-famous
+ * twin reads plain, the others carry a differentiator):
+ *   - Group person records by normalized name. A lone record keeps the
+ *     plain name, byte-identical to before (or "Name (musician)" when a
+ *     band shares the name, exactly as before).
+ *   - In a group, the most prominent record keeps the plain name.
+ *     Prominence is lexicographic: popularity_score desc (the fame
+ *     signal -- Amy Lee the singer scores 12.1, the saxophonist ~0),
+ *     then distinct-band membership count desc, then a deterministic
+ *     tiebreak (location, instrument, first band, uuid, all ascending,
+ *     present-before-absent) so shuffled input mints identical ids.
+ *   - Every other record gets "Name — <differentiator>": location label
+ *     ("North Adams, MA") first; when the city is missing or that id is
+ *     already taken, instrument, then first band name, then pairwise
+ *     combinations, then a stable numeric ("Name — 2", "Name — 3", ...
+ *     in prominence order). Ids are unique across the whole graph:
+ *     plain/winner ids and caller-reserved ids (band node ids) are
+ *     claimed before any differentiator is minted.
+ *   - When a band also shares the name, the winner keeps the existing
+ *     "Name (musician)" id and the losers take the differentiator form,
+ *     so the band keeps the plain name and every id stays distinct.
+ *
+ * `members` are raw member records ({ id, name, city, state, country,
+ * instrument1, popularity_score }); `membershipCounts` / `firstBandNames`
+ * are Maps keyed by member id; `bandNameKeys` is a Set of normalizeKey'd
+ * band names; `reservedIds` is a Set of ids already owned (band nodes).
+ * Returns a Map member id -> node id. Pure and order-independent.
+ *
+ * graph/index.html carries a hand-synced inline copy (classic script,
+ * cannot import); tests/same-name-people.test.mjs runs both copies and
+ * the governor against the same fixtures, so drift surfaces there.
+ */
+function assignPersonNodeIds(members, options) {
+  members = members || [];
+  options = options || {};
+  const membershipCounts = options.membershipCounts || new Map();
+  const firstBandNames = options.firstBandNames || new Map();
+  const bandNameKeys = options.bandNameKeys || new Set();
+  const reservedIds = options.reservedIds || new Set();
+  const identityKey = (value) => String(value || '')
+    .toLowerCase()
+    .replace(/['\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  const plainKey = (value) => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const clean = (value) => String(value || '').trim();
+  const locationOf = (member) => {
+    const city = clean(member && member.city);
+    if (!city) return '';
+    const state = clean(member && member.state);
+    const country = clean(member && member.country);
+    if (country === 'USA') return state ? `${city}, ${state}` : city;
+    return country ? `${city}, ${country}` : city;
+  };
+  const groups = new Map();
+  for (const member of members || []) {
+    const name = clean(member && member.name);
+    if (!name) continue;
+    const key = identityKey(name);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(member);
+  }
+  const prominence = (a, b) => {
+    const pop = (Number(b.popularity_score) || 0) - (Number(a.popularity_score) || 0);
+    if (pop) return pop;
+    const bands = (membershipCounts.get(b.id) || 0) - (membershipCounts.get(a.id) || 0);
+    if (bands) return bands;
+    for (const field of [
+      (m) => locationOf(m),
+      (m) => clean(m.instrument1),
+      (m) => clean(firstBandNames.get(m.id)),
+      (m) => clean(m.id),
+    ]) {
+      const av = field(a);
+      const bv = field(b);
+      if (!!av !== !!bv) return av ? -1 : 1;
+      const cmp = av.localeCompare(bv);
+      if (cmp) return cmp;
+    }
+    return 0;
+  };
+  const sortedGroups = [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, group]) => group.slice().sort(prominence));
+  const taken = new Set(reservedIds);
+  const assigned = new Map();
+  // Pass 1: every group's winner (or lone record) claims its plain id
+  // before any differentiator is minted, so a loser can never steal
+  // another group's plain name.
+  for (const group of sortedGroups) {
+    const winner = group[0];
+    const name = clean(winner.name);
+    const id = bandNameKeys.has(plainKey(name)) ? name + PERSON_ID_SUFFIX : name;
+    assigned.set(winner.id, id);
+    taken.add(id);
+  }
+  // Pass 2: differentiators for the rest, most prominent first.
+  for (const group of sortedGroups) {
+    for (const member of group.slice(1)) {
+      const name = clean(member.name);
+      const location = locationOf(member);
+      const instrument = clean(member.instrument1);
+      const firstBand = clean(firstBandNames.get(member.id));
+      const candidates = [
+        location,
+        instrument,
+        firstBand,
+        location && instrument ? `${location} · ${instrument}` : '',
+        instrument && firstBand ? `${instrument} · ${firstBand}` : '',
+        location && firstBand ? `${location} · ${firstBand}` : '',
+      ].filter(Boolean);
+      let id = null;
+      for (const candidate of candidates) {
+        const candidateId = `${name} — ${candidate}`;
+        if (!taken.has(candidateId)) { id = candidateId; break; }
+      }
+      for (let n = 2; !id; n++) {
+        const candidateId = `${name} — ${n}`;
+        if (!taken.has(candidateId)) id = candidateId;
+      }
+      assigned.set(member.id, id);
+      taken.add(id);
+    }
+  }
+  return assigned;
+}
 
     function getPersonRadius(node) {
   if (node.type === "band") return 11;
@@ -7471,8 +7639,19 @@ function downloadPngBlob(blob) {
         const bandBio = String(row.bio || '').trim();
 
         // The band always keeps the plain name; only a colliding person is
-        // given a distinct id.
-        const personId = personNodeId(target, isBandName);
+        // given a distinct id. Neon rows arrive with the id already minted
+        // by normalizeNeonToRows (same-name-people-v1: winner plain, losers
+        // "Name — City, State"), because only that layer holds every member
+        // record at once; CSV rows have no member identity to separate
+        // same-name people with, so they keep the band-collision rule.
+        const personId = (row.targetId || '').trim() || personNodeId(target, isBandName);
+        // The person's OWN location (Neon member row), not the band's: a
+        // same-name loser's card must read her city, and the winner's card
+        // must not inherit whichever band row arrived first. CSV rows carry
+        // no member location and keep the band's, as before.
+        const memberCity = 'memberCity' in row ? normalizeLocationField(row.memberCity) : city;
+        const memberState = 'memberState' in row ? normalizeState(row.memberState, normalizeCountry(row.memberCountry)) : state;
+        const memberCountry = 'memberCountry' in row ? normalizeCountry(row.memberCountry) : country;
 
         if (!nodeMap.has(source)) {
           // Genre lives on the band node only. If any row for this band has
@@ -7481,7 +7660,7 @@ function downloadPngBlob(blob) {
           // suffix when several bands share one name (see
           // normalizeNeonToRows), so titles stay clean while ids stay unique.
           const bandDisplayName = (row.bandName || '').trim() || source;
-          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, genre, yearsActive: bandYearsActive, bio: bandBio, createdAt: bandCreatedAt });
+          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, genre, yearsActive: bandYearsActive, bio: bandBio, createdAt: bandCreatedAt, uuid: (row.bandUuid || '').trim() });
         } else {
           const existingBand = nodeMap.get(source);
           if (genre && !existingBand.genre) existingBand.genre = genre;
@@ -7492,13 +7671,15 @@ function downloadPngBlob(blob) {
           if (bandCreatedAt && !existingBand.createdAt) existingBand.createdAt = bandCreatedAt;
         }
         if (!nodeMap.has(personId)) {
-          nodeMap.set(personId, { id: personId, name: target, type: 'person', city, state, country, instrument1, instrument2, bio, yearsActive: personYearsActive });
+          nodeMap.set(personId, { id: personId, name: target, type: 'person', city: memberCity, state: memberState, country: memberCountry, instrument1, instrument2, bio, yearsActive: personYearsActive, uuid: (row.memberUuid || '').trim(), popularity_score: Number(row.memberPopularity) || 0 });
         } else {
           const existing = nodeMap.get(personId);
           if (!existing.instrument1 && instrument1) existing.instrument1 = instrument1;
           if (!existing.instrument2 && instrument2) existing.instrument2 = instrument2;
           if (!existing.bio && bio) existing.bio = bio;
           if (personYearsActive && !existing.yearsActive) existing.yearsActive = personYearsActive;
+          if (!existing.uuid && row.memberUuid) existing.uuid = String(row.memberUuid).trim();
+          if (!existing.city && memberCity) { existing.city = memberCity; existing.state = memberState; existing.country = memberCountry; }
         }
 
         links.push({
@@ -7626,15 +7807,66 @@ function downloadPngBlob(blob) {
         }
       }
 
+      // Same-name people (same-name-people-v1): assign every member record
+      // its node id up front -- most prominent plain, losers
+      // "Name — City, State" -- with the identical rule and inputs as
+      // netlify/functions/_graph_view.mjs, so local and governor views
+      // mint identical ids. Before this, two different Amy Lees (Little
+      // Rock vocals/piano vs North Adams saxophone) minted one id and
+      // fused into a single node bridging Evanescence and the Coral
+      // Reefer Band. Membership context feeds prominence (distinct-band
+      // count) and the differentiator fallbacks (first band name); band
+      // node ids are reserved against collision.
+      const memberBandIds = new Map();
+      const firstBandNames = new Map();
+      const fallbackBandByMemberId = new Map();
+      for (const membership of data.memberships || []) {
+        if (!memberBandIds.has(membership.member_id)) memberBandIds.set(membership.member_id, new Set());
+        memberBandIds.get(membership.member_id).add(membership.band_id);
+        const bandName = String((bandsById.get(membership.band_id) || {}).name || '').trim();
+        if (bandName && (!firstBandNames.has(membership.member_id)
+          || bandName.localeCompare(firstBandNames.get(membership.member_id)) < 0)) {
+          firstBandNames.set(membership.member_id, bandName);
+        }
+        // Person city fallback (governor parity): alphabetically-first
+        // band node id, only when the member row has no location at all.
+        const bandNodeId = nodeIdByBandId.get(membership.band_id) || bandName;
+        const prior = fallbackBandByMemberId.get(membership.member_id);
+        if (bandNodeId && (!prior || bandNodeId.localeCompare(prior.nodeId) < 0)) {
+          fallbackBandByMemberId.set(membership.member_id,
+            { nodeId: bandNodeId, band: bandsById.get(membership.band_id) || {} });
+        }
+      }
+      const personIdByMemberId = assignPersonNodeIds(data.members || [], {
+        membershipCounts: new Map(
+          [...memberBandIds.entries()].map(([id, set]) => [id, set.size])),
+        firstBandNames,
+        bandNameKeys: new Set((data.bands || []).map(b => normalizeKey(b.name)).filter(Boolean)),
+        reservedIds: new Set(nodeIdByBandId.values()),
+      });
+
       return (data.memberships || []).map(membership => {
         const band = bandsById.get(membership.band_id) || {};
         const member = membersById.get(membership.member_id) || {};
         const instrument1 = member.instrument1 || '';
         const instrument2 = member.instrument2 || '';
+        const memberHasLocation = Boolean(member.city || member.state || member.country);
+        const fallbackBand = memberHasLocation
+          ? {}
+          : ((fallbackBandByMemberId.get(membership.member_id) || {}).band || {});
         return {
           source: nodeIdByBandId.get(membership.band_id) || band.name || '',
           bandName: band.name || '',
+          bandUuid: band.id || '',
           target: member.name || '',
+          // The minted person node id + the member's own identity fields,
+          // so buildMasterGraph never re-derives identity from the name.
+          targetId: personIdByMemberId.get(membership.member_id) || '',
+          memberUuid: member.id || '',
+          memberCity: memberHasLocation ? (member.city || '') : (fallbackBand.city || ''),
+          memberState: memberHasLocation ? (member.state || '') : (fallbackBand.state || ''),
+          memberCountry: memberHasLocation ? (member.country || '') : (fallbackBand.country || ''),
+          memberPopularity: member.popularity_score != null ? Number(member.popularity_score) : 0,
           source_type: 'band',
           target_type: 'person',
           relation_type: membership.relation || 'member_of',
@@ -9396,7 +9628,9 @@ function downloadPngBlob(blob) {
         memberId = node.uuid;
       } else {
         try {
-          const raw = findRawMemberByName(nodeName(node));
+          const raw = typeof findRawMemberForNode === 'function'
+            ? findRawMemberForNode(node)
+            : findRawMemberByName(nodeName(node));
           memberId = raw ? raw.id : null;
         } catch (e) {
           memberId = null;
@@ -9559,6 +9793,13 @@ function downloadPngBlob(blob) {
         const subParts = [];
         if (instruments) subParts.push(instruments);
         if (loc) subParts.push(loc);
+        // Same-name loser (same-name-people-v1): when instrument/location
+        // are missing, the id's differentiator is the only thing telling
+        // her card from her twin's -- surface it in the subtitle.
+        if (!subParts.length && node.id && node.id !== nodeName(node)
+          && !node.id.endsWith(PERSON_ID_SUFFIX)) {
+          subParts.push(node.id.slice(nodeName(node).length).replace(/^\s*—\s*/, ''));
+        }
         nodeCardSub.textContent = subParts.join(' · ');
 
         // Person's overall career — always show, em-dash when missing.
@@ -9726,8 +9967,10 @@ function downloadPngBlob(blob) {
           const bandByPlain = (rawBandsData.bands || []).find(b => b.name === plainName);
           dbId = band ? band.id : (bandByPlain ? bandByPlain.id : null);
         } else {
-          const member = (rawBandsData.members || []).find(m => m.name === nodeName);
-          dbId = member ? member.id : null;
+          // Same-name people: the node's own uuid, never first name match.
+          dbId = node.uuid
+            || ((rawBandsData.members || []).find(m => m.name === nodeName) || {}).id
+            || null;
         }
       }
       const followId = dbId ? String(dbId) : null;
@@ -12749,6 +12992,10 @@ function downloadPngBlob(blob) {
     // to the name-only first match (the previous behavior) otherwise.
     function findRawBandForNode(node) {
       if (!node) return null;
+      if (node.uuid && rawBandsData && Array.isArray(rawBandsData.bands)) {
+        const byUuid = rawBandsData.bands.find(b => b.id === node.uuid);
+        if (byUuid) return byUuid;
+      }
       const nameMatches = rawBandsData && Array.isArray(rawBandsData.bands)
         ? rawBandsData.bands.filter(b => normalizeKey(b.name) === normalizeKey(nodeName(node)))
         : [];
@@ -12763,6 +13010,28 @@ function downloadPngBlob(blob) {
       if (!rawBandsData || !Array.isArray(rawBandsData.members)) return null;
       const key = normalizeKey(name);
       return rawBandsData.members.find(m => normalizeKey(m.name) === key) || null;
+    }
+
+    // Same-name people (same-name-people-v1): resolve a person NODE to its
+    // raw member row by uuid first (local nodes carry it from
+    // normalizeNeonToRows, governor nodes from the view/card), then by
+    // name+city, then name+instrument -- never the first same-name row,
+    // which is how the saxophonist would inherit the singer's links/bio
+    // edit target.
+    function findRawMemberForNode(node) {
+      if (!node || !rawBandsData || !Array.isArray(rawBandsData.members)) return null;
+      if (node.uuid) {
+        const byUuid = rawBandsData.members.find(m => m.id === node.uuid);
+        if (byUuid) return byUuid;
+      }
+      const key = normalizeKey(nodeName(node));
+      const nameMatches = rawBandsData.members.filter(m => normalizeKey(m.name) === key);
+      if (nameMatches.length <= 1) return nameMatches[0] || null;
+      return nameMatches.find(m => node.city
+        && normalizeKey(m.city) === normalizeKey(node.city))
+        || nameMatches.find(m => node.instrument1
+          && normalizeKey(m.instrument1) === normalizeKey(node.instrument1))
+        || nameMatches[0];
     }
 
     // Every membership row for a given band id, joined with its member's
@@ -13682,7 +13951,7 @@ function downloadPngBlob(blob) {
       // Prefer the backend uuid if we can resolve it (keeps the PATCH target
       // stable even if the person is later renamed); fall back to the
       // display name, which edit-person.mjs also accepts.
-      const rawMember = typeof findRawMemberByName === 'function' ? findRawMemberByName(nodeName(node)) : null;
+      const rawMember = (node.uuid ? { id: node.uuid } : null) || (typeof findRawMemberForNode === 'function' ? findRawMemberForNode(node) : null);
       // Falls back to the display NAME, never the node id: edit-person.mjs
       // accepts a name, and 'Jeremy Enigk (musician)' matches no row.
       editPersonState.personId = (rawMember && rawMember.id) || nodeName(node);
