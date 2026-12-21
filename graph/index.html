@@ -837,6 +837,12 @@ body {
      Aaron, 2026-12-03: the UFO is all white/silver, not band blue. */
   color: #e8eef6;
 }
+@media (max-width: 720px) {
+  /* bottom-nav-mobile-v1: the saucer moved to the bottom nav action
+     row (with its count badge); the search pill gives the room back
+     to the field. The pill element stays -- the nav presses it. */
+  #sigma-stage .sigma-prompt button.wander-pill { display: none; }
+}
 .wander-pill-count {
   font-variant-numeric: tabular-nums;
   font-size: 13px;
@@ -1260,7 +1266,10 @@ body.rbft-sigma-boot .header-right .header-btn {
   body.rbft-sigma-boot .header-right { align-items: center; }
 }
 @media (max-width: 720px) {
-  body.rbft-sigma-boot .header-right { gap: 5px; padding: 6px 8px 0 0; }
+  body.rbft-sigma-boot .header-right { gap: 5px; padding: 6px calc(3vw + 10px) 0 0; }
+  /* bottom-nav-mobile-v1: Sign in insets to the search pill's right arc
+     centre (hero is 94vw centred, arc centre 24px inside the pill edge;
+     header padding supplies the other 14px), mirroring the wordmark. */
   /*
     Text, not a pill -- matching the OTHER state this same corner can be in.
 
@@ -3485,12 +3494,54 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   the connections label, and two rows of band/member chips.
 */
 :root { --peek-height: 200px; }
+/* Mobile bottom nav height (bottom-nav-mobile-v1): 10 padding + 48 pill
+   + 10 gap + 56 actions + 10 padding, plus the safe-area inset the nav
+   itself pads for. One number, three owners: the nav (sigma-explorer),
+   the bio card dock below, and the footer lift. */
+:root { --mobile-bottom-nav-h: calc(134px + env(safe-area-inset-bottom, 0px)); }
+/* Bio hide affordance (mockup v6): injected by sigma-explorer, phone
+   only -- desktop card keeps its close x and corner dock. */
+.node-card__nav-hide { display: none; }
 
 /* --- Mobile fallback: fixed bottom sheet, not anchored to the node ---
    On narrow screens the anchored card is impractical (thumb blocks the
    node, screen is narrow). We turn the same card into a bottom-anchored
    sheet spanning the width of the graph stage. JS still updates the
    contents on selection; it just skips the per-tick positioning. */
+@media (max-width: 720px) {
+  /* bottom-nav-mobile-v1: the bio card docks 10px above the context
+     pill -- same 10px rhythm as pill-to-actions (mockup v3/v9). The
+     keyboard covers card and nav together; neither bumps up. */
+  .node-card {
+    bottom: var(--mobile-bottom-nav-h) !important;
+    max-height: min(56dvh, calc(100dvh - var(--mobile-bottom-nav-h) - 190px));
+  }
+  .node-card.node-card--nav-hidden {
+    transform: translateY(calc(100% + var(--mobile-bottom-nav-h) + 20px)) !important;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .node-card__nav-hide {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 34px;
+    right: 8px;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: none;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+}
 @media (max-width: 700px) {
   .node-card {
     left: 8px !important;
@@ -3503,7 +3554,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
        (see the body.node-card-sheet-* rules below), so the sheet can sit
        where a bottom sheet belongs. 16px, not 0, keeps the last row of chips
        off the very edge and clear of a phone's gesture bar. */
-    bottom: 16px !important;
+    /* bottom dock: the max-width:720px block above (nav + 10px). */
     max-width: none;
     min-width: 0;
     width: auto;
@@ -3514,8 +3565,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
        legible on a phone, and long member lists scroll inside the card.
        The vh line is the fallback for browsers without dvh; dvh is what
        actually behaves when a mobile browser's toolbar slides away. */
-    max-height: calc(62vh);
-    max-height: min(62dvh, calc(100dvh - 200px));
+    /* max-height: the max-width:720px block above. */
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -3628,7 +3678,12 @@ main.layout { padding: 0 !important; gap: 0 !important; }
     /* --sheet-height is measured from the live card once it is populated, since
        a wrapped two-line band name changes the sheet's real height. The
        --peek-height fallback covers the frame before that measurement lands. */
-    bottom: calc(var(--sheet-height, var(--peek-height)) + 14px) !important;
+    bottom: calc(var(--mobile-bottom-nav-h) + var(--sheet-height, var(--peek-height)) + 20px) !important;
+  }
+  /* Card hidden for graph real estate: the footer drops back to its
+     perch above the nav instead of floating over the hidden sheet. */
+  body.node-card-nav-hidden .sigma-footer {
+    bottom: var(--mobile-bottom-nav-h) !important;
   }
   /* The group jump stays put above an Expanded sheet too, rather than being
      hidden while the card is open: jumping to a disconnected group is a thing
