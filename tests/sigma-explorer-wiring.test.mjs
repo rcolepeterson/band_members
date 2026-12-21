@@ -323,6 +323,18 @@ test('stage chrome is not hidden on small screens with no way back', () => {
   // hamburger sheet is the opposite of that by construction.
   const CONTROLS_BEHIND_AN_ALWAYS_VISIBLE_TOGGLE = {
     '.sigma-actions': '.sigma-menu-toggle',
+    // bottom-nav-mobile-v1 (Aaron, 2026-12-20): on phones the footer
+    // home row and legal line retire INTO the always-visible two-tier
+    // bottom nav -- Expand is the degree segments, Counts/Blabbermouth/
+    // Privacy/Terms/How-to live in its More drawer. Not hidden with no
+    // way back; moved to thumb reach.
+    '.sigma-footer-home': '.sigma-mobile-nav',
+    '.sigma-footer .sigma-legal': '.sigma-mobile-nav',
+    // State-hidden pieces of the nav itself: badge with no trail, closed
+    // drawers, idle toast -- each revealed by its always-visible button.
+    '.sigma-mobile-badge[hidden]': '.sigma-mobile-nav',
+    '.sigma-mobile-drawer[hidden]': '.sigma-mobile-nav',
+    '.sigma-mobile-toast[hidden]': '.sigma-mobile-nav',
   };
   // Printed labels hidden on a phone in favour of an icon (redesign/mobile-
   // hamburger-nav): not the trap either, since the CONTROL is still on

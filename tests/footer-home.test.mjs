@@ -288,13 +288,16 @@ test('targets: 44px home with text at the bottom, 34px legal with text at the to
     'the separators line up with the words');
 });
 
-test('mobile: the footer sits as low as the safe area allows', () => {
+test('mobile: footer parks above the bottom nav, home/legal retire into it', () => {
+  // bottom-nav-mobile-v1 (Aaron, 2026-12-20) supersedes the phone half
+  // of footer-home-v1: Expand/Counts/Blabbermouth/legal live in the
+  // two-tier bottom nav on phones. Desktop keeps the home row exactly.
   const mobileAt = EXPLORER.lastIndexOf('@media (max-width:720px){');
   const mobile = EXPLORER.slice(mobileAt, EXPLORER.indexOf('function injectStyles', mobileAt));
-  assert.match(mobile, /\.sigma-footer\{bottom:calc\(4px \+ env\(safe-area-inset-bottom,0px\)\)\}/,
-    '4px above the inset, no more -- every pixel under it is graph');
-  // The phone block does not shrink the targets it just lowered.
-  assert.doesNotMatch(mobile, /sigma-footer-home|sigma-footer-word|sigma-legal/);
+  assert.match(mobile, /\.sigma-footer\{bottom:calc\(var\(--mobile-bottom-nav-h,134px\) \+ 10px\)/,
+    'occasional line + panels park 10px above the nav');
+  assert.match(mobile, /\.sigma-footer-home\{display:none\}/,
+    'home row and legal retire on phone only');
 });
 
 // ---------------------------------------------------------------------------
@@ -416,7 +419,7 @@ test('sheet open: narration stands down, the home words stay', () => {
   assert.doesNotMatch(INDEX_HTML, /body\.node-card-sheet-open \.sigma-footer \.opening-strip/);
   // Staying means lifted with the footer, above the measured sheet.
   assert.match(INDEX_HTML,
-    /body\.node-card-sheet-open \.sigma-footer \{[^}]*bottom: calc\(var\(--sheet-height, var\(--peek-height\)\) \+ 14px\) !important;/);
+    /body\.node-card-sheet-open \.sigma-footer \{[^}]*bottom: calc\(var\(--mobile-bottom-nav-h\) \+ var\(--sheet-height, var\(--peek-height\)\) \+ 20px\) !important;/);
 });
 
 test('Counts panel unchanged: collapsed by default, remembered, sentences inside', () => {
