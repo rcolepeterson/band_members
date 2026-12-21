@@ -351,7 +351,24 @@ export function getNeighborhood({
     const [source, target] = linkEndpoints(link);
     return visible.has(source) && visible.has(target);
   });
-  const cappedLinks = visibleLinks.slice(0, maxEdges);
+  // SPANNING-FIRST EDGE CAP (fan-layout-v1 rider, found in the 4° sandbox
+  // test): slicing links in storage order can drop the very edge that
+  // admitted a node, leaving it disconnected in the view (96 Journey
+  // nodes piled at origin). When the cap bites, the admitting (spanning
+  // tree) edges are kept first; the rest fill the remaining budget in
+  // their original order. Under the cap nothing changes.
+  let cappedLinks = visibleLinks;
+  if (visibleLinks.length > maxEdges) {
+    const spanning = new Set();
+    admitting.forEach(({ from }, id) => {
+      const link = linkBetween(from, id);
+      if (link) spanning.add(link);
+    });
+    cappedLinks = [
+      ...visibleLinks.filter(link => spanning.has(link)),
+      ...visibleLinks.filter(link => !spanning.has(link)),
+    ].slice(0, maxEdges);
+  }
   if (cappedLinks.length < visibleLinks.length) truncated = true;
   // A view that filled its node budget while neighbors remain unrendered is
   // truncated even if the traversal stopped cleanly at a layer boundary --
