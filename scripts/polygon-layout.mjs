@@ -16,6 +16,20 @@
  * Used for 2° and 3° views (maxHops <= 3). 4-6° views use radialLayout.
  * Validated on live data: Home 2° 0 crossings, CH 2° 0, Buckcherry 2° 0,
  * Home 3° 0, Buckcherry 3° 2. Polygon beats ring for ALL views.
+ *
+ * FAN LAYOUT v1 (2026-12-20, Aaron): layer 3 band -> members placement
+ * changes from the full 360° polygon to a ginkgo-leaf fan. Aaron proved
+ * the shape by hand on the 8 toughest constellations (zero collisions,
+ * Crowded House down from 30+ crossings to 2-3), then in sandbox v6-v9:
+ * fan capped at min(90°, 28° + 7°/member) opening away from the parent
+ * thread, staircase radius stepping DOWN so a label beside a node never
+ * runs into the fan's threads, per-hub chirality flipped like the label
+ * text (NW/SE-opening fans mirror), members ordered by shared-band
+ * adjacency so shared members land on the fan edge nearest their other
+ * band. The anchor band keeps a full 360° weighted spread (no comet).
+ * Every other layer is unchanged: view selection/caps, claim order and
+ * popularity blend, member -> bands line placement, refinement,
+ * compaction, labels, camera, radial dispatch for hops 4-6.
  */
 
 /**
@@ -54,6 +68,155 @@ export function polygonRadius(count, minSeparation) {
   // Ensure radius >= minSeparation (parent-child distance)
   const sideBased = (minSeparation / (2 * Math.sin(Math.PI / count))) * 1.05;
   return Math.max(sideBased, minSeparation);
+}
+
+/**
+ * Fan (ginkgo leaf) spread for N members of a non-anchor band:
+ * min(90°, 28° + 7°/member), in radians. (fan-layout-v1)
+ */
+export function fanSpread(count) {
+  if (count <= 1) return 0;
+  return Math.min(Math.PI / 2, (28 + 7 * count) * Math.PI / 180);
+}
+
+/**
+ * Order a band's members inside its fan by shared-band adjacency:
+ * members who share another band sit next to each other, so a shared
+ * member lands on the fan edge nearest that other band instead of
+ * dragging a thread across the leaf. Exact Held-Karp path for <= 13
+ * members, deterministic greedy + 2-opt above. Ties break by member id
+ * so shuffled input gives identical output. (fan-layout-v1)
+ *
+ * @param {Array} memberIds - member ids to order
+ * @param {Function} sharedWeight - (a, b) -> shared-other-band count
+ * @returns {Array} ordered member ids
+ */
+export function fanMemberOrder(memberIds, sharedWeight) {
+  const ids = [...memberIds].sort((a, b) => String(a).localeCompare(String(b)));
+  const n = ids.length;
+  if (n < 3) return ids;
+  const W = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      W[i][j] = W[j][i] = sharedWeight(ids[i], ids[j]) || 0;
+    }
+  }
+  if (n > 13) {
+    const seq = [0];
+    const left = new Set(Array.from({ length: n - 1 }, (_, i) => i + 1));
+    while (left.size) {
+      let best = -1, bestVal = -Infinity;
+      for (const j of left) {
+        const v = W[seq[seq.length - 1]][j];
+        if (v > bestVal) { bestVal = v; best = j; }
+      }
+      seq.push(best);
+      left.delete(best);
+    }
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i = 0; i < n - 1; i++) {
+        for (let j = i + 2; j < n; j++) {
+          const a = seq[i], b = seq[i + 1], c = seq[j];
+          const d = j + 1 < n ? seq[j + 1] : null;
+          const before = W[a][b] + (d === null ? 0 : W[c][d]);
+          const after = W[a][c] + (d === null ? 0 : W[b][d]);
+          if (after > before + 1e-9) {
+            seq.splice(i + 1, j - i, ...seq.slice(i + 1, j + 1).reverse());
+            improved = true;
+          }
+        }
+      }
+    }
+    return seq.map(i => ids[i]);
+  }
+  // Held-Karp exact max-weight Hamiltonian path. Deterministic: strict >
+  // comparisons keep the first (lowest-index) optimum found.
+  const NEG = -1e18;
+  const dp = new Map(), par = new Map();
+  const key = (mask, last) => mask * 16 + last;
+  for (let j = 0; j < n; j++) dp.set(key(1 << j, j), 0);
+  for (let mask = 0; mask < (1 << n); mask++) {
+    for (let last = 0; last < n; last++) {
+      const cur = dp.get(key(mask, last));
+      if (cur === undefined) continue;
+      for (let nxt = 0; nxt < n; nxt++) {
+        if (mask & (1 << nxt)) continue;
+        const nm = mask | (1 << nxt);
+        const val = cur + W[last][nxt];
+        if (val > (dp.get(key(nm, nxt)) ?? NEG)) {
+          dp.set(key(nm, nxt), val);
+          par.set(key(nm, nxt), last);
+        }
+      }
+    }
+  }
+  const full = (1 << n) - 1;
+  let last = 0, bestVal = NEG;
+  for (let j = 0; j < n; j++) {
+    const v = dp.get(key(full, j)) ?? NEG;
+    if (v > bestVal) { bestVal = v; last = j; }
+  }
+  const seq = [last];
+  let mask = full;
+  while (mask & (mask - 1)) {
+    const prev = par.get(key(mask, last));
+    seq.push(prev);
+    mask ^= 1 << last;
+    last = prev;
+  }
+  seq.reverse();
+  return seq.map(i => ids[i]);
+}
+
+/**
+ * Fan vertex offsets for a band's members, in fanMemberOrder sequence.
+ *
+ * - Non-anchor band: spread min(90°, 28° + 7°/member) centered on
+ *   `direction` (away from the parent thread).
+ * - Anchor band: full 360° spread (Aaron: compact constellation, not a
+ *   comet), sectors weighted by each member's subtree proxy weight.
+ * - Staircase radius grows along the sweep; read in the direction labels
+ *   stack, it steps DOWN (longest spoke leads), so a label beside a node
+ *   sits in empty canvas instead of across a sibling thread.
+ * - Per-hub chirality (Aaron, DragonForce Kreator/Skid Row leaves): a fan
+ *   opening NW or SE (cos(dir)*sin(dir) > 0, screen coords y-down) sweeps
+ *   the opposite rotational way from a fan opening NE or SW — flipped
+ *   like the label text flips on the left side of a node. The anchor's
+ *   full spread keeps the base sweep.
+ * - Spoke length grows with member weight (bridge members with big
+ *   subtrees get room); radius is monotonic with rank regardless.
+ *
+ * @param {number} count - member count
+ * @param {number} minSeparation
+ * @param {number} direction - fan center angle, radians
+ * @param {Object} [opts] - { anchor, weights } weights per member (default 1)
+ * @returns {Array} {x, y} offsets in member order
+ */
+export function fanVertices(count, minSeparation, direction, { anchor = false, weights = null } = {}) {
+  if (count <= 0) return [];
+  const w = weights && weights.length === count ? weights : new Array(count).fill(1);
+  const totalW = w.reduce((s, v) => s + Math.max(v, 0.01), 0);
+  const used = anchor ? Math.PI * 2 : fanSpread(count);
+  const flip = !anchor && Math.cos(direction) * Math.sin(direction) > 0;
+  const sgn = flip ? -1 : 1;
+  const vertices = [];
+  let angle = direction + sgn * used / 2;
+  let prevRadius = 0;
+  for (let i = 0; i < count; i++) {
+    const sector = count === 1 ? 0 : used * Math.max(w[i], 0.01) / totalW;
+    const mid = count === 1 ? direction : angle - sgn * sector / 2;
+    angle -= sgn * sector;
+    // Spoke: base grows with the member's subtree weight; staircase step
+    // per rank gives each horizontal label its own band. Monotonic with
+    // rank so the step-down read never reverses mid-fan.
+    const base = minSeparation * (3.0 + 0.45 * Math.sqrt(Math.max(0, w[i] - 1)));
+    const radius = Math.max(base + i * minSeparation * 0.9, prevRadius + minSeparation * 0.35);
+    prevRadius = radius;
+    vertices.push({ x: Math.cos(mid) * radius, y: Math.sin(mid) * radius });
+  }
+  return vertices;
 }
 
 /**
@@ -174,13 +337,38 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
     const isBand = currentNode?.type === 'band';
     let radius, vertices;
     if (isBand) {
-      // BAND → MEMBERS: Polygon placement (core model)
-      radius = polygonRadius(N, minSeparation);
-      const dxToParent = current.parentX - currentPos.x;
-      const dyToParent = current.parentY - currentPos.y;
-      const angleToParent = Math.atan2(dyToParent, dxToParent);
-      const rotation = angleToParent + Math.PI / N;
-      vertices = polygonVertices(N, radius, rotation);
+      // BAND → MEMBERS: leaf fan placement (fan-layout-v1, Aaron
+      // 2026-12-20). Replaces the full 360° polygon: fan capped at
+      // min(90°, 28° + 7°/member) opening AWAY from the parent thread,
+      // staircase radius stepping down, per-hub chirality flipped like
+      // the label text, members ordered by shared-band adjacency. The
+      // anchor band keeps a full weighted spread (no comet).
+      const isAnchorBand = current.id === anchorId;
+      const direction = isAnchorBand
+        ? -Math.PI / 2
+        : Math.atan2(currentPos.y - current.parentY, currentPos.x - current.parentX);
+      // Shared-band adjacency: two members who share another band belong
+      // next to each other in the fan.
+      const memberBands = new Map();
+      unvisited.forEach(memberId => {
+        const bands = new Set();
+        (adjacency.get(memberId) || []).forEach(otherId => {
+          if (otherId !== current.id && nodeMap.get(otherId)?.type === 'band') bands.add(otherId);
+        });
+        memberBands.set(memberId, bands);
+      });
+      const ordered = fanMemberOrder(unvisited, (a, b) => {
+        let shared = 0;
+        memberBands.get(a).forEach(bandId => { if (memberBands.get(b).has(bandId)) shared++; });
+        return shared;
+      });
+      unvisited.length = 0;
+      ordered.forEach(id => unvisited.push(id));
+      // Subtree proxy weight: a member's other bands are the branches
+      // that will grow off this spoke, so bridge members get more room.
+      const weights = ordered.map(id => 1 + (memberBands.get(id)?.size || 0));
+      vertices = fanVertices(N, minSeparation, direction, { anchor: isAnchorBand, weights });
+      radius = minSeparation;
     } else {
       // MEMBER → BANDS: Circle placement with LARGE radius
       // Give bands plenty of room so their member-polygons don't overlap
