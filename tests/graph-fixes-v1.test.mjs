@@ -39,6 +39,12 @@ function extract(name) {
   return html.slice(start, j);
 }
 
+function extractConst(name) {
+  const start = html.indexOf(`const ${name} = `);
+  assert.ok(start >= 0, `const ${name} not found in index.html`);
+  return html.slice(start, html.indexOf(';', start) + 1);
+}
+
 const clientFactory = new Function(
   [
     extract('normalizeIdentityKey'),
@@ -48,6 +54,9 @@ const clientFactory = new Function(
     extract('normalizeCountry'),
     extract('locationLabel'),
     extract('disambiguatedBandId'),
+    extract('normalizeKey'),
+    extractConst('PERSON_ID_SUFFIX'),
+    extract('assignPersonNodeIds'),
     extract('normalizeNeonToRows'),
   ].join('\n') + '\n; return { normalizeNeonToRows };'
 );

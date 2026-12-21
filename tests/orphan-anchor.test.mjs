@@ -48,8 +48,9 @@ const MS = (id, band_id, member_id, weight = 2) =>
 // The Lou Reed shape, fictionalised: "Solo Act" is a zero-member band whose
 // name a connected person also carries; "Lone Person" has no memberships;
 // the Portland Echo is a zero-member twin of a connected Seattle Echo; and
-// two collision rows (a second Seattle Alpha, a second Ann) share a display
-// id that is already taken.
+// one collision row (a second Seattle Alpha) shares a display id that is
+// already taken; a second Ann is a same-name person who, since
+// same-name-people-v1, gets her own suffixed node instead of merging.
 function fixture() {
   return {
     ok: true,
@@ -76,9 +77,9 @@ function fixture() {
   };
 }
 
-// 10 database rows, 8 display nodes: the two collision rows merge into the
-// id that already exists, exactly as connected same-name rows always have.
-const DISPLAY_NODES = 8;
+// 10 database rows, 9 display nodes: the same-city Alpha twin merges into
+// the id that already exists; the second Ann splits (same-name-people-v1).
+const DISPLAY_NODES = 9;
 
 test('orphan band: uuid anchor returns a one-node view, not an unknown anchor', () => {
   const view = buildViewFromPayload(fixture(), { anchor: 'b-solo', hops: 1 });
@@ -173,7 +174,7 @@ test('unknown anchor is still an empty view (the endpoint 404 shape)', () => {
 
 test('cache namespace retires views cached before orphans became nodes', () => {
   const key = cacheKeyFor('bands:2026-12-12T00:00:00.000Z:5', { anchor: 'Alpha' });
-  assert.match(key, /^graph-view-fan1-v[0-9a-z]+-[0-9a-z]+$/);
+  assert.match(key, /^graph-view-people1-v[0-9a-z]+-[0-9a-z]+$/);
 });
 
 test('island UI: a singleton band is an island, a singleton person is not', () => {
@@ -190,8 +191,8 @@ test('island UI: a singleton band is an island, a singleton person is not', () =
 test('groups tour: every orphan group anchor the tour can offer resolves to a view', () => {
   const f = fixture();
   const groups = groupsFromApiBandsPayload(f);
-  // Groups count database rows (10), views count display nodes (8): the
-  // two merged collision rows are the whole difference, stated not hidden.
+  // Groups count database rows (10), views count display nodes (9): the
+  // merged same-city Alpha row is the whole difference, stated not hidden.
   assert.equal(groups.totalNodes, 10);
   const orphanAnchors = groups.groups
     .filter((g) => g.nodeCount === 1)
@@ -201,15 +202,16 @@ test('groups tour: every orphan group anchor the tour can offer resolves to a vi
     assert.ok(buildViewFromPayload(f, { anchor: group.anchorId, hops: 1 }).nodes.length >= 1,
       `${group.anchorId} must not 404 out of the tour`);
   }
-  // Merged collision rows alias to the shared display node -- the same
-  // place their plain name lands -- and the alias map never serializes.
+  // The merged Alpha row aliases to the shared display node; the second
+  // Ann resolves to her own suffixed node (same-name-people-v1). The
+  // alias map never serializes.
   assert.equal(buildViewFromPayload(f, { anchor: 'b-alpha-2', hops: 1 }).anchor, 'Alpha');
-  assert.equal(buildViewFromPayload(f, { anchor: 'm-ann-2', hops: 1 }).anchor, 'Ann');
+  assert.equal(buildViewFromPayload(f, { anchor: 'm-ann-2', hops: 1 }).anchor, 'Ann — guitar');
   assert.ok(!('anchorAliases' in buildViewFromPayload(f, { anchor: 'b-solo', hops: 1 })));
 });
 
 test('other-groups: a uuid match excludes the current group, counts stay in display nodes', () => {
-  // Row sums (10) exceed the view total (8) by the merged collisions; the
+  // Row sums (10) exceed the view total (9) by the merged Alpha; the
   // sentence must still add up against the Counts total above it.
   const result = G.governorOtherGroups({
     totalNodes: DISPLAY_NODES,

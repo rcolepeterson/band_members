@@ -127,6 +127,6 @@ test('node budget truncation never substitutes a capped direct member', () => {
 test('cache namespace retires pre-fix expanded views', () => {
   assert.match(
     cacheKeyFor('data-version', { anchor: 'Nevermore', hops: 3 }),
-    /^graph-view-fan1-v[0-9a-z]+-[0-9a-z]+$/,
+    /^graph-view-people1-v[0-9a-z]+-[0-9a-z]+$/,
   );
 });

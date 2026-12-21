@@ -351,7 +351,7 @@ test('the card reads the graph through the saved copy, not straight from Neon', 
   const load = src.match(/async function loadGraph\(\) \{[\s\S]*?\n\}\n/)[0];
   assert.match(load, /await serveCachedGraph\(\{/);
   assert.match(load, /tables: GAME_TABLES,/);
-  assert.match(load, /prefix: 'api-og',/);
+  assert.match(load, /prefix: 'api-og-v2',/);
   // The full-table selects live only inside buildPayload, which runs when the data changed.
   const before = load.slice(0, load.indexOf('buildPayload'));
   assert.doesNotMatch(before, /sql`select/);
