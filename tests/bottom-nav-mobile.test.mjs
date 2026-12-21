@@ -151,3 +151,15 @@ test('mobile nav text respects the 12px floor', () => {
     assert.ok(Number(match[1]) >= 12, `font-size ${match[1]}px below floor`);
   }
 });
+
+test('v2: mobile fit clears nav + open card (graph above the bio card)', () => {
+  // chromeInsets claims the bottom nav and the open, unhidden card as
+  // chrome on narrow viewports only; desktop framing untouched.
+  assert.match(EXPLORER, /host\.width <= NARROW_VIEWPORT_PX/);
+  assert.match(EXPLORER, /stage\.querySelector\('\.sigma-mobile-nav'\)/);
+  assert.match(EXPLORER, /nodeCardEl\.classList\.contains\('is-open'\)/);
+  assert.match(EXPLORER, /node-card--nav-hidden/);
+  // Card hide/reopen and card-on-open arrival reframe gently.
+  assert.match(EXPLORER, /function reframeForCardChange\(\)/);
+  assert.match(EXPLORER, /cardWasOpenForFit/);
+});
