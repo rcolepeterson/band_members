@@ -141,20 +141,21 @@ test('Peek keeps the connections list and hides only secondary blocks', () => {
   );
 });
 
-test('the sheet docks at the bottom edge rather than floating above the footer', () => {
-  const block = mobileSheetBlock();
-  const bottom = block.match(/\.node-card\s*{[\s\S]*?bottom:\s*(\d+)px\s*!important/);
-  assert.ok(bottom, 'Expected an explicit bottom offset on the mobile sheet.');
-  const px = Number(bottom[1]);
-  assert.ok(px <= 24, `Expected the sheet docked near the bottom edge, found ${px}px.`);
-  assert.ok(px > 0, 'Expected a small gap so the last chip row clears the gesture bar.');
+test('the sheet docks 10px above the bottom nav context pill', () => {
+  // bottom-nav-mobile-v1 (Aaron, 2026-12-20): the bio card is a tool
+  // docked above the two-tier nav, same 10px rhythm as pill-to-actions.
+  assert.match(
+    INDEX_HTML,
+    /\.node-card \{\s*\n\s*bottom: var\(--mobile-bottom-nav-h\) !important;/,
+    'Expected the sheet docked nav-height + 10px from the bottom edge.'
+  );
 });
 
 test('the stage footer steps aside for an open sheet instead of being overlapped', () => {
   const block = mobileSheetBlock();
   assert.match(
     block,
-    /body\.node-card-sheet-open \.sigma-footer\s*{[^}]*bottom:\s*calc\(var\(--sheet-height,\s*var\(--peek-height\)\)/,
+    /body\.node-card-sheet-open \.sigma-footer\s*{[^}]*bottom:\s*calc\(var\(--mobile-bottom-nav-h\) \+ var\(--sheet-height,\s*var\(--peek-height\)\)/,
     'Expected the footer lifted by the measured sheet height, falling back to --peek-height.'
   );
   // The group jump must survive an expanded card: it is read and used while a
@@ -164,8 +165,8 @@ test('the stage footer steps aside for an open sheet instead of being overlapped
     'The group control must stay visible above an Expanded sheet, not be hidden.'
   );
   assert.match(
-    block,
-    /max-height:\s*min\(62dvh/,
+    INDEX_HTML,
+    /max-height: min\(56dvh, calc\(100dvh - var\(--mobile-bottom-nav-h\) - 190px\)\)/,
     'Expected the expanded sheet capped below the viewport so the lifted footer has room.'
   );
   assert.match(
@@ -252,8 +253,8 @@ test('the expanded mobile sheet still scrolls inside itself', () => {
   const block = mobileSheetBlock();
   assert.ok(block.includes('overflow-y: auto;'), 'Expected the mobile sheet to scroll internally.');
   assert.ok(
-    /max-height:\s*calc\(62vh\)/.test(block) && /max-height:\s*min\(62dvh/.test(block),
-    'Expected the expanded sheet capped, with a vh fallback ahead of the dvh value.'
+    /max-height: min\(56dvh, calc\(100dvh - var\(--mobile-bottom-nav-h\) - 190px\)\)/.test(INDEX_HTML),
+    'Expected the expanded sheet capped clear of the bottom nav and hero.'
   );
   const peekRule = block.slice(block.indexOf('.node-card.is-open.node-card--peek'));
   assert.ok(
