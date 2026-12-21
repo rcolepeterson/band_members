@@ -29,8 +29,14 @@
 //     city): roster size plus official-link count, summed over the cluster,
 //     earliest-created only as the tiebreak. UUIDs already carry identity;
 //     this decides only which twin a visitor reads unadorned.
-//   - person node id = plain member name, UNLESS a band shares that name, in
-//     which case the person gets "Name (musician)" (PERSON_ID_SUFFIX).
+//   - person node id = plain member name for a lone record (or the most
+//     prominent of a same-name group: popularity_score, then distinct-band
+//     count -- same-name-people-v1, assignPersonNodeIds in
+//     scripts/neighborhood-helpers.mjs, mirrored in graph/index.html).
+//     Same-name losers get "Name — City, State" (instrument / first band /
+//     numeric fallbacks); a person who shares a BAND's name keeps the
+//     "Name (musician)" winner form. Before this, two different Amy Lees
+//     minted one id and fused into a single node bridging both bands.
 //   - links: one per membership, source = band node id, target = person id.
 //   - ORPHANS ARE FIRST-CLASS (orphan-anchor-v1, Aaron's standing rule):
 //     bands/people with no memberships are still nodes, so a row search
@@ -38,9 +44,8 @@
 //     only from the memberships loop, so a zero-member band (Lou Reed solo,
 //     2026-12-12) was suggested by /api/graph-search and then 404'd here as
 //     an unknown anchor. An orphan whose display id is already taken (a
-//     same-name band in the same location cluster, or a same-name person)
-//     adds no second node -- display ids stay unique, exactly as connected
-//     same-name rows already merge, and its uuid aliases to that shared
+//     same-name band in the same location cluster)
+//     adds no second node -- display ids stay unique, and its uuid aliases to that shared
 //     node (anchorAliases) instead of 404'ing. This deliberately diverges from the
 //     local buildMasterGraph, which still builds nodes from membership rows
 //     only; governor is the default path, ?governor=0 keeps the old gap.
@@ -59,6 +64,7 @@ import {
   classifyNode,
   normalizeAnchorKey,
   PERSON_ID_SUFFIX,
+  assignPersonNodeIds,
 } from '../../scripts/neighborhood-helpers.mjs';
 import { polygonLayout } from '../../scripts/polygon-layout.mjs';
 
@@ -163,13 +169,17 @@ export function hashString(value) {
 // edges first. Positions change with no data edit, so the 'fan1' segment
 // retires every polygon-era cached view once at deploy; giant views
 // recompute once through the background worker, same as above.
+// NAMESPACE (same-name-people-v1): same-name people split into distinct
+// nodes, so every cached view that fused them (one Amy Lee bridging
+// Evanescence and the Coral Reefer Band) is wrong with no data edit.
+// The 'people1' segment retires those views once at deploy.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-fan1-v${versionHash}-${paramsHash}`;
+  return `graph-view-people1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
@@ -280,8 +290,34 @@ export function buildMasterFromPayload(payload = {}) {
     }
   }
 
-  const personNodeId = (name) => {
-    const clean = String(name || '').trim();
+  // Same-name people (same-name-people-v1): assign every member record
+  // its node id up front -- winner plain, losers differentiator-suffixed
+  // -- identically to graph/index.html normalizeNeonToRows. Membership
+  // context (distinct-band count, alphabetically-first band name) feeds
+  // prominence and the differentiator fallbacks; band node ids are
+  // reserved so a person id can never collide with a band node.
+  const memberBandIds = new Map();
+  const firstBandNames = new Map();
+  for (const m of memberships) {
+    if (!memberBandIds.has(m.member_id)) memberBandIds.set(m.member_id, new Set());
+    memberBandIds.get(m.member_id).add(m.band_id);
+    const bandName = String((bandsById.get(m.band_id) || {}).name || '').trim();
+    if (bandName && (!firstBandNames.has(m.member_id)
+      || bandName.localeCompare(firstBandNames.get(m.member_id)) < 0)) {
+      firstBandNames.set(m.member_id, bandName);
+    }
+  }
+  const membershipCounts = new Map(
+    [...memberBandIds.entries()].map(([id, set]) => [id, set.size]));
+  const personIdByMemberId = assignPersonNodeIds(members, {
+    membershipCounts,
+    firstBandNames,
+    bandNameKeys,
+    reservedIds: new Set(nodeIdByBandId.values()),
+  });
+  const personNodeId = (member) => {
+    if (member && personIdByMemberId.has(member.id)) return personIdByMemberId.get(member.id);
+    const clean = String((member && member.name) || '').trim();
     if (!clean) return clean;
     if (clean.endsWith(PERSON_ID_SUFFIX)) return clean;
     return bandNameKeys.has(normalizeKey(clean)) ? clean + PERSON_ID_SUFFIX : clean;
@@ -298,7 +334,7 @@ export function buildMasterFromPayload(payload = {}) {
     const bandNodeId = nodeIdByBandId.get(m.band_id) || band.name || '';
     const memberName = String(member.name || '').trim();
     if (!bandNodeId || !memberName) continue;
-    const pid = personNodeId(memberName);
+    const pid = personNodeId(member);
     if (!nodeMap.has(bandNodeId)) {
       nodeMap.set(bandNodeId, {
         id: bandNodeId,
@@ -341,8 +377,9 @@ export function buildMasterFromPayload(payload = {}) {
   // ORPHANS (orphan-anchor-v1): every band/person row the memberships loop
   // did not reach becomes a node with no links, under the same deterministic
   // display id it would have had connected (nodeIdByBandId already covers
-  // every named band; personNodeId already suffixes a person who shares a
-  // band's name, orphan band included). Added AFTER the memberships loop and
+  // every named band; assignPersonNodeIds already suffixes same-name
+  // losers and a person who shares a band's name, orphan band included).
+  // Added AFTER the memberships loop and
   // only when the id is free, so a connected node is never overwritten and
   // a same-name/same-cluster orphan never creates a duplicate id. Bands run
   // in (created_at, id) order and people in id order, so which row wins a
@@ -367,7 +404,7 @@ export function buildMasterFromPayload(payload = {}) {
   for (const member of orderedMembers) {
     const memberName = String(member.name || '').trim();
     if (!memberName) continue;
-    const pid = personNodeId(memberName);
+    const pid = personNodeId(member);
     if (!pid || nodeMap.has(pid)) continue;
     nodeMap.set(pid, {
       id: pid,
@@ -421,7 +458,7 @@ export function buildMasterFromPayload(payload = {}) {
     if (band.id && id && nodeMap.has(id)) anchorAliases.set(String(band.id).trim().toLowerCase(), id);
   }
   for (const member of members) {
-    const id = personNodeId(String(member.name || '').trim());
+    const id = personNodeId(member);
     if (member.id && id && nodeMap.has(id)) anchorAliases.set(String(member.id).trim().toLowerCase(), id);
   }
   return { nodes, links, anchorAliases };
@@ -438,7 +475,10 @@ function resolveAnchorId(masterNodes, anchor, anchorAliases = null) {
   // "Skid Row — Tom's River, NJ" names that band exactly and must keep
   // landing there now that it reads plain "Skid Row".
   for (const node of masterNodes) {
-    if (!node || node.type !== 'band' || !node.name || !node.city) continue;
+    // Bands and same-name-people winners alike: the explicit city form
+    // aliases to the plain id (a loser's city form is its real id and
+    // already matched above).
+    if (!node || !node.name || !node.city) continue;
     const suffix = node.country && node.country !== 'USA'
       ? `${node.city}, ${node.country}`
       : node.state ? `${node.city}, ${node.state}` : node.city;

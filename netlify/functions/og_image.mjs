@@ -37,6 +37,7 @@ import * as PImage from 'pureimage';
 
 import { getSql, isDbConfigured } from './_db.mjs';
 import { GAME_TABLES, serveCachedGraph } from './_graph_cache.mjs';
+import { buildMasterFromPayload } from './_graph_view.mjs';
 import {
   buildAdjacency,
   getNeighborhood,
@@ -112,33 +113,33 @@ async function loadGraph() {
   // Neon transfer (2026-10-12): the rows come from the saved Blobs copy, the
   // same one /api/bands and /api/game-graph use, so a fresh container asks
   // Neon only "has the band data changed?" instead of reading every row.
-  const { bands, members, memberships } = await serveCachedGraph({
+  const payload = await serveCachedGraph({
     sql,
     tables: GAME_TABLES,
-    prefix: 'api-og',
+    // v2 (same-name-people-v1): payload gained country/created_at/
+    // popularity so node ids mint exactly as the governor mints them.
+    prefix: 'api-og-v2',
     buildPayload: async () => {
       const [bands, members, memberships] = await Promise.all([
-        sql`select id, name, genre, city, state from bands`,
-        sql`select id, name, instrument1, city, state from band_members`,
-        sql`select band_id, member_id from memberships`,
+        sql`select id, name, genre, city, state, country, created_at from bands`,
+        sql`select id, name, instrument1, instrument2, city, state, country,
+                   coalesce(popularity_score, 0) as popularity_score from band_members`,
+        sql`select band_id, member_id, weight, relation from memberships`,
       ]);
-      return { bands, members, memberships };
+      return { bands, members, memberships, band_links: [] };
     },
     toResponse: (payload) => payload,
   });
-  const bandName = new Map(bands.map(b => [String(b.id), b.name]));
-  const memberName = new Map(members.map(m => [String(m.id), m.name]));
-  const nodes = [
-    ...bands.map(b => ({ id: b.name, type: 'band', genre: b.genre, city: b.city, state: b.state })),
-    ...members.map(m => ({ id: m.name, type: 'person', instrument: m.instrument1, city: m.city, state: m.state })),
-  ].filter(n => n.id);
-  const links = [];
-  memberships.forEach(row => {
-    const band = bandName.get(String(row.band_id));
-    const member = memberName.get(String(row.member_id));
-    if (band && member) links.push({ source: band, target: member });
-  });
-  const graph = { nodes, links };
+  // Same-name people (same-name-people-v1): ids come from the governor's
+  // master builder, never id=name -- two Amy Lees fused into one node
+  // here exactly as they did in the graph, bridging both bands on the
+  // share card. Same-name bands and band/person collisions resolve the
+  // same way too, so the card shows the constellation the link opens.
+  const master = buildMasterFromPayload(payload);
+  const nodes = master.nodes
+    .filter(n => n.id)
+    .map(n => ({ ...n, instrument: n.instrument1 || '' }));
+  const graph = { nodes, links: master.links };
   graphCache = { at: Date.now(), graph };
   return graph;
 }
