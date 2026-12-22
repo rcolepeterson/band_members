@@ -65,6 +65,11 @@ test('modals clear floater with sticky Play; genre chart+hint fit above it', () 
   /* Fantasy rules fit + scroll-page scrim (Aaron 2026-12-22). */
   assert.match(FLOATER_CSS, /\.fantasy-rules \{ font-size: \.82rem !important;/);
   assert.match(FLOATER_CSS, /body::after \{ content: ""; position: fixed;/);
+  /* Hinge quake line stays uninterrupted; Δ note wraps in the card
+     column clear of it (Aaron 2026-12-22). No opaque backing. */
+  assert.doesNotMatch(FLOATER_CSS, /\.fault-note \{ background:/);
+  assert.match(FLOATER_CSS, /\.fault \.fault-note \{ margin-left: calc\(50% \+ 42px\);/);
+  assert.match(FLOATER_CSS, /\.fault \.fault-note \{ margin-left: 52px; width: auto; \}/);
   assert.match(FLOATER_CSS, /\.rules-sheet \.rules-play, \.rules-card \.rules-play \{ position: static; \}/);
   assert.match(FLOATER_CSS, /\.chart-scroll, \.desc-rail \{\s+max-height: calc\(76dvh - var\(--sdr-floater-reserve\)\) !important; \}/);
 });
