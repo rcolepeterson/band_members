@@ -328,7 +328,7 @@ test('SEO: /daily canonical is the served URL, structured data on both pages, bo
   const sitemap = read('sitemap.xml');
   assert.match(sitemap, /<loc>https:\/\/sixdegreesofrock\.com\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/sixdegreesofrock\.com\/daily\/<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/sixdegreesofrock\.com\/graph\/<\/loc>/);
+  assert.doesNotMatch(sitemap, /<loc>https:\/\/sixdegreesofrock\.com\/graph\/<\/loc>/);
 });
 
 test('stats screen: header button, block in the daily results, not in practice', () => {
