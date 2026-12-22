@@ -213,7 +213,7 @@ test('the search row is one pill with a 44px floor at every viewport', () => {
   const rule = EXPLORER.slice(start, EXPLORER.indexOf('}', start));
   const clamp = rule.match(/height:clamp\((\d+)px,[^,]+,(\d+)px\)/);
   assert.ok(clamp, `Expected a clamped pill height on the form, got: ${rule.trim()}`);
-  assert.equal(Number(clamp[1]), 44, 'Expected the 44px tap-target floor.');
+  assert.equal(Number(clamp[1]), 52, 'Expected the 52px pill floor (44px targets inside).');
 });
 
 test('the field fills the pill without the global min-height fighting it', () => {
@@ -225,7 +225,7 @@ test('the field fills the pill without the global min-height fighting it', () =>
   assert.match(INDEX_HTML, /input,select,textarea\{[^}]*min-height:48px/, 'Expected the global 48px floor to still exist.');
   assert.match(
     EXPLORER,
-    /\.sigma-prompt input\{\s*flex:1;min-width:0;height:100%;min-height:0;/,
+    /\.sigma-prompt input\{\s*flex:1;min-width:0;width:auto;height:100%;min-height:44px;/,
     'Expected the field rule to fill the pill and zero out the global min-height floor.'
   );
 });
@@ -262,7 +262,7 @@ test('the pill opens with the brand mark, per the mockup', () => {
   // rhythm.
   assert.match(EXPLORER, /class="sigma-brand-mark" aria-hidden="true"/);
   assert.match(EXPLORER, /<svg width="22" height="22" viewBox="0 0 24 24"/);
-  assert.match(EXPLORER, /\.sigma-brand-mark\{[^}]*width:36px;height:36px/);
+  assert.match(EXPLORER, /\.sigma-brand-mark\{[^}]*width:44px;height:44px/);
 });
 
 test('the hamburger is in the pill at every viewport', () => {

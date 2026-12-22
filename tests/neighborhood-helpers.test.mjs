@@ -1291,67 +1291,57 @@ test('pickHighlightItem returns null for an empty list', () => {
   assert.equal(pickHighlightItem('nope', '2026-12-08', fakeStorage()), null);
 });
 
-test('the cycle advances one step per load and wraps', () => {
+test('the pick is random and never repeats the last shown', () => {
   const storage = fakeStorage();
-  const picks = [];
-  for (let i = 0; i < 4; i += 1) {
-    picks.push(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage));
+  // Fresh visitor: random over the whole list, NOT always index 0
+  // (the Nickelback-greeter bug, 2026-12-21).
+  const first = pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage, () => 0.99);
+  assert.equal(first.index, 2);
+  // Next load avoids index 2 whatever the roll.
+  for (const roll of [0, 0.49, 0.5, 0.99]) {
+    const s2 = fakeStorage({ 'sixdegrees-highlight-cycle:2026-12-08': '2' });
+    assert.notEqual(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', s2, () => roll).index, 2);
   }
-  assert.deepEqual(picks.map((p) => p.index), [0, 1, 2, 0]);
-  assert.deepEqual(picks.map((p) => p.item.name), ['Band Alpha', 'Band Beta', 'Band Gamma', 'Band Alpha']);
-  assert.equal(storage.data.get('sixdegrees-highlight-cycle:2026-12-08'), '0');
+  // Stored value tracks the pick for the next load.
+  assert.equal(storage.data.get('sixdegrees-highlight-cycle:2026-12-08'), '2');
 });
 
-test('a new day starts the cycle at index 0 again', () => {
-  const storage = fakeStorage();
-  pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
-  pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
-  const nextDay = pickHighlightItem(HIGHLIGHT_LIST, '2026-12-09', storage);
-  assert.equal(nextDay.index, 0);
-  assert.equal(nextDay.item.name, 'Band Alpha');
+test('a garbage or out-of-range stored value reads as no last shown', () => {
+  for (const bad of ['banana', '8', '-1']) {
+    const storage = fakeStorage({ 'sixdegrees-highlight-cycle:2026-12-08': bad });
+    assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage, () => 0.5).index, 1);
+  }
 });
 
-test('a garbage stored value reads as index 0', () => {
-  const storage = fakeStorage({ 'sixdegrees-highlight-cycle:2026-12-08': 'banana' });
-  const picked = pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
-  assert.equal(picked.index, 0);
-});
-
-test('a stored index past a shrunken list reads as index 0', () => {
-  const storage = fakeStorage({ 'sixdegrees-highlight-cycle:2026-12-08': '8' });
-  const picked = pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', storage);
-  assert.equal(picked.index, 0);
-});
-
-test('a missing or broken storage degrades to index 0 without throwing', () => {
-  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', null).index, 0);
-  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', undefined).index, 0);
+test('a missing or broken storage still picks randomly without throwing', () => {
+  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', null, () => 0.99).index, 2);
   const broken = {
     getItem: () => { throw new Error('denied'); },
     setItem: () => { throw new Error('denied'); },
   };
-  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', broken).index, 0);
+  assert.equal(pickHighlightItem(HIGHLIGHT_LIST, '2026-12-08', broken, () => 0).index, 0);
 });
 
-test('resolveOpeningPick prefers the highlight cycle over the daily band', () => {
+test('resolveOpeningPick prefers the highlight list over the daily band', () => {
   const storage = fakeStorage();
   const picked = resolveOpeningPick({
     highlight: HIGHLIGHT_LIST,
     bandAName: 'Band Beta',
     date: '2026-12-08',
     storage,
+    random: () => 0,
   });
   assert.equal(picked.anchor, 'Band Alpha');
   assert.equal(picked.source, 'highlight');
   assert.deepEqual(picked.story, HIGHLIGHT_LIST[0]);
 });
 
-test('resolveOpeningPick advances the cycle across loads', () => {
+test('resolveOpeningPick never repeats the last shown across loads', () => {
   const storage = fakeStorage();
-  const first = resolveOpeningPick({ highlight: HIGHLIGHT_LIST, bandAName: 'Band Beta', date: '2026-12-08', storage });
-  const second = resolveOpeningPick({ highlight: HIGHLIGHT_LIST, bandAName: 'Band Beta', date: '2026-12-08', storage });
+  const first = resolveOpeningPick({ highlight: HIGHLIGHT_LIST, bandAName: 'Band Beta', date: '2026-12-08', storage, random: () => 0 });
+  const second = resolveOpeningPick({ highlight: HIGHLIGHT_LIST, bandAName: 'Band Beta', date: '2026-12-08', storage, random: () => 0 });
   assert.equal(first.anchor, 'Band Alpha');
-  assert.equal(second.anchor, 'Band Beta');
+  assert.notEqual(second.anchor, 'Band Alpha');
 });
 
 test('resolveOpeningPick falls back to the daily band when the list is empty', () => {

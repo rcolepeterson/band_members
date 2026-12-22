@@ -21,7 +21,7 @@ test('directions popover markup, copy, and persistence key exist', () => {
   assert.match(INDEX_HTML, /id="graph-howto-close"/);
   assert.match(INDEX_HTML, /Don't show this again/);
   assert.match(INDEX_HTML, /const KEY = 'sdr-graph-howto-seen'/);
-  assert.match(INDEX_HTML, /localStorage\.getItem\(KEY\)/);
+  assert.match(INDEX_HTML, /manual-only/, 'No how-to card on open (Aaron, 2026-12-21).');
   assert.match(INDEX_HTML, /localStorage\.setItem\(KEY, '1'\)/);
 });
 
