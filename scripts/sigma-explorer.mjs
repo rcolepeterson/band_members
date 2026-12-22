@@ -648,7 +648,7 @@ const EDGE_COLOR = 'rgba(150,170,190,0.22)';
 // browser counts as narrow, so post images lighten slightly too — Aaron sees
 // that at approval time.
 const MOBILE_WEIGHT_FACTOR = 0.65;
-const MOBILE_EDGE_COLOR = 'rgba(150,170,190,0.11)'; // graph-home-v1: lighter mobile threads (Aaron)
+const MOBILE_EDGE_COLOR = 'rgba(150,170,190,0.07)'; // graph-home-v1: lighter mobile threads (Aaron)
 const NARROW_VIEWPORT_PX = 720;
 const DIM_LABEL_COLOR = 'rgba(150,163,178,0.75)';
 // How much a selected node grows. Used both when drawing and when framing.
@@ -703,7 +703,7 @@ const FRAMED_RATIO = 1.5;
 const STAGE_CSS = `
 #${STAGE_ID}{position:absolute;inset:0;overflow:hidden}
 #${STAGE_ID}[hidden]{display:none}
-#${STAGE_ID} .sigma-canvas-host{position:absolute;inset:0}
+#${STAGE_ID} .sigma-canvas-host{position:absolute;inset:0;touch-action:none}
 /* Parallax starfield: the 2.5D depth cue that replaces literal 3D. Two
    static radial-gradient layers at different scales read as near and far
    stars; the camera-driven translate in updateParallax() separates them. */
@@ -991,7 +991,7 @@ body.rbft-thinking-snap .node-card.is-open{transition:none !important}
 #${STAGE_ID} .sigma-prompt form{
   display:flex;gap:6px;align-items:center;
   position:relative;
-  height:clamp(44px,5.4vw,58px);box-sizing:border-box;
+  height:clamp(52px,5.4vw,58px);box-sizing:border-box;
   margin:0;padding:0 4px;
   /* An input, so the border stays -- .5 cyan measures ~4.1:1 on this
      fill, over the 3:1 floor (the old .38 sat just under it). */
@@ -1008,7 +1008,7 @@ body.rbft-thinking-snap .node-card.is-open{transition:none !important}
    is position:relative above. */
 #${STAGE_ID} .sigma-suggest{
   position:absolute;top:calc(100% + 8px);left:8px;right:8px;z-index:30;
-  max-height:min(38vh,340px);overflow-y:auto;overscroll-behavior:contain;
+  max-height:min(38vh,340px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
   margin:0;padding:6px;box-sizing:border-box;
   background:rgba(10,14,20,0.97);border:1px solid rgba(143,232,246,0.38);
   border-radius:14px; corner-shape: squircle;box-shadow:0 12px 32px rgba(4,7,12,0.6)}
@@ -1019,7 +1019,7 @@ body.rbft-thinking-snap .node-card.is-open{transition:none !important}
    overflowing into each other (seen on Android 2026-09-27). */
 #${STAGE_ID} .sigma-suggest .sigma-suggest__item{
   display:block;width:100%;box-sizing:border-box;text-align:left;
-  margin:0;padding:10px 14px;border:0;border-radius:8px; corner-shape: squircle;background:none;cursor:pointer;
+  margin:0;padding:10px 14px;min-height:44px;border:0;border-radius:8px; corner-shape: squircle;background:none;cursor:pointer;
   color:#e8eef6;font:inherit;font-size:15px;line-height:1.3}
 #${STAGE_ID} .sigma-suggest .sigma-suggest__item:hover{background:rgba(143,232,246,0.10)}
 #${STAGE_ID} .sigma-suggest .sigma-suggest__item[aria-selected="true"]{background:rgba(143,232,246,0.16)}
@@ -1029,7 +1029,7 @@ body.rbft-thinking-snap .node-card.is-open{transition:none !important}
 /* The brand mark: a fixed 36px circle like the buttons, so the four zones
    share one rhythm. Decorative (aria-hidden in the template). */
 #${STAGE_ID} .sigma-brand-mark{display:inline-flex;align-items:center;justify-content:center;
-  flex:none;width:36px;height:36px;margin:0 0 0 4px;color:#e8eef6}
+  flex:none;width:44px;height:44px;margin:0;color:#e8eef6}
 /* min-height:0 is load-bearing, not decorative: the page's global form
    styling (input,select,textarea{...min-height:48px}) is written for
    stacked fields with a label above, and nothing else in this rule
@@ -1045,8 +1045,9 @@ body.rbft-thinking-snap .node-card.is-open{transition:none !important}
    and hiding it lost the tap-to-clear a phone keyboard doesn't
    otherwise offer. */
 #${STAGE_ID} .sigma-prompt input{
-  flex:1;min-width:0;height:100%;min-height:0;margin:0;
-  padding:0 28px 0 4px;border:0;background:none;box-shadow:none;
+  flex:1;min-width:0;width:auto;height:100%;min-height:44px;margin:0;
+  padding:0 28px 0 4px;border:0;border-radius:0;background:transparent;box-shadow:none;
+  -webkit-appearance:none;appearance:none;
   color:#e8eef6;
   /* Never below 16px: iOS Safari zooms the whole page when a focused input's
      text is smaller than that, which yanks the constellation off screen. */
@@ -1072,7 +1073,7 @@ body.rbft-thinking-snap .node-card.is-open{transition:none !important}
 #${STAGE_ID} .sigma-prompt button,
 #${STAGE_ID} .sigma-prompt .sigma-menu-toggle{
   display:inline-flex;align-items:center;justify-content:center;
-  height:36px;width:36px;padding:0;margin:0 4px 0 0;flex:none;
+  height:44px;width:44px;min-height:44px;padding:0;margin:0;flex:none;
   border:0;background:none;border-radius:50%;color:#c3d0de;cursor:pointer;
   transition:color 140ms ease,background 140ms ease}
 #${STAGE_ID} .sigma-prompt button:hover,
@@ -1285,35 +1286,64 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-mobile-badge[hidden]{display:none}
 #${STAGE_ID} .sigma-mobile-drawer{position:absolute;left:50%;transform:translateX(-50%);
   width:min(420px,94vw);z-index:16;bottom:calc(var(--mobile-bottom-nav-h,86px) + 10px);
-  display:flex;flex-direction:column;background:rgba(32,32,34,0.97);
-  border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:10px;
-  box-shadow:0 18px 44px rgba(0,0,0,0.55);max-height:min(72dvh,640px);overflow-y:auto}
-#${STAGE_ID}.sigma-kb-open .sigma-mobile-drawer{bottom:calc(var(--sigma-kb-inset,0px) + 10px);
+  display:flex;flex-direction:column;background:#202022;
+  border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:10px;box-sizing:border-box;
+  box-shadow:0 18px 44px rgba(0,0,0,0.55);max-height:min(72dvh,640px);overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
+#${STAGE_ID} .sigma-mobile-drawer::-webkit-scrollbar,#${STAGE_ID} .sigma-suggest::-webkit-scrollbar{display:none;width:0;height:0}
+/* No visible scrollbars anywhere (Aaron, 2026-12-21 DT screenshots):
+   cards still scroll by wheel/touch, the bar itself never shows, and
+   nothing inside a card may widen it into a horizontal scroll. */
+#${STAGE_ID} .sigma-mobile-drawer,#${STAGE_ID} .sigma-suggest,#${STAGE_ID} .sigma-actions,
+#${STAGE_ID} .sigma-power-card,#${STAGE_ID} .sigma-power-card__list,#${STAGE_ID} .sigma-filters{
+  scrollbar-width:none;-ms-overflow-style:none;overflow-x:hidden}
+#${STAGE_ID} .sigma-mobile-drawer::-webkit-scrollbar,#${STAGE_ID} .sigma-suggest::-webkit-scrollbar,
+#${STAGE_ID} .sigma-actions::-webkit-scrollbar,#${STAGE_ID} .sigma-power-card::-webkit-scrollbar,
+#${STAGE_ID} .sigma-power-card__list::-webkit-scrollbar,#${STAGE_ID} .sigma-filters::-webkit-scrollbar{
+  display:none;width:0;height:0}
+#${STAGE_ID} .sigma-mobile-drawer>*{min-width:0;max-width:100%;box-sizing:border-box}
+#${STAGE_ID} .sigma-search-counts{overflow-wrap:anywhere}
+#${STAGE_ID} .sigma-jump-label{flex-wrap:wrap;gap:4px}
+#${STAGE_ID} .sigma-mobile-drawer.sigma-can-scroll{
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent)}
+#${STAGE_ID} .sigma-search-slot,#${STAGE_ID} .sigma-search-slot .sigma-prompt{width:100%;box-sizing:border-box}
+#${STAGE_ID}.sigma-kb-open .sigma-mobile-drawer{bottom:max(calc(var(--sigma-kb-inset,0px) + 10px),calc(var(--mobile-bottom-nav-h,86px) + 10px));
   max-height:calc(100dvh - var(--sigma-kb-inset,0px) - 64px)}
 #${STAGE_ID} .sigma-mobile-drawer[hidden]{display:none}
-#${STAGE_ID} .sigma-mobile-drawer a,#${STAGE_ID} .sigma-mobile-drawer button{
+#${STAGE_ID} .sigma-mobile-drawer>a,#${STAGE_ID} .sigma-mobile-drawer>button{
   display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:0;
   padding:11px 12px;border:0;border-bottom:1px solid rgba(255,255,255,0.06);border-radius:0;
   background:none;color:#e8e8e8;font:inherit;font-size:15px;text-align:left;text-decoration:none;cursor:pointer;min-height:0}
-#${STAGE_ID} .sigma-mobile-drawer a:last-child,#${STAGE_ID} .sigma-mobile-drawer button:last-child{border-bottom:0}
+#${STAGE_ID} .sigma-mobile-drawer>a:last-child,#${STAGE_ID} .sigma-mobile-drawer>button:last-child{border-bottom:0}
 #${STAGE_ID} .sigma-mobile-drawer .sigma-mobile-drawer__hint{margin-left:auto;font-size:12px;color:#9c9c9c;text-align:right}
 #${STAGE_ID} .sigma-game-icon{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:#c9c9c9}
 #${STAGE_ID} .sigma-game-name{display:flex;flex-direction:column;gap:1px}
 #${STAGE_ID} .sigma-game-desc{font-size:12px;color:#9c9c9c}
+/* Game name glows gold on rollover -- name text only, icon and
+   description stay grey (desc carries its own colour above). */
+#${STAGE_ID} #sigma-mobile-games>a:hover .sigma-game-name,
+#${STAGE_ID} #sigma-mobile-games>a:focus-visible .sigma-game-name,
+#${STAGE_ID} #sigma-mobile-more>button:hover,#${STAGE_ID} #sigma-mobile-more>a:hover,
+#${STAGE_ID} #sigma-mobile-more>button:focus-visible,#${STAGE_ID} #sigma-mobile-more>a:focus-visible{
+  color:#ffc978;text-shadow:0 0 12px rgba(255,201,120,0.55)}
+#${STAGE_ID} #sigma-mobile-more>button:hover .sigma-game-desc,
+#${STAGE_ID} #sigma-mobile-more>button:hover .sigma-mobile-drawer__hint{color:#9c9c9c;text-shadow:none}
+#${STAGE_ID} .sigma-game-name{transition:color 140ms ease,text-shadow 140ms ease}
 #${STAGE_ID} .sigma-rawkle-tiles{display:flex;gap:2px}
 #${STAGE_ID} .sigma-rawkle-tiles span{width:15px;height:18px;display:flex;align-items:center;justify-content:center;
   background:#262628;border:1px solid rgba(255,255,255,0.14);color:#e8e8e8;font-size:12px;font-weight:600}
 #${STAGE_ID} .sigma-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:2px 12px 8px;color:#e8e8e8;font-size:15px}
-#${STAGE_ID} .sigma-drawer-close{width:auto !important;padding:2px 8px !important;border:0 !important;font-size:18px !important;color:#9c9c9c !important}
+#${STAGE_ID} .sigma-drawer-close{width:44px !important;height:44px;min-height:44px;padding:0 !important;border:0 !important;background:none;font-size:18px !important;color:#9c9c9c !important;display:flex;align-items:center;justify-content:center;cursor:pointer}
 #${STAGE_ID} .sigma-search-counts{padding:10px 12px 2px;font-size:12px;color:#9c9c9c;text-align:center}
 #${STAGE_ID} .sigma-jump{padding:8px 12px}
 #${STAGE_ID} .sigma-jump-label{font-size:12px;color:#9c9c9c;display:flex;justify-content:space-between;align-items:center}
 #${STAGE_ID} .sigma-jump-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-#${STAGE_ID} .sigma-jump-chips button{width:auto;padding:7px 12px;border:1px solid rgba(255,255,255,0.12) !important;border-radius:999px;font-size:13px}
-#${STAGE_ID} .sigma-jump-shuffle{width:auto !important;padding:2px 6px !important;border:0 !important;font-size:13px !important;color:#9c9c9c !important}
+#${STAGE_ID} .sigma-jump-chips button{width:auto;min-height:44px;padding:7px 14px;background:none;color:#e8e8e8;font:inherit;cursor:pointer;border:1px solid rgba(255,255,255,0.12) !important;border-radius:999px;font-size:13px}
+#${STAGE_ID} .sigma-jump-shuffle{width:auto !important;min-height:44px;padding:2px 10px !important;border:0 !important;background:none;font:inherit;font-size:13px !important;color:#9c9c9c !important;cursor:pointer}
 #${STAGE_ID} .sigma-search-expand{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;color:#9c9c9c}
 #${STAGE_ID} .sigma-mobile-expand{display:flex;gap:2px;background:rgba(255,255,255,0.05);border-radius:999px;padding:3px}
-#${STAGE_ID} .sigma-mobile-expand button{width:auto;border:0 !important;background:none;color:#9c9c9c;font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:0}
+#${STAGE_ID} .sigma-mobile-expand button{width:auto;min-width:44px;border:0 !important;background:none;color:#9c9c9c;font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:44px}
 #${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#f0a13c;color:#1a1206;font-weight:600}
 #${STAGE_ID} .sigma-profile-legal{padding:8px 12px 4px;font-size:12px;color:#8a8a8a;text-align:center}
 #${STAGE_ID} .sigma-profile-legal a{display:inline;width:auto;padding:0;border:0;font-size:12px;color:#8a8a8a}
@@ -1581,7 +1611,7 @@ function buildStage(doc, mount) {
     <nav class="sigma-mobile-nav" aria-label="Graph navigation">
       <div class="sigma-mobile-actions">
         <button type="button" class="sigma-mobile-act" data-mobile-act="search" aria-expanded="false" aria-controls="sigma-search-card" aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Search</button>
-        <button type="button" class="sigma-mobile-act" data-mobile-act="wander" aria-label="Saucer — your playlist"><span class="sigma-mobile-badge" hidden></span><svg width="24" height="21" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><ellipse cx="14" cy="15" rx="12" ry="4.4"/><path d="M8.5 12.5a5.5 4.4 0 0 1 11 0"/></svg>Saucer</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="wander" aria-label="Saucer — your playlist"><span class="sigma-mobile-badge" hidden></span><svg width="24" height="21" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M9 11.5a5 4.6 0 0 1 10 0"/><circle cx="14" cy="8.6" r="1" fill="currentColor" stroke="none"/><ellipse cx="14" cy="13.5" rx="12.5" ry="4"/><circle cx="7.5" cy="13.8" r=".9" fill="currentColor" stroke="none"/><circle cx="14" cy="15" r=".9" fill="currentColor" stroke="none"/><circle cx="20.5" cy="13.8" r=".9" fill="currentColor" stroke="none"/><path d="M9.5 19.5h.01M14 20.8h.01M18.5 19.5h.01" stroke-width="2.2"/></svg>Saucer</button>
         <button type="button" class="sigma-mobile-act" data-mobile-act="home" aria-label="Home — back to the graph"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/></svg>Home</button>
         <button type="button" class="sigma-mobile-act" data-mobile-act="games" aria-expanded="false" aria-controls="sigma-mobile-games" aria-label="Games"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="5.5"/><line x1="8" y1="10.5" x2="8" y2="15"/><line x1="5.8" y1="12.7" x2="10.2" y2="12.7"/><circle cx="16" cy="11.4" r=".7" fill="currentColor"/><circle cx="18.2" cy="14" r=".7" fill="currentColor"/></svg>Games</button>
         <button type="button" class="sigma-mobile-act" data-mobile-act="more" aria-expanded="false" aria-controls="sigma-mobile-more" aria-label="Profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.5" r="3"/><path d="M6 19c1.4-2.6 3.6-3.9 6-3.9s4.6 1.3 6 3.9"/></svg>Profile</button>
@@ -2522,8 +2552,8 @@ export function initSigmaExplorer({
     const w = state.isNarrowViewport ? MOBILE_WEIGHT_FACTOR : 1;
     if (!state.highlightEdges.size) {
       return isTouring
-        ? { ...attrs, color: 'rgba(125,142,160,0.28)', size: 0.6 * w }
-        : { ...attrs, color: state.isNarrowViewport ? MOBILE_EDGE_COLOR : EDGE_COLOR, size: 1 * w };
+        ? { ...attrs, color: state.isNarrowViewport ? 'rgba(125,142,160,0.16)' : 'rgba(125,142,160,0.28)', size: (state.isNarrowViewport ? 0.45 : 0.6) * w }
+        : { ...attrs, color: state.isNarrowViewport ? MOBILE_EDGE_COLOR : EDGE_COLOR, size: (state.isNarrowViewport ? 0.7 : 1) * w };
     }
     if (state.highlightEdges.has(edge)) {
       return { ...attrs, color: state.highlightColor, size: 2.2, zIndex: 1 };
@@ -4252,6 +4282,7 @@ export function initSigmaExplorer({
   const GRAB_RADIUS_MOUSE_PX = 10; // hover already expands nodes on desktop
   let dragState = null;
   let suppressNextClick = false;
+  const activePointers = new Set();
 
   function pointerToGraph(clientX, clientY) {
     try {
@@ -4335,12 +4366,17 @@ export function initSigmaExplorer({
   // Single-node drag: only the grabbed node moves. Neighbors stay put,
   // edges stretch to show the connections are still there.
 
-  function startDrag(nodeId, clientX, clientY) {
+  function startDrag(nodeId, clientX, clientY, pointerId) {
     const graphPos = pointerToGraph(clientX, clientY);
     if (!graphPos) return false;
 
     dragState = {
       nodeId,
+      pointerId,
+      origin: {
+        x: viewGraph.getNodeAttribute(nodeId, 'x'),
+        y: viewGraph.getNodeAttribute(nodeId, 'y'),
+      },
       startClient: { x: clientX, y: clientY },
       lastGraph: graphPos,
       dragged: false,
@@ -4395,6 +4431,27 @@ export function initSigmaExplorer({
     } catch (err) { /* ignore transient errors during drag */ }
   }
 
+  // Pinch guard (Aaron, 2026-12-21): first finger on a node starts a drag
+  // and disables the camera; a second finger is a pinch, not a drag --
+  // cancel the drag, put the node back, hand the camera to Sigma's pinch.
+  // Without this the node was dragged across a zooming/flipping view and
+  // the constellation collapsed into a line.
+  function cancelDragForPinch() {
+    if (!dragState) return;
+    if (dragState.longPressTimer) clearTimeout(dragState.longPressTimer);
+    try {
+      if (dragState.origin && dragState.origin.x != null) {
+        viewGraph.setNodeAttribute(dragState.nodeId, 'x', dragState.origin.x);
+        viewGraph.setNodeAttribute(dragState.nodeId, 'y', dragState.origin.y);
+      }
+      renderer.refresh();
+    } catch (err) {}
+    try { renderer.getCamera().enable(); } catch (err) {}
+    dragState = null;
+    suppressNextClick = true;
+    setTimeout(() => { suppressNextClick = false; }, 250);
+  }
+
   function endDrag() {
     if (!dragState) return;
     try { renderer.getCamera().enable(); } catch (err) {}
@@ -4434,6 +4491,8 @@ export function initSigmaExplorer({
 
   // Pointer events on the canvas host: unified mouse/touch handling.
   canvasHost.addEventListener('pointerdown', (e) => {
+    activePointers.add(e.pointerId);
+    if (activePointers.size > 1) { cancelDragForPinch(); return; }
     if (dragState) return; // already dragging
     // Only left button / touch contact.
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -4448,7 +4507,7 @@ export function initSigmaExplorer({
     });
     if (!nodeId) return; // pressed empty space: let it pan normally
 
-    if (startDrag(nodeId, e.clientX, e.clientY)) {
+    if (startDrag(nodeId, e.clientX, e.clientY, e.pointerId)) {
       // No preventDefault() here: it would block the compatibility mouse events
       // Sigma uses for clickNode detection, breaking tap-to-travel. Drag
       // prevention happens in pointermove once movement exceeds the threshold.
@@ -4457,18 +4516,21 @@ export function initSigmaExplorer({
   });
 
   canvasHost.addEventListener('pointermove', (e) => {
-    if (!dragState) return;
+    if (!dragState || activePointers.size > 1) return;
+    if (dragState.pointerId != null && e.pointerId !== dragState.pointerId) return;
     e.preventDefault();
     moveDrag(e.clientX, e.clientY);
   });
 
   canvasHost.addEventListener('pointerup', (e) => {
+    activePointers.delete(e.pointerId);
     if (!dragState) return;
     try { canvasHost.releasePointerCapture(e.pointerId); } catch (err) {}
     endDrag();
   });
 
-  canvasHost.addEventListener('pointercancel', () => {
+  canvasHost.addEventListener('pointercancel', (e) => {
+    activePointers.delete(e.pointerId);
     endDrag();
   });
 
@@ -5165,6 +5227,16 @@ export function initSigmaExplorer({
     if (moved !== false) openAnchorCardIfBand(target);
   }
 
+  // Fade-edge scroll affordance (no scrollbar): class on while the sheet
+  // has more below the cut; dropped at the bottom so it never lies.
+  function syncDrawerScrollFade(drawer) {
+    if (!drawer) return;
+    const more = drawer.scrollHeight - drawer.scrollTop - drawer.clientHeight > 4;
+    drawer.classList.toggle('sigma-can-scroll', more);
+  }
+  Object.values(mobileDrawers).forEach(drawer => {
+    if (drawer) drawer.addEventListener('scroll', () => syncDrawerScrollFade(drawer), { passive: true });
+  });
   function closeMobileDrawers() {
     Object.entries(mobileDrawers).forEach(([key, drawer]) => {
       if (drawer) drawer.hidden = true;
@@ -5179,6 +5251,9 @@ export function initSigmaExplorer({
     const open = drawer.hidden;
     closeMobileDrawers();
     drawer.hidden = !open;
+    if (open && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => syncDrawerScrollFade(drawer));
+    }
     const button = stage.querySelector(`[data-mobile-act="${key}"]`);
     if (button) button.setAttribute('aria-expanded', String(open));
   }
@@ -5298,16 +5373,56 @@ export function initSigmaExplorer({
   stage.querySelectorAll('[data-drawer-close]').forEach(btn =>
     btn.addEventListener('click', () => closeMobileDrawers()));
   const claimBtn = stage.querySelector('[data-profile-claim]');
-  if (claimBtn) claimBtn.addEventListener('click', () => {
+  if (claimBtn) claimBtn.addEventListener('click', event => {
+    // stopPropagation is load-bearing (same trap as the action pills):
+    // the page closes popovers on outside click, so a bubbling profile
+    // click shut Share/Feedback/Add in the tick it opened -- silent fail.
+    event.stopPropagation();
     closeMobileDrawers();
     const add = doc.querySelector('#add-band-btn');
     if (add) add.click(); else mobileSignIn();
+    setTimeout(() => {
+      const pop = doc.querySelector('#add-band-popover');
+      const auth = doc.querySelector('#auth-popover, .auth-popover');
+      if ((!pop || pop.hidden) && (!auth || auth.hidden)) {
+        mobileToast('Sign in first, then claim your node from Profile.');
+      }
+    }, 80);
   });
+  // Share/Feedback: never silent. Open the page popover; verify it
+  // actually showed; fall back to native share / clipboard with a toast.
+  async function shareGraphFallback() {
+    const url = win && win.location ? win.location.href : 'https://sixdegreesofrock.com/';
+    try {
+      if (win && win.navigator && win.navigator.share) {
+        await win.navigator.share({ title: 'Six Degrees of Rock', url });
+        mobileToast('Shared — thank you, R A W K');
+        return;
+      }
+      throw new Error('no native share');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // user cancelled: not a failure
+      try {
+        await win.navigator.clipboard.writeText(url);
+        mobileToast('Link copied — paste it anywhere.');
+      } catch (_) {
+        mobileToast(`Copy this link: ${url}`);
+      }
+    }
+  }
   stage.querySelectorAll('[data-profile-action]').forEach(btn =>
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', event => {
+      event.stopPropagation();
       closeMobileDrawers();
-      const target = stage.querySelector(`.sigma-action[data-key="${btn.dataset.profileAction}"]`);
+      const key = btn.dataset.profileAction;
+      const target = stage.querySelector(`.sigma-action[data-key="${key}"]`);
       if (target) target.click();
+      setTimeout(() => {
+        const pop = doc.querySelector(key === 'share' ? '#share-popover' : '#feedback-popover');
+        if (pop && !pop.hidden) return; // popover is the feedback
+        if (key === 'share') shareGraphFallback();
+        else mobileToast('Feedback form did not open — tap Send feedback again, or message @sixdegreesofrock.');
+      }, 80);
     }));
   const soundBtn = stage.querySelector('[data-profile-sound]');
   if (soundBtn) {
@@ -5323,6 +5438,7 @@ export function initSigmaExplorer({
       let on = true;
       try { on = win.localStorage.getItem('sdr-sound') !== 'off'; win.localStorage.setItem('sdr-sound', on ? 'off' : 'on'); } catch (_) {}
       applySound();
+      mobileToast(on ? 'Sound off.' : 'Sound on.');
     });
     applySound();
   }
@@ -5365,9 +5481,15 @@ export function initSigmaExplorer({
   // moves; the keyboard covers the bottom nav and bio instead of
   // bumping either up over the graph. Tapping the constellation
   // dismisses it (blur), so tap-through travel keeps working.
+  // kb-open means a REAL keyboard (visualViewport inset), never mere
+  // focus: on desktop, focusing the input used to add the class with a
+  // 0px inset, dropping the search card on top of the floater and sliding
+  // the floater away -- anchoring depended on where you clicked
+  // (Aaron, 2026-12-21). The card now anchors above the floater always.
+  let syncKeyboardInset = null;
   if (input) {
-    input.addEventListener('focus', () => stage.classList.add('sigma-kb-open'));
-    input.addEventListener('blur', () => stage.classList.remove('sigma-kb-open'));
+    input.addEventListener('focus', () => { if (syncKeyboardInset) syncKeyboardInset(); });
+    input.addEventListener('blur', () => { if (syncKeyboardInset) syncKeyboardInset(); });
   }
   canvasHost.addEventListener('pointerdown', () => {
     if (input && doc.activeElement === input) input.blur();
@@ -5378,13 +5500,11 @@ export function initSigmaExplorer({
     // the keyboard covers Jump-to/Expand. Publish the keyboard inset
     // as a CSS var; the kb-open drawer rule lifts + shrinks the card
     // into the visible strip and it scrolls internally.
-    const syncKeyboardInset = () => {
+    syncKeyboardInset = () => {
       const vv = win.visualViewport;
       const inset = Math.max(0, win.innerHeight - vv.height - vv.offsetTop);
       stage.style.setProperty('--sigma-kb-inset', `${Math.round(inset)}px`);
-      const kbOpen = inset > 120;
-      stage.classList.toggle('sigma-kb-open',
-        kbOpen || Boolean(input && doc.activeElement === input));
+      stage.classList.toggle('sigma-kb-open', inset > 120);
     };
     win.visualViewport.addEventListener('resize', syncKeyboardInset);
     win.visualViewport.addEventListener('scroll', syncKeyboardInset);

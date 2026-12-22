@@ -514,11 +514,13 @@ export function normalizeAnchorKey(value) {
 // PER-VISITOR, kept in localStorage — no per-load server write (a Blobs
 // counter per visit would race and write on every load).
 //
-// The cycle key carries the Pacific date from /api/game-daily, so the cycle
-// resets exactly when the day rolls: a first load on a new date starts at
-// index 0. The stored value is only ever a small integer; anything else
-// (missing key, garbage, a list that shrank below the stored index) reads
-// as "start at 0" rather than throwing.
+// The cycle key carries the Pacific date from /api/game-daily, so the
+// last-shown memory resets when the day rolls. The pick is RANDOM, avoiding
+// the last shown index (Aaron, 2026-12-21: the old deterministic cycle
+// started every fresh browser at index 0, so Nickelback greeted him six
+// times in one day -- and every first-time visitor too). The stored value
+// is only ever a small integer; anything else (missing key, garbage, a list
+// that shrank below the stored index) reads as "no last shown".
 
 export const HIGHLIGHT_CYCLE_KEY_PREFIX = 'sixdegrees-highlight-cycle:';
 
@@ -559,12 +561,12 @@ function writeStoredCycleIndex(storage, key, index) {
   }
 }
 
-// Advance the per-visitor cycle for today's highlight list and return the
-// story to open on, or null when the list is empty. `storage` defaults to
-// the browser's localStorage when available; tests pass a fake. A missing
-// or unusable storage degrades to index 0 on every load (still the right
-// band, just no rotation).
-export function pickHighlightItem(list, date, storage) {
+// Random pick from today's highlight list, never repeating the last shown
+// index when the list has more than one item. `storage` defaults to the
+// browser's localStorage when available; tests pass a fake storage and a
+// fake `random`. Missing/unusable storage still picks randomly -- it just
+// cannot remember the last shown across loads.
+export function pickHighlightItem(list, date, storage, random = Math.random) {
   const items = Array.isArray(list) ? list : [];
   if (!items.length) return null;
   const store = storage !== undefined
@@ -572,8 +574,18 @@ export function pickHighlightItem(list, date, storage) {
     : (typeof globalThis !== 'undefined' && globalThis.localStorage) || null;
   const key = highlightCycleKey(date);
   const lastIndex = readStoredCycleIndex(store, key);
-  const index = nextHighlightIndex({ length: items.length, lastIndex });
-  if (index < 0) return null;
+  const rand = typeof random === 'function' ? random : Math.random;
+  let index;
+  if (items.length === 1) {
+    index = 0;
+  } else if (Number.isInteger(lastIndex) && lastIndex >= 0 && lastIndex < items.length) {
+    // Uniform over every index except the last shown.
+    const roll = Math.floor(rand() * (items.length - 1));
+    index = roll >= lastIndex ? roll + 1 : roll;
+  } else {
+    index = Math.floor(rand() * items.length);
+  }
+  index = Math.min(Math.max(index, 0), items.length - 1);
   writeStoredCycleIndex(store, key, index);
   return { item: items[index], index };
 }
@@ -597,8 +609,8 @@ export function hasDeepLinkAnchor(search) {
 // band_a > null (the caller falls back to Aaron McRae). The returned story
 // is the highlight item driving the anchor, or null for daily/Aaron picks
 // (the article strip only shows for highlight-driven landings).
-export function resolveOpeningPick({ highlight, bandAName, date, storage } = {}) {
-  const picked = pickHighlightItem(highlight, date, storage);
+export function resolveOpeningPick({ highlight, bandAName, date, storage, random } = {}) {
+  const picked = pickHighlightItem(highlight, date, storage, random);
   if (picked) {
     return { anchor: picked.item.name, story: picked.item, source: 'highlight' };
   }
