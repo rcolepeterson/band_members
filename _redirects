@@ -5,6 +5,17 @@
 # by Netlify, so a shared /index.html?anchor=Mudhoney still lands on the right band.
 /index.html   /   301!
 
+# One door (Aaron, 2026-12-21): the root IS the graph.
+#
+# QR stickers and the bio link point at sixdegreesofrock.com, so / serves
+# the graph document directly (forced rewrite: URL stays /, query string
+# preserved, so /?band= / ?anchor= deep links land on the right node).
+# /graph/ keeps working for every existing link; the canonical tag in
+# graph/index.html points at / so crawlers consolidate on the root.
+# The old splash hub (root index.html) stays in the repo for rollback but
+# is shadowed by this rule.
+/             /graph/   200!
+
 # One canonical HOST for the graph.
 #
 # The custom domain is set as the primary domain in Netlify, and Netlify does
