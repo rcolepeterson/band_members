@@ -57,6 +57,14 @@ test('graph opens the requested panel on jump-back', () => {
 
 test('modals clear floater with sticky Play; genre chart+hint fit above it', () => {
   assert.match(FLOATER_CSS, /max-height: calc\(100dvh - var\(--sdr-floater-reserve\) - 32px\) !important/);
-  assert.match(FLOATER_CSS, /\.rules-play, \.overlay \.sheet \.btn\.gold \{\s+position: sticky; bottom: 0;/);
+  assert.match(FLOATER_CSS, /\.rules-play, \.overlay \.sheet \.btn\.gold \{\s+position: sticky; bottom: 10px;/);
+  assert.match(FLOATER_CSS, /scroll-padding-bottom: 84px/);
+  assert.match(FLOATER_CSS, /\.rules-sheet \.rules-play \{ background: rgba\(38,27,12,\.97\); \}/);
+  /* Cards How to play: one phone view, no scroll (Aaron 2026-12-22). */
+  assert.match(FLOATER_CSS, /\.rules-steps li \{ padding: 5px 0 !important; font-size: \.82rem !important;/);
+  /* Fantasy rules fit + scroll-page scrim (Aaron 2026-12-22). */
+  assert.match(FLOATER_CSS, /\.fantasy-rules \{ font-size: \.82rem !important;/);
+  assert.match(FLOATER_CSS, /body::after \{ content: ""; position: fixed;/);
+  assert.match(FLOATER_CSS, /\.rules-sheet \.rules-play, \.rules-card \.rules-play \{ position: static; \}/);
   assert.match(FLOATER_CSS, /\.chart-scroll, \.desc-rail \{\s+max-height: calc\(76dvh - var\(--sdr-floater-reserve\)\) !important; \}/);
 });
