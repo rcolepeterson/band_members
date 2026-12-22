@@ -95,17 +95,82 @@ export const FLOATER_CSS = `
   .feedback-card, .rules-card, .rules-sheet, .options-sheet, .inspect-sheet,
   .gameover-card, .game-modal-card, .overlay .sheet {
     max-height: calc(100dvh - var(--sdr-floater-reserve) - 32px) !important;
-    overflow-y: auto !important;
+    overflow-y: auto !important; scroll-padding-bottom: 84px;
     margin-bottom: var(--sdr-floater-reserve) !important; scrollbar-width: none; }
   .rules-play, .overlay .sheet .btn.gold {
-    position: sticky; bottom: 0; z-index: 2;
+    position: sticky; bottom: 10px; z-index: 2; margin-top: 12px;
     box-shadow: 0 -12px 24px rgba(0,0,0,.45); }
+  /* Cards Play is translucent gold — over scrolled rule text it read as an
+     overlap (Aaron screenshot 2026-12-22). Opaque when sticky. */
+  .rules-sheet .rules-play { background: rgba(38,27,12,.97); }
+  /* Cards How to play fits one phone view, no scroll (Aaron 2026-12-22:
+     "room to remove scroll") — tighten type/spacing on small screens so
+     rule 06, Play, and Don't-show all sit clean above the floater. */
+  @media (max-width: 640px) {
+    .rules-sheet { padding: 16px 18px 14px !important; }
+    .rules-sheet h3 { font-size: 1.3rem !important; margin-bottom: 2px !important; }
+    .rules-sheet > p { margin-bottom: 8px !important; font-size: .85rem !important; }
+    .rules-steps { margin-bottom: 10px !important; }
+    .rules-steps li { padding: 5px 0 !important; font-size: .82rem !important;
+      line-height: 1.35 !important; }
+    .rules-sheet .rules-play { padding: 9px 22px !important; margin-top: 0; }
+    .rules-noshow { margin-top: 8px !important; } }
+  @media (max-width: 640px) and (max-height: 700px) {
+    .rules-sheet { padding: 12px 16px 10px !important; }
+    .rules-sheet h3 { font-size: 1.15rem !important; }
+    .rules-sheet > p { margin-bottom: 4px !important; font-size: .8rem !important; }
+    .rules-steps { margin-bottom: 6px !important; }
+    .rules-steps li { padding: 3px 0 !important; font-size: .78rem !important;
+      line-height: 1.28 !important; }
+    .rules-sheet .rules-play { padding: 7px 22px !important; }
+    .rules-noshow { margin-top: 5px !important; } }
   /* Genre Graph: chart + Mag/hint bar fit above the floater on landing. */
   .chart-scroll, .desc-rail {
     max-height: calc(76dvh - var(--sdr-floater-reserve)) !important; }
   @media (max-width: 720px) {
     .chart-scroll, .desc-rail {
       max-height: calc(74dvh - var(--sdr-floater-reserve)) !important; } }
+  /* Scroll pages (Hinge/Genre/long): text scrolling under/around the pill
+     collided with it (Aaron Hinge screenshot 2026-12-22). Opaque fade scrim
+     across the reserve zone, under the floater, so content ends cleanly. */
+  body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0;
+    height: calc(var(--sdr-floater-reserve) + 18px); z-index: 9988;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(4,7,11,0), rgba(4,7,11,.94) 38%, rgba(4,7,11,.98)); }
+  /* Fantasy How scoring works: one view, checkbox readable above Play
+     (Aaron 2026-12-22 — sticky Play overlapped Don't-show). */
+  @media (max-width: 640px) {
+    .feedback-card.rules-card { padding: 16px 18px 14px !important; }
+    .rules-card .feedback-title { font-size: 1.05rem !important; margin-bottom: 6px !important; }
+    .fantasy-rules { font-size: .82rem !important; line-height: 1.38 !important; }
+    .fantasy-rules p { margin-bottom: 6px !important; }
+    .rules-dontshow { margin: 8px 0 !important; }
+    .rules-card .rules-play { min-height: 44px !important; margin-top: 0; } }
+  @media (max-width: 640px) and (max-height: 700px) {
+    .feedback-card.rules-card { padding: 12px 16px 10px !important; }
+    .fantasy-rules { font-size: .78rem !important; line-height: 1.3 !important; }
+    .fantasy-rules p { margin-bottom: 4px !important; }
+    .rules-dontshow { margin: 5px 0 !important; }
+    .rules-card .rules-play { min-height: 40px !important; } }
+  /* Cards/Fantasy rules fit one view now — Play sits in flow below the
+     last rule/checkbox, no sticky pull-up overlap. */
+  @media (max-width: 640px) {
+    .rules-sheet .rules-play, .rules-card .rules-play { position: static; } }
+  /* Rawkle help sheet: tighten so it fits short phones too. */
+  @media (max-width: 640px) {
+    .overlay .sheet { padding: 16px 18px 14px !important; }
+    .overlay .sheet h2 { font-size: 19px !important; }
+    .overlay .sheet p { font-size: 13px !important; line-height: 1.38 !important;
+      margin-top: 6px !important; }
+    .overlay .sheet .ex { margin: 7px 0 0 !important; }
+    .overlay .sheet .ex .t { width: 22px !important; height: 22px !important; }
+    .overlay .sheet .dontshow { margin: 9px 0 8px !important; }
+    .overlay .sheet .play-btn { padding: 10px !important; }
+    .overlay .sheet .links { margin-top: 8px !important; } }
+  @media (max-width: 640px) and (max-height: 700px) {
+    .overlay .sheet p { font-size: 12px !important; line-height: 1.3 !important;
+      margin-top: 4px !important; }
+    .overlay .sheet .ex-note { font-size: 11px !important; } }
   .sdr-floater-legal { font-size: 11.5px; color: #8b8b91; padding: 10px 12px 4px; }
   .sdr-floater-legal a { color: #a7a7ad; text-decoration: none; }
 `;
