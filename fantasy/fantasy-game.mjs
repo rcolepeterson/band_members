@@ -1,17 +1,16 @@
-// Fantasy Band Game — v1 solo draft and score.
-// Client for /fantasy/ on sixdegreesofrock.com. Follows the Daily page's
-// house patterns: same arena look, same bmft-user bearer token, same
+// Fantasy Band Game — overhaul v1 (Aaron, 2026-12-22): the approved
+// sandbox design and rules on the live page. Land on the game, mini
+// pool cards filtered to the slot being filled, tap opens the big
+// gold-framed card, midnight sky. Same bmft-user bearer token, same
 // copy-first-then-share, same /?signin=game sign-in handoff.
 //
-// SCORING (spec v1, Gold line locked 69 on 2026-11-07; sim-verified):
-//   provisional = sum(V) + connection bonus
-//   connection bonus = +4 per pair sharing at least one band, capped +16
-//   final (at settle) = sum(V) + bonus + sum over each pick of
-//     V_i * (1 / (1 + 0.5 * share_i) - 1), share_i = fraction of the day's
-//     drafters who picked them. Win iff final > 69 (strictly greater).
-//   NOTE: "or a link within a few degrees" in the spec is NOT implemented
-//   in v1 — the sim and the verified prototype both use shared-band only.
-//   Tiebreakers: connection bonus first, then earliest submission.
+// RULES: projected = final = sum(V) + connection bonus (+4 per pair
+// sharing at least one band, capped +16). Win iff final > 69.
+// EXCLUSIVITY: a member in any submitted lineup today is off the board
+// for everyone else today (greyed, sunk, unaddable; server-enforced).
+// Crowd-split is retired. No lineup is ever revealed: today's board
+// rows say Submitted, scores show after settle.
+// (design-border-cleanup-v1 games: borders only for state/inputs.)
 // FIREWALL: this page only READS pool data. Fantasy value, price and
 //   results never feed back into graph weight, ordering or node size.
 //
@@ -25,7 +24,6 @@ export const GOLD_LINE = 69;
 export const SALARY_CAP = 100;
 export const CONNECTION_PER_PAIR = 4;
 export const CONNECTION_CAP = 16;
-export const CROWD_HALF = 0.5;
 export const WINS_GOLD = 10;
 export const WINS_PLATINUM = 25;
 export const SLOTS = ['V', 'G', 'B', 'D', 'W'];
@@ -60,8 +58,8 @@ export function connectionBonus(pairs) {
   return Math.min(CONNECTION_PER_PAIR * pairs.length, CONNECTION_CAP);
 }
 
-// Provisional score at submit: sum(V) + connection bonus. Crowd-split is
-// NOT in the provisional score; it applies at settle.
+// Projected score: sum(V) + connection bonus. This is also the final
+// score at settle — crowd-split retired 2026-12-22.
 export function provisionalScore(picks) {
   const pairs = connectionPairs(picks);
   const bonus = connectionBonus(pairs);
@@ -69,26 +67,11 @@ export function provisionalScore(picks) {
   return { value: round2(value), connectionBonus: bonus, pairs, total: round2(value + bonus) };
 }
 
-// Final score at settle. shares: { member_id: share } with share in [0, 1].
-// Missing share = 0 (nobody else picked them). Returns the per-player
-// crowd-split breakdown so the settle display can show it.
-export function finalScore(picks, shares) {
+// Final score at settle: career value + connection bonus, exactly the
+// projected score. No crowd-split, no shares.
+export function finalScore(picks) {
   const prov = provisionalScore(picks);
-  const perPlayer = picks.map((p) => {
-    const share = clamp01((shares || {})[p.member_id] ?? 0);
-    const adjusted = (p.V || 0) / (1 + CROWD_HALF * share);
-    return {
-      member_id: p.member_id,
-      name: p.name,
-      V: p.V,
-      share,
-      adjustedV: round2(adjusted),
-      crowdDelta: round2(adjusted - (p.V || 0)),
-    };
-  });
-  const crowdDelta = round2(perPlayer.reduce((s, p) => s + p.crowdDelta, 0));
-  const final = round2(prov.value + prov.connectionBonus + crowdDelta);
-  return { ...prov, perPlayer, crowdDelta, final, win: final > GOLD_LINE };
+  return { ...prov, final: prov.total, win: prov.total > GOLD_LINE };
 }
 
 export function isWin(final) {
@@ -144,12 +127,15 @@ export function canSubmit(slots, poolById) {
   return validateDraft(slots, poolById).ok;
 }
 
-// Leaderboard order: final score desc, connection bonus desc, earliest
-// submission first. submittedAt is an ISO string (or epoch ms); ties on
-// all three keep input order (stable sort).
+// Leaderboard order: settled entries by final score desc, connection
+// bonus desc, earliest submission; unsettled (Submitted, score null)
+// below them by submission time — never ranked by a hidden score.
 export function sortLeaderboard(entries) {
   return [...entries].sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
+    const aSettled = a.score != null;
+    const bSettled = b.score != null;
+    if (aSettled !== bSettled) return aSettled ? -1 : 1;
+    if (aSettled && b.score !== a.score) return b.score - a.score;
     if ((b.connectionBonus || 0) !== (a.connectionBonus || 0)) return (b.connectionBonus || 0) - (a.connectionBonus || 0);
     const ta = Date.parse(a.submittedAt || 0) || 0;
     const tb = Date.parse(b.submittedAt || 0) || 0;
@@ -218,14 +204,37 @@ export function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
-function clamp01(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return 0;
-  return Math.min(1, Math.max(0, v));
-}
-
 function titleCase(s) {
   return s.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+// Monogram for the mini / opened cards ("LS" for Layne Staley).
+export function initials(name) {
+  const parts = String(name || '').replace(/^St\.\s*/, '').split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+// Pool sort orders from the sandbox toolbar. Default: best value.
+export function sortPool(list, sort) {
+  const by = {
+    value: (a, b) => (b.V / b.price0) - (a.V / a.price0) || a.name.localeCompare(b.name),
+    pts: (a, b) => b.V - a.V || a.price0 - b.price0 || a.name.localeCompare(b.name),
+    priceAsc: (a, b) => a.price0 - b.price0 || a.name.localeCompare(b.name),
+    priceDesc: (a, b) => b.price0 - a.price0 || a.name.localeCompare(b.name),
+    name: (a, b) => a.name.localeCompare(b.name),
+  };
+  return [...list].sort(by[sort] || by.value);
+}
+
+// Available first, your own picks next, already-picked sunk last —
+// sort order kept inside each group (sandbox rule).
+export function sinkTaken(list, pickedIds, takenIds) {
+  const rank = (p) => (pickedIds.has(p.member_id) ? 1 : takenIds.has(p.member_id) ? 2 : 0);
+  return list
+    .map((p, i) => ({ p, i, r: rank(p) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.p);
 }
 
 // --- share text (Daily's copy-first-then-share pattern) -------------------
@@ -298,29 +307,31 @@ async function initFantasyPage() {
     byId: {},
     slots: { V: null, G: null, B: null, D: null, W: null },
     activeSlot: 'V',
-    filter: 'ALL',
     query: '',
-    expandedId: null, // one pool card expanded at a time (tap-to-open)
+    sort: 'value',
+    taken: new Set(), // member ids already picked today (signed-in surface)
     submitted: null, // server lineup once submitted / loaded
     todayData: null,
-    backendDown: false,
   };
   const $ = (id) => document.getElementById(id);
   const els = {
     date: $('fantasy-date'), player: $('arena-player'), signinNote: $('fantasy-signin-note'),
-    capFill: $('cap-fill'), capText: $('cap-text'), provValue: $('prov-value'),
-    provBonus: $('prov-bonus'), provTotal: $('prov-total'), pairs: $('fantasy-pairs'),
-    submit: $('fantasy-submit'), status: $('fantasy-status'), slots: $('fantasy-slots'),
-    pool: $('fantasy-pool'), filterRow: $('fantasy-filters'), search: $('fantasy-search'),
+    capFill: $('cap-fill'), capText: $('cap-text'), capSub: $('cap-sub'),
+    provTotal: $('prov-total'), scoreFill: $('score-fill'), scoreSub: $('score-sub'),
+    pairs: $('fantasy-pairs'), submit: $('fantasy-submit'), submitNote: $('submit-note'),
+    status: $('fantasy-status'), slots: $('fantasy-slots'),
+    pool: $('fantasy-pool'), poolFor: $('pool-for'), poolCount: $('pool-count'),
+    search: $('fantasy-search'), sort: $('fantasy-sort'),
     result: $('fantasy-result'), card: $('fantasy-card'), shareBtn: $('fantasy-share'),
     copyBtn: $('fantasy-copy'), boardDaily: $('board-daily'), boardWeekly: $('board-weekly'),
     boardTabs: document.querySelectorAll('[data-board-scope]'),
-    career: $('fantasy-career'), yesterday: $('fantasy-yesterday'),
+    career: $('fantasy-career'),
     pastGames: $('fantasy-past-games'), pastList: $('past-games-list'),
     pastEmpty: $('past-games-empty'),
+    cardPopover: $('card-popover'), cardTitle: $('card-title'), cardDetail: $('card-detail'),
   };
+  const locked = () => !!state.submitted;
 
-  // Header player chip + sign-in note, Daily's pattern.
   if (isSignedIn()) {
     const handle = myHandle();
     if (handle && els.player) {
@@ -335,8 +346,6 @@ async function initFantasyPage() {
   }
   if (els.date) els.date.textContent = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-  // Load the pool. pool.json ships with the page, so drafting works even
-  // if every API endpoint is down.
   try {
     const res = await fetch('./pool.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`pool.json HTTP ${res.status}`);
@@ -348,58 +357,82 @@ async function initFantasyPage() {
   }
   state.byId = Object.fromEntries(state.pool.map((p) => [p.member_id, p]));
 
-  // Restore today's local draft (signed-out drafting, and the draft a
-  // player was building before signing in).
   try {
     const saved = JSON.parse(localStorage.getItem('sdr-fantasy-draft') || 'null');
     if (saved && saved.date === today && saved.slots) {
       const clean = { V: null, G: null, B: null, D: null, W: null };
       for (const s of SLOTS) if (saved.slots[s] && state.byId[saved.slots[s]]) clean[s] = saved.slots[s];
       state.slots = clean;
+      const firstEmpty = SLOTS.find((s) => !clean[s]);
+      if (firstEmpty) state.activeSlot = firstEmpty;
     }
   } catch {}
 
   renderAll();
 
-  // Today's server state (lineup, settle, leaderboard, career). Any
-  // failure here is a degraded state, never a crash: the page keeps
-  // working as a local draft board.
-  loadToday().catch(() => { state.backendDown = true; renderBoardsUnavailable(); });
+  // Signed-in: today's state (lineup, taken members, career, history).
+  // Signed-out: draft locally, public boards only — taken-greying and
+  // history are signed-in surfaces, and guests never see an error.
+  if (isSignedIn()) {
+    loadToday().catch(() => { renderBoardsUnavailable(); loadPublicBoards().catch(() => {}); });
+  } else {
+    loadPublicBoards().catch(() => renderBoardsUnavailable());
+  }
 
   async function loadToday() {
-    const headers = {};
-    const token = authToken();
-    if (token) headers.authorization = `Bearer ${token}`;
-    const res = await fetch('/api/fantasy-play', { headers });
+    const res = await fetch('/api/fantasy-play', {
+      headers: { authorization: `Bearer ${authToken()}` },
+    });
     if (!res.ok) throw new Error(`fantasy-play HTTP ${res.status}`);
     const data = await res.json();
     state.todayData = data;
+    if (Array.isArray(data.takenMemberIds)) state.taken = new Set(data.takenMemberIds);
     if (data.lineup) {
       state.submitted = data;
-      // GET returns the public lineup object {play_date, slots, picks,
-      // ...}; the in-session submit path stores the bare slots map.
-      // Accept both shapes — spreading the public object used to put
-      // play_date/slots/picks keys into state.slots, so a reloaded
-      // submitted band never restored into the slots row.
       const slotsMap = data.lineup.slots || data.lineup;
       state.slots = { V: null, G: null, B: null, D: null, W: null, ...slotsMap };
+    } else {
+      clearTakenPicks();
     }
     renderResult();
     renderCareer();
     renderHistory(data.history);
     renderBoards(normalizeLeaderboard(data.leaderboard));
-    // The slots row, scores, and submit button rendered before this
-    // fetch; re-render them now the server lineup is in state, or a
-    // reloaded submitted band would leave the slots row empty.
     renderAll();
     loadWeekly().catch(() => {});
   }
 
+  // A local draft built before someone else took a pick: reopen those
+  // slots and say so, instead of failing at submit.
+  function clearTakenPicks() {
+    const cleared = [];
+    for (const s of SLOTS) {
+      const id = state.slots[s];
+      if (id && state.taken.has(id)) {
+        cleared.push(state.byId[id] ? state.byId[id].name : 'A pick');
+        state.slots[s] = null;
+      }
+    }
+    if (cleared.length) {
+      const firstEmpty = SLOTS.find((s) => !state.slots[s]);
+      if (firstEmpty) state.activeSlot = firstEmpty;
+      saveDraft();
+      if (els.status) els.status.textContent = `${cleared.join(', ')} came off the board — already picked today. Slot reopened.`;
+    }
+    return cleared;
+  }
+
+  async function loadPublicBoards() {
+    const [daily, weekly] = await Promise.all([
+      fetch(`/api/fantasy-leaderboard?scope=daily&date=${today}`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`/api/fantasy-leaderboard?scope=weekly&date=${today}`).then((r) => (r.ok ? r.json() : null)),
+    ]);
+    if (daily) renderBoards(normalizeLeaderboard(daily.entries || daily));
+    if (weekly) renderBoards(normalizeLeaderboard(weekly.entries || weekly), 'weekly');
+  }
+
   async function loadWeekly() {
-    const headers = {};
-    const token = authToken();
-    if (token) headers.authorization = `Bearer ${token}`;
-    const res = await fetch(`/api/fantasy-leaderboard?scope=weekly&date=${today}`, { headers });
+    const res = await fetch(`/api/fantasy-leaderboard?scope=weekly&date=${today}`);
     if (!res.ok) return;
     const data = await res.json();
     renderBoards(normalizeLeaderboard(data.leaderboard || data.entries || data), 'weekly');
@@ -411,6 +444,21 @@ async function initFantasyPage() {
 
   function pickedPlayers() {
     return SLOTS.map((s) => state.slots[s]).filter(Boolean).map((id) => state.byId[id]).filter(Boolean);
+  }
+  function pickedIds() {
+    return new Set(Object.values(state.slots).filter(Boolean));
+  }
+  function slotOf(memberId) {
+    return SLOTS.find((s) => state.slots[s] === memberId) || null;
+  }
+  function isTaken(p) {
+    return state.taken.has(p.member_id) && !pickedIds().has(p.member_id);
+  }
+  // Cap room for the active slot, counting a swap of its current pick.
+  function remainingForActive() {
+    const current = state.slots[state.activeSlot];
+    const spent = capTotal(pickedPlayers()) - (current ? state.byId[current].price0 : 0);
+    return SALARY_CAP - spent;
   }
 
   function renderAll() {
@@ -428,170 +476,317 @@ async function initFantasyPage() {
       const player = id ? state.byId[id] : null;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `fantasy-slot${state.activeSlot === s ? ' is-active' : ''}${player ? ' is-filled' : ''}`;
+      btn.className = `fantasy-slot${state.activeSlot === s && !locked() ? ' is-active' : ''}${player ? ' is-filled' : ''}`;
       btn.setAttribute('aria-pressed', state.activeSlot === s ? 'true' : 'false');
+      btn.setAttribute('aria-label', `${SLOT_LABELS[s]}${player ? `: ${player.name}` : ': empty, tap to fill'}`);
       const label = document.createElement('span');
       label.className = 'fantasy-slot-label';
-      label.textContent = SLOT_LABELS[s];
-      const name = document.createElement('span');
-      name.className = 'fantasy-slot-name';
-      name.textContent = player ? player.name : 'Tap a player below';
-      const meta = document.createElement('span');
-      meta.className = 'fantasy-slot-meta';
-      meta.textContent = player ? `${playsLine(player)} · $${player.price0}` : (s === 'W' ? 'Any musician in the pool' : `Any ${SLOT_LABELS[s].toLowerCase()} in the pool`);
-      btn.append(label, name, meta);
-      btn.addEventListener('click', () => {
-        if (player && state.activeSlot === s) {
-          state.slots = removePick(state.slots, s);
-          saveDraft(); renderAll();
+      label.textContent = s === 'W' ? 'Wild' : SLOT_LABELS[s];
+      btn.appendChild(label);
+      if (!player) {
+        const empty = document.createElement('span');
+        empty.className = 'fantasy-slot-empty';
+        const plus = document.createElement('span');
+        plus.className = 'plus';
+        plus.textContent = '+';
+        empty.append(plus, 'Tap to pick');
+        btn.appendChild(empty);
+      } else {
+        const name = document.createElement('span');
+        name.className = 'fantasy-slot-name';
+        name.textContent = player.name;
+        const meta = document.createElement('span');
+        meta.className = 'fantasy-slot-meta';
+        const price = document.createElement('b');
+        price.textContent = `$${player.price0}`;
+        meta.append(price, ` · ${player.V}pts`);
+        btn.append(name, meta);
+        if (!locked()) {
+          const remove = document.createElement('span');
+          remove.className = 'fantasy-slot-remove';
+          remove.dataset.remove = s;
+          remove.setAttribute('role', 'button');
+          remove.setAttribute('aria-label', `Remove ${player.name}`);
+          remove.textContent = '×';
+          btn.appendChild(remove);
+        }
+      }
+      btn.addEventListener('click', (e) => {
+        const rm = e.target.closest ? e.target.closest('[data-remove]') : null;
+        if (rm) { removePick(s); return; }
+        if (locked()) {
+          if (els.status) els.status.textContent = 'Band submitted — locked for the day.';
           return;
         }
         state.activeSlot = s;
-        state.filter = s === 'W' ? 'ALL' : s;
         renderAll();
-        if (els.search) els.search.focus({ preventScroll: true });
       });
       els.slots.appendChild(btn);
     }
   }
 
+  function removePick(slot) {
+    if (locked()) return;
+    state.slots = removePickPure(state.slots, slot);
+    state.activeSlot = slot;
+    saveDraft();
+    renderAll();
+  }
+  // Alias so the pure export and the wiring helper don't collide.
+  function removePickPure(slots, slot) { return { ...slots, [slot]: null }; }
+
+  // Pool filtered to the slot being filled; wild card shows everybody.
   function visiblePool() {
     const q = state.query.trim().toLowerCase();
-    return state.pool.filter((p) => {
-      if (state.filter !== 'ALL') {
-        if (state.filter === 'W') { /* wild card shows the whole pool */ }
-        else if (!canFillSlot(p, state.filter)) return false;
-      }
+    const list = state.pool.filter((p) => {
+      if (!canFillSlot(p, state.activeSlot)) return false;
       if (q && !(p.name.toLowerCase().includes(q) || (p.all_bands || []).some((b) => b.toLowerCase().includes(q)))) return false;
       return true;
-    }).sort((a, b) => b.price0 - a.price0 || a.name.localeCompare(b.name));
+    });
+    return sinkTaken(sortPool(list, state.sort), pickedIds(), state.taken);
   }
 
-  // Pool cards are compact faces (name + instrument + cost); tapping a
-  // card expands it in place to the full detail (bands, plays line,
-  // value, draft action), like the card game's tap-to-open. One card
-  // open at a time; the open card survives re-renders via state.
   function renderPool() {
     if (!els.pool) return;
-    if (els.filterRow) {
-      els.filterRow.querySelectorAll('[data-filter]').forEach((b) => {
-        b.classList.toggle('is-active', b.dataset.filter === state.filter);
-        b.setAttribute('aria-pressed', b.dataset.filter === state.filter ? 'true' : 'false');
-      });
+    if (els.poolFor) els.poolFor.textContent = `· ${SLOT_LABELS[state.activeSlot]}`;
+    const list = visiblePool();
+    const picked = pickedIds();
+    const takenCount = list.filter((p) => isTaken(p)).length;
+    const availCount = list.filter((p) => !isTaken(p) && !picked.has(p.member_id)).length;
+    const remaining = remainingForActive();
+    const anyAffordable = list.some((p) => !isTaken(p) && !picked.has(p.member_id) && p.price0 <= remaining);
+    if (els.poolCount) {
+      els.poolCount.textContent = `${availCount} available`
+        + (takenCount ? ` · ${takenCount} already picked` : '')
+        + (state.activeSlot === 'W' ? ' — wild card takes anyone' : '')
+        + (!locked() && !state.slots[state.activeSlot] && availCount && !anyAffordable
+          ? ` · nobody fits the remaining $${remaining} — swap a pick cheaper`
+          : '');
     }
     els.pool.innerHTML = '';
-    const list = visiblePool();
     if (!list.length) {
       const empty = document.createElement('p');
       empty.className = 'fantasy-empty';
-      empty.textContent = 'No players match that search.';
+      empty.textContent = 'Nobody matches that search in this slot. Clear it and the pool comes back.';
       els.pool.appendChild(empty);
       return;
     }
-    const pickedIds = new Set(Object.values(state.slots).filter(Boolean));
     for (const p of list) {
-      const expanded = state.expandedId === p.member_id;
-      const card = document.createElement('article');
-      card.className = `fantasy-card-player${pickedIds.has(p.member_id) ? ' is-picked' : ''}${expanded ? ' is-expanded' : ''}`;
-      card.tabIndex = 0;
-      card.setAttribute('role', 'button');
-      card.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      card.setAttribute('aria-label', `${p.name}, ${playsLine(p)}, $${p.price0}${expanded ? ', expanded' : ''}`);
-      // Face: name + instrument + cost only.
-      const face = document.createElement('div');
-      face.className = 'fantasy-card-face';
-      const name = document.createElement('h3');
+      const inBand = picked.has(p.member_id);
+      const taken = isTaken(p);
+      const afford = p.price0 <= remaining;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `fantasy-card-player${inBand ? ' is-picked' : ''}${taken ? ' is-taken' : ''}${!afford && !inBand && !taken ? ' is-unaffordable' : ''}`;
+      card.setAttribute('aria-label', `${p.name}, ${(p.all_bands || []).slice(0, 2).join(', ')}, $${p.price0}, ${p.V} points${taken ? '. Already picked, unavailable.' : inBand ? '. In your band.' : '. Tap to open.'}`);
+      const mono = document.createElement('span');
+      mono.className = 'card-mono';
+      mono.setAttribute('aria-hidden', 'true');
+      mono.textContent = initials(p.name);
+      const name = document.createElement('span');
       name.className = 'fantasy-card-name';
       name.textContent = p.name;
-      const plays = document.createElement('p');
-      plays.className = 'fantasy-card-plays';
-      plays.textContent = playsLine(p);
+      const band = document.createElement('span');
+      band.className = 'fantasy-card-band';
+      const bands = p.all_bands || [];
+      band.textContent = bands.length ? bands[0] + (bands.length > 1 ? ` +${bands.length - 1}` : '') : playsLine(p);
+      card.append(mono, name, band);
+      const tagText = inBand ? 'In your band' : taken ? 'Picked' : !afford ? 'Over cap' : '';
+      if (tagText) {
+        const tag = document.createElement('span');
+        tag.className = 'card-tag';
+        tag.textContent = tagText;
+        card.appendChild(tag);
+      }
+      const foot = document.createElement('span');
+      foot.className = 'card-foot';
       const price = document.createElement('span');
       price.className = 'fantasy-card-price';
       price.textContent = `$${p.price0}`;
-      face.append(name, plays, price);
-      // Detail: bands, value, draft action — hidden until tapped open.
-      const detail = document.createElement('div');
-      detail.className = 'fantasy-card-detail';
-      detail.hidden = !expanded;
-      const bands = document.createElement('p');
-      bands.className = 'fantasy-card-bands';
-      bands.textContent = displayBands(p).join(' · ');
-      const foot = document.createElement('div');
-      foot.className = 'fantasy-card-foot';
-      const value = document.createElement('span');
-      value.className = 'fantasy-card-value';
-      value.textContent = `Value ${p.V}`;
-      const draftBtn = document.createElement('button');
-      draftBtn.type = 'button';
-      draftBtn.className = 'fantasy-draft-btn';
-      const alreadyIn = pickedIds.has(p.member_id);
-      draftBtn.textContent = alreadyIn ? 'In your band' : `Draft to ${SLOT_LABELS[state.activeSlot]}`;
-      draftBtn.disabled = alreadyIn || !canFillSlot(p, state.activeSlot);
-      if (!alreadyIn && !canFillSlot(p, state.activeSlot)) {
-        draftBtn.title = `${p.name} cannot play ${SLOT_LABELS[state.activeSlot]}.`;
-      }
-      draftBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        draftPlayer(p);
-      });
-      foot.append(value, draftBtn);
-      detail.append(bands, foot);
-      card.append(face, detail);
-      const toggle = () => {
-        state.expandedId = expanded ? null : p.member_id;
-        renderPool();
-      };
-      card.addEventListener('click', toggle);
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
-      });
+      const pts = document.createElement('span');
+      pts.className = 'card-pts';
+      pts.textContent = `${p.V} pts`;
+      foot.append(price, pts);
+      card.appendChild(foot);
+      card.addEventListener('click', () => openCard(p));
       els.pool.appendChild(card);
     }
   }
 
+  function connectionNote(p) {
+    const mates = pickedPlayers()
+      .filter((m) => m.member_id !== p.member_id)
+      .filter((m) => (m.all_bands || []).some((b) => (p.all_bands || []).includes(b)));
+    if (!mates.length) return '';
+    return `Connects with ${mates.map((m) => m.name).join(', ')} in your band — +${mates.length * CONNECTION_PER_PAIR} bonus.`;
+  }
+
+  // Tap a mini card and it opens, card-game style: big gold-framed
+  // card with bands, cap cost, points, connection note, Add button.
+  function openCard(p) {
+    if (!els.cardPopover || !els.cardDetail) return;
+    const inSlot = slotOf(p.member_id);
+    const taken = isTaken(p);
+    const afford = p.price0 <= remainingForActive();
+    const fits = canFillSlot(p, state.activeSlot);
+    const canAdd = !locked() && !inSlot && !taken && afford && fits;
+    if (els.cardTitle) els.cardTitle.textContent = `Filling ${SLOT_LABELS[state.activeSlot]}`;
+    els.cardDetail.innerHTML = '';
+
+    const big = document.createElement('div');
+    big.className = 'open-card';
+    const mono = document.createElement('span');
+    mono.className = 'card-mono';
+    mono.setAttribute('aria-hidden', 'true');
+    mono.textContent = initials(p.name);
+    const role = document.createElement('div');
+    role.className = 'oc-role';
+    role.textContent = playsLine(p);
+    const name = document.createElement('div');
+    name.className = 'oc-name';
+    name.textContent = p.name;
+    const bands = document.createElement('div');
+    bands.className = 'oc-bands';
+    bands.textContent = displayBands(p).join(' · ');
+    const stats = document.createElement('div');
+    stats.className = 'oc-stats';
+    for (const [value, label] of [[`$${p.price0}`, 'Cap cost'], [`${p.V}`, 'Projected pts']]) {
+      const cell = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = value;
+      const span = document.createElement('span');
+      span.textContent = label;
+      cell.append(b, span);
+      stats.appendChild(cell);
+    }
+    big.append(mono, role, name, bands, stats);
+    if (taken || inSlot) {
+      const status = document.createElement('div');
+      status.className = `oc-status${taken ? ' taken' : ''}`;
+      status.textContent = taken
+        ? 'Already picked — off the board today'
+        : `In your band · ${SLOT_LABELS[inSlot]}`;
+      big.appendChild(status);
+    }
+    const note = document.createElement('p');
+    note.className = 'detail-note';
+    note.textContent = connectionNote(p)
+      || 'No bandmates in your lineup yet — the +4-a-pair bonus is where cheap picks pay off.';
+    const actions = document.createElement('div');
+    actions.className = 'detail-actions';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'add-btn';
+    btn.textContent = inSlot ? 'Remove from your band'
+      : locked() ? 'Band locked'
+      : taken ? 'Unavailable — already picked'
+      : !fits ? `Doesn't play ${SLOT_LABELS[state.activeSlot].toLowerCase()}`
+      : !afford ? 'Over the remaining cap'
+      : `${state.slots[state.activeSlot] ? 'Swap into' : 'Add to'} ${SLOT_LABELS[state.activeSlot]}`;
+    btn.disabled = !(canAdd || (inSlot && !locked()));
+    btn.addEventListener('click', () => {
+      if (inSlot) { removePick(inSlot); closeCard(); }
+      else if (canAdd) { draftPlayer(p); closeCard(); }
+    });
+    actions.appendChild(btn);
+    els.cardDetail.append(big, note, actions);
+    els.cardPopover.hidden = false;
+    window.__cardOpen = true;
+    document.body.style.overflow = 'hidden';
+    const closer = els.cardPopover.querySelector('.feedback-close');
+    if (closer) closer.focus();
+  }
+
+  function closeCard() {
+    if (!els.cardPopover) return;
+    els.cardPopover.hidden = true;
+    window.__cardOpen = false;
+    document.body.style.overflow = '';
+  }
+  window.__closeCard = closeCard;
+  if (els.cardPopover) {
+    els.cardPopover.querySelectorAll('[data-card-close]').forEach((el) => {
+      el.addEventListener('click', closeCard);
+    });
+  }
+
   function draftPlayer(p) {
+    if (locked()) return;
+    if (isTaken(p)) {
+      if (els.status) els.status.textContent = `${p.name} was already picked — off the board today.`;
+      return;
+    }
     if (!canFillSlot(p, state.activeSlot)) {
-      if (els.status) els.status.textContent = `${p.name} cannot play ${SLOT_LABELS[state.activeSlot]} — pick a ${SLOT_LABELS[state.activeSlot].toLowerCase()} or switch slots.`;
+      if (els.status) els.status.textContent = `${p.name} cannot play ${SLOT_LABELS[state.activeSlot]}.`;
       return;
     }
     state.slots = movePick(state.slots, state.activeSlot, p.member_id);
-    state.expandedId = null; // drafted — fold the card back to its face
     saveDraft();
     if (els.status) els.status.textContent = '';
+    const nextEmpty = SLOTS.find((s) => !state.slots[s]);
+    if (nextEmpty) state.activeSlot = nextEmpty;
     renderAll();
+    if (!nextEmpty && els.status) {
+      els.status.textContent = capTotal(pickedPlayers()) <= SALARY_CAP
+        ? "That's five, under the cap. Submit when ready."
+        : "That's five — but over the cap.";
+    }
   }
 
   function renderScores() {
     const picks = pickedPlayers();
     const total = capTotal(picks);
-    if (els.capFill) {
-      els.capFill.style.width = `${Math.min(100, (total / SALARY_CAP) * 100)}%`;
-      els.capFill.classList.toggle('is-over', total > SALARY_CAP);
-    }
-    if (els.capText) {
-      els.capText.textContent = total > SALARY_CAP
-        ? `$${total} of $100 — $${total - SALARY_CAP} over the cap`
-        : `$${total} of $100 — $${SALARY_CAP - total} left`;
-    }
     const prov = provisionalScore(picks);
-    if (els.provValue) els.provValue.textContent = prov.value.toFixed(2);
-    if (els.provBonus) els.provBonus.textContent = `+${prov.connectionBonus}`;
-    if (els.provTotal) els.provTotal.textContent = prov.total.toFixed(2);
+    if (els.capText) {
+      els.capText.innerHTML = '';
+      els.capText.append(`$${total} `);
+      const of = document.createElement('span');
+      of.className = 'of';
+      of.textContent = '/ $100';
+      els.capText.appendChild(of);
+      els.capText.classList.toggle('over', total > SALARY_CAP);
+    }
+    if (els.capFill) {
+      els.capFill.style.width = `${Math.min(100, total)}%`;
+      els.capFill.classList.toggle('over', total > SALARY_CAP);
+    }
+    if (els.capSub) {
+      els.capSub.textContent = total > SALARY_CAP
+        ? `$${total - SALARY_CAP} over cap`
+        : `$${SALARY_CAP - total} left`;
+    }
+    if (els.provTotal) els.provTotal.textContent = picks.length ? prov.total.toFixed(2) : '0';
+    if (els.scoreFill) els.scoreFill.style.width = `${Math.min(100, (prov.total / 90) * 100)}%`;
+    if (els.scoreSub) {
+      if (!picks.length) {
+        els.scoreSub.innerHTML = 'Gold line <b>69</b> to win';
+      } else {
+        const bonusText = prov.connectionBonus ? `+${prov.connectionBonus}` : 'pts';
+        const tail = picks.length === 5
+          ? (prov.total > GOLD_LINE ? ' · clears Gold' : ` · ${(GOLD_LINE - prov.total).toFixed(1)} short`)
+          : '';
+        els.scoreSub.textContent = `${prov.value.toFixed(2)} ${bonusText}${tail}`;
+      }
+    }
     if (els.pairs) {
       els.pairs.innerHTML = '';
       if (!prov.pairs.length) {
         const li = document.createElement('li');
-        li.textContent = 'No shared bands yet — pick musicians who played together for +4 a pair.';
+        li.className = 'hint';
+        li.textContent = 'Bandmates in your lineup add +4 a pair, up to +16.';
         els.pairs.appendChild(li);
       } else {
-        for (const pair of prov.pairs) {
+        const byBand = {};
+        for (const pair of prov.pairs) byBand[pair.band] = (byBand[pair.band] || 0) + 1;
+        for (const [band, count] of Object.entries(byBand)) {
           const li = document.createElement('li');
-          li.textContent = `${pair.a} + ${pair.b} — ${pair.band} (+4)`;
+          li.className = 'link-chip';
+          li.textContent = `${band} link ×${count} · +${count * CONNECTION_PER_PAIR}`;
           els.pairs.appendChild(li);
         }
-        if (prov.pairs.length >= 4) {
+        if (prov.connectionBonus >= CONNECTION_CAP) {
           const li = document.createElement('li');
+          li.className = 'hint';
           li.textContent = 'Connection bonus capped at +16.';
           els.pairs.appendChild(li);
         }
@@ -602,47 +797,47 @@ async function initFantasyPage() {
   function renderSubmit() {
     if (!els.submit) return;
     const check = validateDraft(state.slots, state.byId);
-    els.submit.disabled = !check.ok || !!state.submitted;
-    els.submit.textContent = state.submitted
-      ? 'Band submitted for today'
-      : check.ok ? 'Submit my band' : 'Fill all five slots within $100 to submit';
-    els.submit.title = check.ok ? '' : check.errors.join(' ');
+    const filled = SLOTS.filter((s) => state.slots[s]).length;
+    const total = capTotal(pickedPlayers());
+    els.submit.disabled = !check.ok || locked();
+    els.submit.textContent = locked() ? 'Band submitted' : 'Submit band';
+    if (els.submitNote) {
+      els.submitNote.textContent = locked()
+        ? 'Locked for today. Scores show once the day settles tonight.'
+        : filled < 5 ? 'Fill all five slots to submit. One band a day, locked once submitted.'
+        : total > SALARY_CAP ? 'Over the $100 cap — swap somebody cheaper to submit.'
+        : 'Under the cap with five drafted. Submitting locks it for the day.';
+    }
   }
 
   function renderResult() {
     if (!els.result || !state.todayData) return;
     const d = state.todayData;
-    // d.lineup is the public lineup object on GET ({slots, picks, ...})
-    // and the bare slots map on the in-session submit path.
     const slotsMap = d.lineup && (d.lineup.slots || d.lineup);
     const picks = SLOTS.map((s) => slotsMap && slotsMap[s]).filter(Boolean).map((id) => state.byId[id]).filter(Boolean);
     if (!picks.length) return;
-    const prov = d.provisional != null ? d.provisional : provisionalScore(picks).total;
+    const prov = d.provisional != null ? Number(d.provisional) : provisionalScore(picks).total;
     els.result.hidden = false;
     const title = els.result.querySelector('[data-result-title]');
     const body = els.result.querySelector('[data-result-body]');
     if (d.settled && d.final != null) {
-      const f = finalScore(picks, d.shares || {});
-      if (title) title.textContent = f.win ? `You beat the Gold line — ${f.final}` : `Settled at ${f.final} — the Gold line is 69`;
-      if (body) {
-        body.innerHTML = '';
-        const lines = [
-          `Career value ${f.value.toFixed(2)} + connection bonus ${f.connectionBonus} + crowd-split ${f.crowdDelta >= 0 ? '+' : ''}${f.crowdDelta.toFixed(2)} = ${f.final.toFixed(2)}.`,
-          ...f.perPlayer.map((pp) => `${pp.name}: ${pp.V} → ${pp.adjustedV} (picked by ${Math.round(pp.share * 100)}% today)`),
-        ];
-        for (const line of lines) {
-          const p = document.createElement('p');
-          p.textContent = line;
-          body.appendChild(p);
-        }
-      }
-      renderShareResults(picks, f);
-    } else {
-      if (title) title.textContent = `Provisional score ${Number(prov).toFixed(2)} — settles tonight`;
+      const final = Number(d.final);
+      const f = finalScore(picks);
+      const win = isWin(final);
+      if (title) title.textContent = win ? `You beat the Gold line — ${final.toFixed(2)}` : `Settled at ${final.toFixed(2)} — the Gold line is 69`;
       if (body) {
         body.innerHTML = '';
         const p = document.createElement('p');
-        p.textContent = 'Crowd-split applies at settle, when the day\'s pick shares are known. Your band is in for today.';
+        p.textContent = `Career value ${f.value.toFixed(2)} + connection bonus ${f.connectionBonus} = ${final.toFixed(2)}.`;
+        body.appendChild(p);
+      }
+      renderShareResults(picks, { final });
+    } else {
+      if (title) title.textContent = `Projected score ${prov.toFixed(2)} — settles tonight`;
+      if (body) {
+        body.innerHTML = '';
+        const p = document.createElement('p');
+        p.textContent = 'Your band is in for today. That projected score is your final score when the day settles.';
         body.appendChild(p);
       }
       removeShareResults();
@@ -650,15 +845,9 @@ async function initFantasyPage() {
     renderBandCard(picks, d);
   }
 
-  // Preload the result-card image (Cards' cure, 2026-10-30; Fantasy
-  // added 2026-11-29 under the all-games rule). Facebook was always the
-  // first fetcher of a fresh result code, so its scraper hit the cold,
-  // heavy card render and timed out; the failure was then cached as a
-  // text-only preview. Warming the image when the settled result
-  // renders primes the CDN cache (public, s-maxage=604800), so
-  // Facebook's later scrape gets the cached image instantly.
-  // Fire-and-forget only: never awaited, never gated on, failures
-  // swallowed silently — it changes nothing about the game.
+  // Preload the result-card image so Facebook's scraper gets the
+  // cached image instead of timing out on the cold render (all-games
+  // rule, 2026-11-29). Fire-and-forget; failures swallowed.
   const preloadedFantasyCards = new Set();
   function preloadFantasyResultCard(code) {
     try {
@@ -678,10 +867,6 @@ async function initFantasyPage() {
     } catch {}
   }
 
-  // Settled only: "Share results" button under the result body, next to
-  // the existing band-card UI. Built once, re-wired on every render; the
-  // encoder returns null on bad input, in which case no button shows.
-  // picks are already in slot order V, G, B, D, W (see renderResult).
   function renderShareResults(picks, f) {
     if (!els.result) return;
     const old = els.result.querySelector('[data-share-results]');
@@ -716,8 +901,6 @@ async function initFantasyPage() {
     if (old) old.remove();
   }
 
-  // Same copy-first flow as shareBandCard, with the result link as its
-  // own url field and no image file.
   async function shareResults(text, url) {
     const copied = await copyText(text);
     try {
@@ -750,8 +933,6 @@ async function initFantasyPage() {
     };
   }
 
-  // Daily/Rawkle share pattern: copy to clipboard FIRST, then try the
-  // native share sheet; the message says the copy is the rescue.
   async function copyText(text) {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -790,19 +971,28 @@ async function initFantasyPage() {
     const wins = d.career.wins || 0;
     const tier = tierFor(wins);
     els.career.hidden = false;
+    const winsEl = els.career.querySelector('[data-career-wins]');
+    if (winsEl) winsEl.textContent = String(wins);
     const el = els.career.querySelector('[data-career-text]');
     if (el) {
-      el.textContent = tier
-        ? `${wins} career wins — ${tier} tier. ${winsToNextTier(wins) === 0 ? 'Top tier reached.' : `${winsToNextTier(wins)} more to ${tier === 'Gold' ? 'Platinum' : 'Gold'}.`}`
-        : `${wins} career wins — ${winsToNextTier(wins)} more to Gold (10 wins).`;
+      el.innerHTML = '';
+      const b = document.createElement('b');
+      b.textContent = tier ? `${tier} tier.` : 'Gold at 10 wins.';
+      el.append(b, tier
+        ? (winsToNextTier(wins) === 0 ? ' Top tier reached.' : ` ${winsToNextTier(wins)} more to Platinum.`)
+        : ` Platinum at 25 — ${winsToNextTier(wins)} to go.`);
     }
-    if (els.yesterday && d.yesterdayWinner) {
-      els.yesterday.hidden = false;
-      const y = els.yesterday.querySelector('[data-yesterday-text]');
-      if (y) y.textContent = `Yesterday's winner: ${d.yesterdayWinner}`;
+    const bar = els.career.querySelector('[data-career-bar]');
+    if (bar) {
+      const pct = wins >= WINS_PLATINUM ? 100
+        : wins >= WINS_GOLD ? ((wins - WINS_GOLD) / (WINS_PLATINUM - WINS_GOLD)) * 100
+        : (wins / WINS_GOLD) * 100;
+      bar.style.width = `${Math.min(100, pct)}%`;
     }
   }
 
+  // Today's rows say Submitted with no score; settled rows show the
+  // final score and WIN/LOSS. Nobody's lineup is ever hinted at.
   function renderBoards(entries, scope = 'daily') {
     const target = scope === 'weekly' ? els.boardWeekly : els.boardDaily;
     if (!target) return;
@@ -815,20 +1005,6 @@ async function initFantasyPage() {
       target.appendChild(li);
       return;
     }
-    // design-border-cleanup-v1 games: the real columns only (rank+name,
-    // connection bonus, score) — quiet header, numbers right/tabular,
-    // em dash for missing. No state exists in this data, so no pill.
-    // The literal Gold line (daily only; a win is final > GOLD_LINE)
-    // sits at the sorted boundary.
-    const head = document.createElement('li');
-    head.className = 'fantasy-board-head';
-    for (const [label, num] of [['Player', false], ['Connections', true], ['Score', true]]) {
-      const cell = document.createElement('span');
-      if (num) cell.className = 'fantasy-board-num';
-      cell.textContent = label;
-      head.appendChild(cell);
-    }
-    target.appendChild(head);
     let goldLinePlaced = scope !== 'daily';
     const placeGoldLine = () => {
       const li = document.createElement('li');
@@ -837,29 +1013,45 @@ async function initFantasyPage() {
       target.appendChild(li);
       goldLinePlaced = true;
     };
-    for (const [i, e] of ranked.entries()) {
-      const scoreValue = e.score == null || Number.isNaN(Number(e.score)) ? null : Number(e.score);
-      if (!goldLinePlaced && (scoreValue == null || scoreValue <= GOLD_LINE)) placeGoldLine();
+    ranked.forEach((e, i) => {
+      const settled = e.score != null && !Number.isNaN(Number(e.score));
+      if (!goldLinePlaced && settled && Number(e.score) <= GOLD_LINE) placeGoldLine();
       const li = document.createElement('li');
-      const name = document.createElement('span');
-      name.className = 'fantasy-board-name';
-      name.textContent = `${i + 1}. ${e.name || 'A rawker'}`;
-      const connections = document.createElement('span');
-      connections.className = 'fantasy-board-num';
-      connections.textContent = e.connectionBonus == null ? '—' : `+${e.connectionBonus}`;
-      const score = document.createElement('span');
-      score.className = 'fantasy-board-num';
-      score.textContent = scoreValue == null ? '—' : scoreValue.toFixed(2);
-      li.append(name, connections, score);
+      const rank = document.createElement('span');
+      rank.className = 'board-rank';
+      rank.textContent = String(i + 1);
+      const who = document.createElement('span');
+      who.className = 'board-who';
+      who.textContent = e.name || 'A rawker';
+      if (scope === 'weekly' && e.playDate) {
+        const small = document.createElement('small');
+        try {
+          small.textContent = new Date(`${e.playDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        } catch { small.textContent = e.playDate; }
+        who.appendChild(small);
+      }
+      li.append(rank, who);
+      if (settled && e.won != null) {
+        const wl = document.createElement('span');
+        wl.className = `board-wl ${e.won ? 'w' : 'l'}`;
+        wl.textContent = e.won ? 'WIN' : 'LOSS';
+        li.appendChild(wl);
+      }
+      const sc = document.createElement('span');
+      if (settled) {
+        sc.className = 'board-sc';
+        sc.textContent = Number(e.score).toFixed(2);
+      } else {
+        sc.className = 'board-sc submitted';
+        sc.textContent = 'Submitted';
+      }
+      li.appendChild(sc);
       target.appendChild(li);
-    }
-    if (!goldLinePlaced) placeGoldLine();
+    });
+    if (!goldLinePlaced && ranked.some((e) => e.score != null)) placeGoldLine();
   }
 
-  // Past games: the signed-in user's earlier lineups, newest first.
-  // Signed-out visitors never see this section — no history, no error.
-  // `history` arrives with today's state from fantasy-play GET; anything
-  // else (signed out, old deploy) leaves the section hidden.
+  // Past games: most recent five, signed-in only.
   function renderHistory(history) {
     if (!els.pastGames) return;
     if (!isSignedIn() || !Array.isArray(history)) {
@@ -868,12 +1060,13 @@ async function initFantasyPage() {
     }
     els.pastGames.hidden = false;
     if (els.pastList) els.pastList.innerHTML = '';
-    if (!history.length) {
+    const recent = history.slice(0, 5);
+    if (!recent.length) {
       if (els.pastEmpty) els.pastEmpty.hidden = false;
       return;
     }
     if (els.pastEmpty) els.pastEmpty.hidden = true;
-    for (const game of history) {
+    for (const game of recent) {
       const li = document.createElement('li');
       li.className = 'fantasy-past-game';
       const head = document.createElement('div');
@@ -883,31 +1076,19 @@ async function initFantasyPage() {
       try {
         date.textContent = new Date(`${game.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
       } catch { date.textContent = game.date; }
-      const score = document.createElement('span');
-      score.className = 'fantasy-past-score';
       const final = game.final != null ? Number(game.final) : null;
-      score.textContent = final != null
-        ? `Final ${final.toFixed(2)}`
-        : `Provisional ${Number(game.provisional || 0).toFixed(2)} — not settled yet`;
       const stamp = document.createElement('span');
       stamp.className = `fantasy-past-stamp${final == null ? ' is-pending' : game.won ? ' is-win' : ' is-loss'}`;
       stamp.textContent = final == null ? 'PENDING' : game.won ? 'WIN' : 'LOSS';
-      head.append(date, score, stamp);
+      const score = document.createElement('span');
+      score.className = 'fantasy-past-score';
+      score.textContent = final != null ? final.toFixed(2) : Number(game.provisional || 0).toFixed(2);
+      head.append(date, stamp, score);
       const picks = document.createElement('ul');
       picks.className = 'fantasy-past-picks';
-      for (const p of game.picks || []) {
-        const pick = document.createElement('li');
-        const letter = document.createElement('span');
-        letter.className = 'fantasy-past-slot';
-        letter.textContent = p.slot || '';
-        const name = document.createElement('span');
-        name.textContent = p.name || 'Unknown musician';
-        const price = document.createElement('span');
-        price.className = 'fantasy-past-price';
-        price.textContent = p.price != null ? `$${p.price}` : '';
-        pick.append(letter, name, price);
-        picks.appendChild(pick);
-      }
+      const names = document.createElement('li');
+      names.textContent = (game.picks || []).map((p) => p.name || 'Unknown musician').join(' · ');
+      picks.appendChild(names);
       li.append(head, picks);
       els.pastList.appendChild(li);
     }
@@ -919,27 +1100,24 @@ async function initFantasyPage() {
       target.innerHTML = '';
       const li = document.createElement('li');
       li.className = 'fantasy-board-empty';
-      li.textContent = 'Leaderboard unavailable right now — your draft still works below.';
+      li.textContent = 'Leaderboard unavailable right now — your draft still works.';
       target.appendChild(li);
     }
   }
 
-  if (els.filterRow) {
-    els.filterRow.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-filter]');
-      if (!b) return;
-      state.filter = b.dataset.filter;
-      if (state.filter !== 'ALL' && state.filter !== 'W') state.activeSlot = state.filter;
-      renderAll();
-    });
-  }
   if (els.search) {
     els.search.addEventListener('input', () => { state.query = els.search.value; renderPool(); });
+  }
+  if (els.sort) {
+    els.sort.addEventListener('change', () => { state.sort = els.sort.value; renderPool(); });
   }
   if (els.boardTabs) {
     els.boardTabs.forEach((tab) => {
       tab.addEventListener('click', () => {
-        els.boardTabs.forEach((t) => t.classList.toggle('is-active', t === tab));
+        els.boardTabs.forEach((t) => {
+          t.classList.toggle('is-active', t === tab);
+          t.setAttribute('aria-pressed', t === tab ? 'true' : 'false');
+        });
         const scope = tab.dataset.boardScope;
         if (els.boardDaily) els.boardDaily.hidden = scope !== 'daily';
         if (els.boardWeekly) els.boardWeekly.hidden = scope !== 'weekly';
@@ -953,8 +1131,6 @@ async function initFantasyPage() {
         if (els.status) els.status.textContent = check.errors.join(' ');
         return;
       }
-      // Signed-out visitors draft locally; submitting needs a sign-in.
-      // Same handoff as Daily: /?signin=game, draft kept in localStorage.
       if (!isSignedIn()) {
         try { sessionStorage.setItem('sdr_pending_fantasy', '1'); } catch {}
         saveDraft();
@@ -969,15 +1145,31 @@ async function initFantasyPage() {
           headers: { 'content-type': 'application/json', authorization: `Bearer ${authToken()}` },
           body: JSON.stringify({ slots: { ...state.slots } }),
         });
-        if (!res.ok) throw new Error(`fantasy-play HTTP ${res.status}`);
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          // Exclusivity race lost (or another clear server refusal):
+          // show the server's words, grey the taken picks, reopen
+          // those slots so the band can be fixed and resubmitted.
+          if (Array.isArray(data.takenMemberIds)) state.taken = new Set(data.takenMemberIds);
+          const cleared = clearTakenPicks();
+          if (els.status) {
+            els.status.textContent = data.error
+              || 'That band could not be submitted. Check your picks and try again.';
+          }
+          if (!cleared.length && data.code === 'member_taken') {
+            loadToday().catch(() => {});
+          }
+          renderAll();
+          return;
+        }
         state.submitted = { lineup: { ...state.slots }, provisional: data.provisional };
         state.todayData = { ...state.todayData, lineup: { ...state.slots }, provisional: data.provisional, settled: false };
+        for (const id of Object.values(state.slots)) if (id) state.taken.add(id);
         try { localStorage.removeItem('sdr-fantasy-draft'); } catch {}
         if (els.status) els.status.textContent = '';
         renderResult();
-        renderSubmit();
-        if (data.leaderboard) renderBoards(normalizeLeaderboard(data.leaderboard));
+        renderAll();
+        loadToday().catch(() => {});
       } catch (err) {
         console.error('fantasy submit failed', err);
         els.submit.disabled = false;
