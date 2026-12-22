@@ -137,6 +137,15 @@ export const FLOATER_CSS = `
     height: calc(var(--sdr-floater-reserve) + 18px); z-index: 9988;
     pointer-events: none;
     background: linear-gradient(180deg, rgba(4,7,11,0), rgba(4,7,11,.94) 38%, rgba(4,7,11,.98)); }
+  /* Hinge fault line vs Δ note (Aaron 2026-12-22): the quake line is a
+     consistent detail on every hinge — leave it alone, uninterrupted.
+     The note text adapts instead: constrained to the card column beside
+     the line, wrapping to two lines, clear of the line entirely. Each
+     band's note text differs slightly; the line never changes. */
+  .fault .fault-note { margin-left: calc(50% + 42px);
+    width: calc(50% - 42px); }
+  @media (max-width: 760px) {
+    .fault .fault-note { margin-left: 52px; width: auto; } }
   /* Fantasy How scoring works: one view, checkbox readable above Play
      (Aaron 2026-12-22 — sticky Play overlapped Don't-show). */
   @media (max-width: 640px) {
