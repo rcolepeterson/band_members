@@ -9,14 +9,15 @@
 // step: the schedule ships with the file, like every other cron here.
 //
 // What a settle does for one Pacific date:
-//   1. pick shares per musician = lineups containing them / lineups that day
-//   2. final score per lineup = sum(V / (1 + 0.5*share)) + connection bonus
-//      (the sim's verified half-strength formula; see _fantasy.mjs —
-//      algebraically the spec's adjusted-V form)
-//   3. win iff final > 69 (strictly greater)
-//   4. store final scores, win flags, and the shares; record the day in
+//   1. final score per lineup = career value + connection bonus.
+//      Crowd-split RETIRED 2026-12-22 (Aaron): shared picks score in
+//      full. Deploy-day lineups submitted before exclusivity shipped
+//      may share members — they settle as-is, nobody is invalidated.
+//   2. win iff final > 69 (strictly greater)
+//   3. store final scores and win flags; record the day in
 //      fantasy_days with its winner (highest final; ties: connection
-//      bonus desc, earliest submission)
+//      bonus desc, earliest submission). The shares columns are kept
+//      for schema compatibility and written empty.
 //
 // IDEMPOTENT by construction: a re-run recomputes from the stored lineups
 // and overwrites the same columns in place. Career wins are DERIVED —
@@ -67,30 +68,11 @@ export async function settleFantasyDay(sql, date, { dryRun = false, settledBy = 
     return { date: day, lineups: 0, wins: 0, winner: null, dryRun };
   }
 
-  // Pick shares across the day's lineups. No special case for a lone
-  // lineup: its picks get share 1.0 and the formula applies as written
-  // (adjusted V = V / 1.5). See _fantasy.mjs for why that is deliberate.
-  const counts = new Map();
-  const parsed = [];
-  for (const row of lineups) {
-    const slots = row.slots || {};
-    const picks = [];
-    for (const slot of ['V', 'G', 'B', 'D', 'W']) {
-      const player = poolPlayer(slots[slot]);
-      if (!player) throw new Error(`lineup ${row.id} names a player outside the pool`);
-      picks.push({ slot, player });
-    }
-    for (const { player } of picks) {
-      counts.set(player.member_id, (counts.get(player.member_id) || 0) + 1);
-    }
-    parsed.push({ row, picks });
-  }
-  const shares = {};
-  for (const [memberId, count] of counts) shares[memberId] = count / total;
+  const shares = {}; // crowd-split retired: no shares are computed
 
   // Score every lineup, then rank for the winner.
   const scored = parsed.map(({ row, picks }) => {
-    const result = finalScoreFor(picks, shares);
+    const result = finalScoreFor(picks);
     const won = isWin(result.final);
     return { row, picks, result, won };
   });
@@ -106,13 +88,11 @@ export async function settleFantasyDay(sql, date, { dryRun = false, settledBy = 
 
   if (!dryRun) {
     for (const { row, result, won } of scored) {
-      const myShares = {};
-      for (const adj of result.adjustments) myShares[adj.member_id] = adj.share;
       await sql`
         update fantasy_lineups
            set final_score = ${result.final},
                won = ${won},
-               shares = ${JSON.stringify(myShares)}::jsonb,
+               shares = '{}'::jsonb,
                settled_at = now()
          where id = ${row.id}
       `;

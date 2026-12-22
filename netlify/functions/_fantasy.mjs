@@ -5,26 +5,18 @@
 // numbers. Pure logic only: no DB access in this file, which is what makes
 // it unit-testable offline (see tests/fantasy-endpoints.test.mjs).
 //
-// Rules implemented here are the LOCKED v1 numbers (spec §§3–6, updated
-// 2026-11-07):
+// Rules (overhaul ruled by Aaron 2026-12-22):
 //   - Salary cap $100; five slots V / G / B / D / W.
 //   - Value V per musician (capped top-3, from the embedded pool).
 //   - Connection bonus +4 per pair sharing at least one band, capped +16.
-//   - Crowd-split at HALF strength: adjusted V = V / (1 + 0.5 * share).
+//   - EXCLUSIVITY: a member in any submitted lineup today is off the
+//     board for everyone else today (enforced in fantasy_play.mjs).
+//   - Final score = career value + connection bonus. Crowd-split is
+//     RETIRED (Aaron, 2026-12-22) — shared picks no longer water down.
 //   - Gold line 69: a day is won by beating 69 (strictly greater).
 //   - Tiers: Gold 10 career wins, Platinum 25. Wins accumulate, never reset.
-//
-// Two deliberate v1 limits, both spec-vs-sim decisions — do not "fix" them
-// without Aaron's word:
-//   1. Connection bonus is SHARED-BAND ONLY. The spec's phrase "or a link
-//      within a few degrees" is NOT implemented in v1: the sim and the
-//      verified prototype both score shared-band pairs only.
-//   2. Crowd-split shares are computed across that day's lineups exactly as
-//      stored. A one-lineup solo day gives its own picks share 1.0, so the
-//      formula still waters them down (adjusted V = V / 1.5). There is NO
-//      special case exempting a lone lineup — the task and the sim formula
-//      say implement it exactly, and the prototype verified two bands
-//      sharing only Freddie settled correctly under the plain formula.
+// Connection bonus stays SHARED-BAND ONLY (the spec's "or a link within
+// a few degrees" was never implemented; do not add it without Aaron).
 
 import { poolPlayer } from './_fantasy_pool.mjs';
 
@@ -34,6 +26,7 @@ export const PLATINUM_WINS = 25;
 export const SALARY_CAP = 100;
 export const CONNECTION_PER_PAIR = 4;
 export const CONNECTION_CAP = 16;
+export const HISTORY_LIMIT = 5;
 
 export const SLOTS = ['V', 'G', 'B', 'D', 'W'];
 export const SLOT_NAMES = {
@@ -121,9 +114,8 @@ export function connectionBonusFor(picks) {
   return { bonus, pairs };
 }
 
-// Provisional score: what the player sees at submit time, before the day
-// settles (crowd-split needs the whole day's field, which does not exist
-// yet). sum(V) + connection bonus.
+// Projected/provisional score: sum(V) + connection bonus. Since the
+// crowd-split retired, this is also the final score at settle.
 export function scoreLineup(picks) {
   const valueSum = round2(picks.reduce((sum, p) => sum + p.player.V, 0));
   const { bonus: connectionBonus, pairs } = connectionBonusFor(picks);
@@ -137,28 +129,36 @@ export function scoreLineup(picks) {
   };
 }
 
-// Final score: sum of crowd-split-adjusted V + connection bonus.
-// shares: { member_id: pick share in [0, 1] } for the play date.
-// Algebraically identical to the spec's form adjusted V = V / (1 + 0.5*s):
-//   V/(1+0.5s) = V + V*(1/(1+0.5s) - 1)
-// so the penalty term below is the spec formula, not a second formula.
-export function finalScoreFor(picks, shares) {
-  const { bonus: connectionBonus, pairs } = connectionBonusFor(picks);
-  let adjustedSum = 0;
-  const adjustments = [];
-  for (const { player } of picks) {
-    const share = Number(shares?.[player.member_id]) || 0;
-    const adjusted = player.V / (1 + 0.5 * share);
-    adjustments.push({ member_id: player.member_id, name: player.name, V: player.V, share, adjusted: round2(adjusted) });
-    adjustedSum += adjusted;
-  }
+// Final score at settle: career value + connection bonus, exactly the
+// projected score. No crowd-split, no shares — a member shared by
+// pre-overhaul lineups on deploy day scores in full for everyone.
+export function finalScoreFor(picks) {
+  const scored = scoreLineup(picks);
   return {
-    valueSum: round2(picks.reduce((sum, p) => sum + p.player.V, 0)),
-    connectionBonus,
-    pairs,
-    adjustments,
-    final: round2(adjustedSum + connectionBonus),
+    valueSum: scored.valueSum,
+    connectionBonus: scored.connectionBonus,
+    pairs: scored.pairs,
+    final: scored.provisional,
   };
+}
+
+// Union of member ids in a set of lineup rows ({slots:{V,G,B,D,W}}).
+// IDs only — callers must never attach whose lineup they came from.
+export function takenMemberIds(rows) {
+  const ids = new Set();
+  for (const row of rows || []) {
+    const slots = (row && row.slots) || {};
+    for (const slot of SLOTS) {
+      if (typeof slots[slot] === 'string' && slots[slot]) ids.add(slots[slot]);
+    }
+  }
+  return [...ids];
+}
+
+// Which of these picks are already taken? picks: [{slot, player}].
+export function takenPicks(picks, takenIds) {
+  const taken = takenIds instanceof Set ? takenIds : new Set(takenIds || []);
+  return (picks || []).filter(({ player }) => taken.has(player.member_id));
 }
 
 export function isWin(finalScore) {

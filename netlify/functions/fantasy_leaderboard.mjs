@@ -5,8 +5,11 @@
 //        entries: [{ rank, name, playDate, score, scoreType, connectionBonus,
 //                    submittedAt, won }] }
 //
-// Ranking (spec §6): final score if that day is settled, else provisional;
-// ties break on connection bonus desc, then earliest submission.
+// NO STRATEGY REVEAL (Aaron, 2026-12-22): an unsettled day's rows say
+// Submitted and carry NO score and NO connection bonus — nothing that
+// hints at anyone's lineup or how strong it is. Settled days show the
+// final score; ties break on connection bonus desc, then earliest
+// submission. Unsettled rows order by submission time, never by score.
 // A weekly board ranks the week's DRAFTS, not players: one user can appear
 // once per day they played (each entry carries its playDate, so repeats
 // are distinguishable). The spec says "the week's drafts" — if Aaron
@@ -33,16 +36,18 @@ const MAX_ENTRIES = 100;
 
 // Shared by fantasy_play.mjs (GET today state embeds the daily board).
 // Returns [entries, total] for the inclusive Pacific date range.
-// scoreType is per entry: 'final' once its day settled, else 'provisional'.
+// scoreType is per entry: 'final' once its day settled (score shown),
+// else 'submitted' (score and connectionBonus are null).
 export async function loadLeaderboardEntries(sql, { start, end }) {
   const rows = await sql`
     select l.play_date, l.connection_bonus, l.submitted_at,
-           l.provisional_score, l.final_score, l.won,
+           l.final_score, l.won,
            coalesce(nullif(u.handle, ''), u.name, 'Player') as name
       from fantasy_lineups l
       join users u on u.id = l.user_id
      where l.play_date >= ${start} and l.play_date <= ${end}
-     order by coalesce(l.final_score, l.provisional_score) desc,
+     order by (l.final_score is null) asc,
+              l.final_score desc,
               l.connection_bonus desc,
               l.submitted_at asc
      limit ${MAX_ENTRIES}
@@ -51,16 +56,19 @@ export async function loadLeaderboardEntries(sql, { start, end }) {
     select count(*) as total from fantasy_lineups
      where play_date >= ${start} and play_date <= ${end}
   `.catch(() => []);
-  const entries = (rows || []).map((r, i) => ({
-    rank: i + 1,
-    name: r.name,
-    playDate: r.play_date,
-    score: Number(r.final_score != null ? r.final_score : r.provisional_score),
-    scoreType: r.final_score != null ? 'final' : 'provisional',
-    connectionBonus: r.connection_bonus,
-    submittedAt: r.submitted_at,
-    won: r.won,
-  }));
+  const entries = (rows || []).map((r, i) => {
+    const settled = r.final_score != null;
+    return {
+      rank: i + 1,
+      name: r.name,
+      playDate: r.play_date,
+      score: settled ? Number(r.final_score) : null,
+      scoreType: settled ? 'final' : 'submitted',
+      connectionBonus: settled ? r.connection_bonus : null,
+      submittedAt: r.submitted_at,
+      won: settled ? r.won : null,
+    };
+  });
   return [entries, Number((totalRows && totalRows[0] && totalRows[0].total) || 0)];
 }
 
