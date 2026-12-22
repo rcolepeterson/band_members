@@ -1,11 +1,10 @@
-// bottom-nav-mobile-v1 (Aaron, 2026-12-20): Comet two-tier bottom nav
-// for the graph on phones. Context pill (anchor · degree · nodes +
-// Expand segments 1-4) over Back / Home / Wander / Games / Sign in /
-// More. Mobile ONLY: desktop keeps footer-home-v1 untouched. Search
-// stays pinned at top; the keyboard covers nav + bio, neither bumps
-// up; the bio card docks 10px above the pill and hides via its chevron,
-// returning via the pill name. Unavailable actions stay and explain
-// themselves (stable-controls rule).
+// graph-home-v1 (Aaron, 2026-12-21): Instagram-style floating nav,
+// exactly 5 buttons -- Search / Saucer / Home / Games / Profile --
+// same on mobile and desktop, superseding the two-tier bottom nav.
+// Clean title up top, no search bar (search lives in its card with
+// counts, Loudwire Jump-to, Blabbermouth credit, Expand 1-4); cards
+// pop over the graph; profile holds Sign in, Claim your node, socials,
+// Sound, and the legal line under Sound.
 //
 // Pure helpers live in the explorer's GOVERNOR-SECTION and are extracted
 // and executed here, the repo's standing pattern for this module; DOM /
@@ -61,56 +60,71 @@ test('anchor history pushes previous anchors once, capped', () => {
   assert.deepEqual(input, ['A']);
 });
 
-test('nav markup: context pill, 1-4 segments, six actions in order', () => {
+
+test('nav markup: floating 5 buttons, search/saucer/home/games/profile', () => {
   const navAt = EXPLORER.indexOf('<nav class="sigma-mobile-nav"');
-  assert.ok(navAt !== -1, 'mobile nav exists');
+  assert.ok(navAt !== -1, 'floater exists');
   const nav = EXPLORER.slice(navAt, EXPLORER.indexOf('</nav>', navAt));
-  assert.match(nav, /class="sigma-mobile-ctx"/, 'context pill name button');
-  for (const deg of [1, 2, 3, 4]) {
-    assert.match(nav, new RegExp(`data-degree="${deg}"`), `segment ${deg}`);
-  }
   const acts = [...nav.matchAll(/data-mobile-act="(\w+)"/g)].map(m => m[1]);
-  assert.deepEqual(acts, ['back', 'home', 'wander', 'games', 'signin', 'more']);
-  assert.match(nav, /class="sigma-mobile-badge"/, 'wander count badge');
+  assert.deepEqual(acts, ['search', 'wander', 'home', 'games', 'more']);
+  assert.match(nav, /class="sigma-mobile-badge"/, 'saucer count badge');
+  assert.match(nav, /aria-label="Saucer/, 'saucer label');
+  assert.match(nav, /aria-label="Profile"/, 'profile circle');
+  const searchAt = EXPLORER.indexOf('id="sigma-search-card"');
+  const search = EXPLORER.slice(searchAt, EXPLORER.indexOf('id="sigma-mobile-games"', searchAt));
+  for (const deg of [1, 2, 3, 4]) {
+    assert.match(search, new RegExp(`data-degree="${deg}"`), `segment ${deg}`);
+  }
+  assert.match(search, /data-search-counts/, 'counts live in search card');
+  assert.match(search, /Loudwire picks/, 'Jump-to is Loudwire');
+  assert.match(search, /data-mobile-more="blabbermouth"/, 'Blabbermouth credit in card');
 });
 
-test('drawers: games list and more drawer carry the retired footer words', () => {
+test('cards: games descriptions, Daily Connect, profile claim + legal', () => {
   for (const href of ['/daily', '/rawkle', '/cards', '/fantasy', '/hinge']) {
     assert.match(EXPLORER, new RegExp(`href="${href}"`), href);
   }
+  assert.match(EXPLORER, /sigma-rawkle-tiles/, 'Rawkle monochrome tiles');
+  assert.match(EXPLORER, /data-daily-pair/, 'Daily Connect X to Y slot');
+  assert.match(EXPLORER, /Connect \$\{data\.band_a\.name\} to/, 'Daily pair from API');
+  for (const desc of ['dealt as cards', 'Draft 5 picks', 'Who connects two bands']) {
+    assert.match(EXPLORER, new RegExp(desc), desc);
+  }
   const moreAt = EXPLORER.indexOf('id="sigma-mobile-more"');
-  const more = EXPLORER.slice(moreAt, EXPLORER.indexOf('</div>', moreAt));
-  assert.match(more, /sigma-howto-link/, 'How to explore rides the page delegation');
+  const more = EXPLORER.slice(moreAt, EXPLORER.indexOf('sigma-mobile-toast', moreAt));
+  assert.match(more, /data-mobile-more="account"/, 'Sign in in profile');
+  assert.match(more, /Claim your node/, 'claim encouragement');
+  assert.match(more, /Add or edit your bands/, 'add/edit copy');
+  assert.match(more, /data-profile-sound/, 'Sound row');
+  assert.match(more, /sigma-profile-legal/, 'legal line under Sound');
   assert.match(more, /href="\/privacy\.html"/);
   assert.match(more, /href="\/terms\.html"/);
-  assert.match(more, /data-mobile-more="counts"/, 'Counts moved, not deleted');
-  assert.match(more, /data-mobile-more="blabbermouth"/, 'Blabbermouth moved, not deleted');
-  assert.match(more, /data-mobile-more="account"/);
+  assert.ok(more.indexOf('data-mobile-more="account"') < more.indexOf('Claim your node'),
+    'claim sits under Sign in');
+  assert.ok(more.indexOf('data-profile-sound') < more.indexOf('sigma-profile-legal'),
+    'legal line under Sound');
 });
 
-test('desktop untouched: nav hidden by default, shown only <=720px', () => {
-  assert.match(EXPLORER, /#\$\{STAGE_ID\} \.sigma-mobile-nav\{display:none\}/);
-  const mobileAt = EXPLORER.lastIndexOf('@media (max-width:720px){');
-  const mobile = EXPLORER.slice(mobileAt, EXPLORER.indexOf('function injectStyles', mobileAt));
-  assert.match(mobile, /\.sigma-mobile-nav\{position:absolute/);
-  assert.match(mobile, /\.sigma-footer-home\{display:none\}/,
-    'footer home/legal retire on phone only');
-  // The desktop footer home row itself still exists in markup + base CSS.
-  assert.match(EXPLORER, /<div class="sigma-footer-home">/);
-  assert.match(EXPLORER, /\.sigma-footer-home\{display:grid/);
+test('floater both viewports; clean title; no top search bar', () => {
+  assert.match(EXPLORER, /\.sigma-mobile-nav\{position:absolute;left:50%/);
+  assert.match(EXPLORER, /width:min\(372px,94vw\)/, 'floater capped width');
+  assert.match(EXPLORER, /\.sigma-hero \.sigma-prompt\{display:none\}/, 'top search retired');
+  assert.match(EXPLORER, /searchSlot\.appendChild\(promptEl\)/, 'search form moves into card');
+  assert.match(EXPLORER, /\.sigma-wordmark\{font-weight:300;letter-spacing:0\.34em/, 'thin title');
+  assert.match(INDEX_HTML, /#sign-in-btn \{ display: none !important; \}/,
+    'top Sign in retired into profile card');
+  assert.match(INDEX_HTML, /node-card__news/, 'news badge on band card');
+  assert.match(INDEX_HTML, /Not in the news \(yet\)/, 'small-band fallback');
 });
 
-test('10px rhythm: pill-to-actions gap and card dock above the pill', () => {
-  const mobileAt = EXPLORER.lastIndexOf('@media (max-width:720px){');
-  const mobile = EXPLORER.slice(mobileAt, EXPLORER.indexOf('function injectStyles', mobileAt));
-  assert.match(mobile, /flex-direction:column;gap:10px/);
-  assert.match(INDEX_HTML, /--mobile-bottom-nav-h: calc\(134px \+ env\(safe-area-inset-bottom/);
+test('floater rhythm: card dock clears the floater', () => {
+  assert.match(INDEX_HTML, /--mobile-bottom-nav-h: calc\(86px \+ env\(safe-area-inset-bottom/);
   assert.match(INDEX_HTML,
     /\.node-card \{\s*\n\s*bottom: var\(--mobile-bottom-nav-h\) !important;/);
 });
 
-test('keyboard covers nav, bio does not bump, canvas tap blurs search', () => {
-  assert.match(EXPLORER, /\.sigma-kb-open \.sigma-mobile-nav\{transform:translateY\(120%\)\}/);
+test('keyboard covers floater, bio does not bump, canvas tap blurs search', () => {
+  assert.match(EXPLORER, /\.sigma-kb-open \.sigma-mobile-nav\{transform:translate\(-50%,140%\)\}/);
   assert.match(EXPLORER, /input\.addEventListener\('focus'/);
   assert.match(EXPLORER, /canvasHost\.addEventListener\('pointerdown'/);
   assert.match(EXPLORER, /doc\.activeElement === input\) input\.blur\(\)/);
@@ -126,27 +140,17 @@ test('bio hide chevron, pill name brings it back, new selection un-hides', () =>
     'desktop card has no hide chevron');
 });
 
-test('back explains itself with no history; wander/signin press page controls', () => {
-  assert.match(EXPLORER, /No previous constellation yet/);
-  assert.match(EXPLORER, /doc\.querySelector\('#wander-pill'\)/);
-  assert.match(EXPLORER, /doc\.querySelector\('#sign-in-btn'\)/);
-  assert.match(EXPLORER, /win\.location\.assign\('\/'\)/, 'Home is the main page');
-  assert.match(INDEX_HTML,
-    /#sigma-stage \.sigma-prompt button\.wander-pill \{ display: none; \}/,
-    'search-pill saucer retires on phone, element stays for the nav to press');
+
+test('saucer/home/profile press existing controls', () => {
+  assert.match(EXPLORER, /doc\.querySelector\('#wander-pill'\)/, 'saucer = wander playlist');
+  assert.match(EXPLORER, /doc\.querySelector\('#sign-in-btn'\)/, 'profile sign-in proxy');
+  assert.match(EXPLORER, /if \(act === 'home'\) goHome\(\);/, 'home returns to graph');
+  assert.match(EXPLORER, /doc\.querySelector\('#add-band-btn'\)/, 'claim routes to add/edit');
 });
 
-test('brand and sign-in inset to the search pill arc centres', () => {
-  const mobileAt = EXPLORER.lastIndexOf('@media (max-width:720px){');
-  const mobile = EXPLORER.slice(mobileAt, EXPLORER.indexOf('function injectStyles', mobileAt));
-  assert.match(mobile, /\.sigma-wordmark\{align-self:flex-start;text-align:left;padding-left:24px\}/);
-  assert.match(INDEX_HTML, /padding: 6px calc\(3vw \+ 10px\) 0 0/);
-});
-
-test('mobile nav text respects the 12px floor', () => {
-  const mobileAt = EXPLORER.lastIndexOf('@media (max-width:720px){');
-  const mobile = EXPLORER.slice(mobileAt, EXPLORER.indexOf('function injectStyles', mobileAt));
-  const navCss = mobile.slice(mobile.indexOf('.sigma-mobile-nav{position'));
+test('floater text respects the 12px floor', () => {
+  const navCss = EXPLORER.slice(EXPLORER.indexOf('.sigma-mobile-nav{position:absolute;left:50%'),
+    EXPLORER.indexOf('@media (max-width:720px){'));
   for (const match of navCss.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) {
     assert.ok(Number(match[1]) >= 12, `font-size ${match[1]}px below floor`);
   }
