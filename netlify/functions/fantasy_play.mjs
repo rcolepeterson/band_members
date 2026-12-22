@@ -8,18 +8,24 @@
 //   returns 409 — the same one-play-per-day rule as Daily Chain
 //   (game_daily_play.mjs). The server recomputes the provisional score;
 //   the client's score is never trusted.
+//   EXCLUSIVITY (Aaron, 2026-12-22): a member already in a submitted
+//   lineup today cannot be submitted by anyone else today — 409 with
+//   the taken names. The check and the insert run in one transaction
+//   under a per-day advisory lock, so two simultaneous submits cannot
+//   both take the same member.
 //   -> { ok, date, lineup, provisional, valueSum, connectionBonus,
 //        pairs, capTotal, submittedAt }
 //
 // GET /api/fantasy-play (auth) — today's state, served at /api/fantasy-play
 //   from this same function:
 //   the user's lineup if any, provisional, final + win if settled, the
-//   day leaderboard, career wins + tier, whether today is settled, and
-//   yesterday's winner. It also carries `history`: the user's past
-//   lineups before today, newest first (date, final/provisional, won,
-//   five picks) — the "Your past games" list.
+//   day leaderboard (today's rows say Submitted — no score until the
+//   day settles), career wins + tier, whether today is settled, and
+//   `takenMemberIds`: the union of today's submitted member ids, IDs
+//   ONLY, never whose lineup — the page greys those cards out. It also
+//   carries `history`: the user's most recent 5 past lineups.
 //   -> { ok, date, settled, lineup, provisional, final, won,
-//        leaderboard, history, career, yesterday }
+//        leaderboard, history, career, takenMemberIds }
 //
 // Auth mirrors Daily Chain exactly (game_daily_play.mjs, 2026-10-08):
 // signed-in bearer token first; no token? a guest_session_id (POST body,
@@ -53,7 +59,8 @@ import {
   validateSlots,
   scoreLineup,
   tierForWins,
-  previousPacificDate,
+  takenMemberIds,
+  HISTORY_LIMIT,
 } from './_fantasy.mjs';
 import { loadLeaderboardEntries } from './fantasy_leaderboard.mjs';
 import { poolPlayer } from './_fantasy_pool.mjs';
@@ -147,25 +154,50 @@ async function careerFor(sql, userId) {
   };
 }
 
-async function yesterdayWinner(sql, today) {
-  const yesterday = previousPacificDate(today);
-  const rows = await sql`
-    select d.settled_at, d.winner_score,
-           coalesce(nullif(u.handle, ''), u.name, 'Player') as winner_name
-      from fantasy_days d
-      left join users u on u.id = d.winner_user_id
-     where d.play_date = ${yesterday}
-     limit 1
-  `.catch(() => []);
-  const row = rows && rows[0];
-  return {
-    date: yesterday,
-    settled: !!(row && row.settled_at),
-    winner:
-      row && row.winner_name
-        ? { name: row.winner_name, score: row.winner_score == null ? null : Number(row.winner_score) }
-        : null,
-  };
+
+// Race-safe exclusive insert. One transaction: first take a per-day
+// advisory lock (held to commit), THEN insert only if none of the five
+// members is already in someone else's lineup today. Two statements,
+// not one CTE: under READ COMMITTED the insert statement gets a fresh
+// snapshot after the lock wait, so it sees the winner's committed row.
+// A single-statement check-then-insert would snapshot before the lock
+// and both racers could pass. Returns the inserted rows ([] if the
+// insert was refused — taken member, or the user's own duplicate).
+export async function insertLineupExclusive(sql, {
+  userId, today, slotsJson, picksJson, capTotal, scored, pickIds,
+}) {
+  const lock = sql`
+    select pg_advisory_xact_lock(hashtext(${'fantasy-day:' + today}))
+  `;
+  const insert = sql`
+    insert into fantasy_lineups
+      (user_id, play_date, slots, picks, price_total, value_sum,
+       connection_bonus, pairs, provisional_score)
+    select ${userId}, ${today},
+           ${JSON.stringify(slotsJson)}::jsonb,
+           ${JSON.stringify(picksJson)}::jsonb,
+           ${capTotal}, ${scored.valueSum},
+           ${scored.connectionBonus},
+           ${JSON.stringify(scored.pairs)}::jsonb,
+           ${scored.provisional}
+     where not exists (
+       select 1
+         from fantasy_lineups l
+         cross join jsonb_each_text(l.slots) as kv
+        where l.play_date = ${today}
+          and l.user_id <> ${userId}
+          and kv.value = any(${pickIds}::text[])
+     )
+    on conflict (user_id, play_date) do nothing
+    returning *
+  `;
+  if (typeof sql.transaction === 'function') {
+    const [, inserted] = await sql.transaction([lock, insert]);
+    return inserted || [];
+  }
+  // Non-Neon fallback (tests / local stubs): sequential, same checks.
+  await lock;
+  return (await insert) || [];
 }
 
 export default async (req) => {
@@ -219,7 +251,12 @@ export default async (req) => {
       select * from fantasy_lineups
        where user_id = ${me.id} and play_date < ${today}
        order by play_date desc
-       limit 30
+       limit ${HISTORY_LIMIT}
+    `.catch(() => []);
+    // Today's taken members: union of every submitted lineup's picks.
+    // IDs only — never whose lineup, so no band can be reconstructed.
+    const takenRows = await sql`
+      select slots from fantasy_lineups where play_date = ${today}
     `.catch(() => []);
     return ok({
       date: today,
@@ -232,7 +269,7 @@ export default async (req) => {
       leaderboard: { scope: 'daily', date: today, total, entries },
       history: (historyRows || []).map(historyEntry).filter(Boolean),
       career: await careerFor(sql, me.id),
-      yesterday: await yesterdayWinner(sql, today),
+      takenMemberIds: takenMemberIds(takenRows),
     });
   }
 
@@ -268,36 +305,45 @@ export default async (req) => {
     price: player.price,
   }));
 
+  const pickIds = picks.map(({ player }) => player.member_id);
   let inserted;
   try {
-    inserted = await sql`
-      insert into fantasy_lineups
-        (user_id, play_date, slots, picks, price_total, value_sum,
-         connection_bonus, pairs, provisional_score)
-      values (${me.id}, ${today},
-              ${JSON.stringify(slotsJson)}::jsonb,
-              ${JSON.stringify(picksJson)}::jsonb,
-              ${capTotal}, ${scored.valueSum},
-              ${scored.connectionBonus},
-              ${JSON.stringify(scored.pairs)}::jsonb,
-              ${scored.provisional})
-      on conflict (user_id, play_date) do nothing
-      returning *
-    `;
+    inserted = await insertLineupExclusive(sql, {
+      userId: me.id, today, slotsJson, picksJson, capTotal, scored, pickIds,
+    });
   } catch (err) {
     console.error('fantasy-play: insert failed', err && err.message);
     return serverError('could not save the lineup');
   }
   if (!inserted || !inserted[0]) {
-    // Lost a race with a concurrent submit — the other one won.
+    // Refused: either this user already submitted today, or a pick was
+    // taken by an earlier (or simultaneous winning) submit.
     const rows = await sql`
       select * from fantasy_lineups
        where user_id = ${me.id} and play_date = ${today}
        limit 1
     `.catch(() => []);
-    return conflict('you already submitted a lineup today', {
-      lineup: rows && rows[0] ? publicLineup(rows[0]) : null,
-    });
+    if (rows && rows[0]) {
+      return conflict('you already submitted a lineup today', {
+        lineup: publicLineup(rows[0]),
+      });
+    }
+    const takenRows = await sql`
+      select slots from fantasy_lineups where play_date = ${today}
+    `.catch(() => []);
+    const taken = new Set(takenMemberIds(takenRows));
+    const blocked = picks.filter(({ player }) => taken.has(player.member_id));
+    const names = blocked.map(({ player }) => player.name).join(', ');
+    return conflict(
+      names
+        ? `${names} ${blocked.length === 1 ? 'was' : 'were'} already picked today — off the board. Swap ${blocked.length === 1 ? 'them' : 'those picks'} out and submit again.`
+        : 'one of your picks was already picked today — off the board. Swap them out and submit again.',
+      {
+        code: 'member_taken',
+        takenMemberIds: [...taken],
+        blockedMemberIds: blocked.map(({ player }) => player.member_id),
+      },
+    );
   }
 
   const row = inserted[0];
