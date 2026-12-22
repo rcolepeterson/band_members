@@ -18,8 +18,25 @@ test('games sheet lists every game + genre graph, current highlighted', () => {
   assert.match(html, /is-here" href="\/rawkle\/"/);
 });
 test('room is reserved so boards are not covered', () => {
-  assert.match(FLOATER_CSS, /body \{ padding-bottom: 104px !important; \}/);
+  assert.match(FLOATER_CSS, /--sdr-floater-reserve: calc\(84px/);
+  assert.match(FLOATER_CSS, /body \{ padding-bottom: var\(--sdr-floater-reserve\) !important;/);
   assert.match(FLOATER_CSS, /position: fixed/);
+});
+test('full-viewport shells shrink by the reserve, not under the floater', () => {
+  // Rawkle board+keyboard shell and ad-landing iframe shell
+  assert.match(FLOATER_CSS, /\.wrap:has\(#keyboard\), main:has\(#game-frame\)/);
+  assert.match(FLOATER_CSS, /height: calc\(100dvh - var\(--sdr-floater-reserve\)\) !important/);
+  // Daily/Fantasy arena, Cards phone table
+  assert.match(FLOATER_CSS, /\.arena, \.front-door/);
+  assert.match(FLOATER_CSS, /\.table-shell \{ height: calc\(100svh - var\(--sdr-floater-reserve\)\) !important; \}/);
+});
+test('rawkle tiles refit above the floater; no floater inside ad iframe', () => {
+  const rawkle = readFileSync(new URL('../rawkle/index.html', import.meta.url), 'utf8');
+  assert.match(rawkle, /--sdr-floater-reserve/);
+  assert.match(rawkle, /window\.innerHeight - reserve - chrome/);
+  const nav = readFileSync(new URL('../scripts/floater-nav.mjs', import.meta.url), 'utf8');
+  assert.match(nav, /window\.self === window\.top/);
+  assert.match(nav, /dispatchEvent\(new Event\('resize'\)\)/);
 });
 test('every game + genre page loads the shared floater', () => {
   const pages = ['rawkle/index.html', 'rawkle/alice-in-chains/index.html',
@@ -36,4 +53,10 @@ test('graph opens the requested panel on jump-back', () => {
   const t = readFileSync(new URL('../scripts/sigma-explorer.mjs', import.meta.url), 'utf8');
   assert.match(t, /panel=search\|saucer/);
   assert.match(t, /profile: 'more'/);
+});
+
+test('modals clear floater with sticky Play; genre chart+hint fit above it', () => {
+  assert.match(FLOATER_CSS, /max-height: calc\(100dvh - var\(--sdr-floater-reserve\) - 32px\) !important/);
+  assert.match(FLOATER_CSS, /\.rules-play, \.overlay \.sheet \.btn\.gold \{\s+position: sticky; bottom: 0;/);
+  assert.match(FLOATER_CSS, /\.chart-scroll, \.desc-rail \{\s+max-height: calc\(76dvh - var\(--sdr-floater-reserve\)\) !important; \}/);
 });
