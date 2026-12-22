@@ -2990,6 +2990,12 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   gap: 8px;
   flex-wrap: wrap;
 }
+.node-card__news { margin: 8px 0 2px; }
+.node-card__news a { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:12px;
+  background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); color:#e8e8e8;
+  font-size:13px; text-decoration:none; }
+.node-card__news .news-src { margin-left:auto; font-size:12px; color:#9c9c9c; }
+.node-card__news--quiet a { background:none; border-style:dashed; color:#bdbdbd; }
 .node-card__follow {
   /* Border cleanup: dot + word on a cyan-teal background shift, no
      border (cyan-teal, never the Hinge gold/blue meanings). Logic,
@@ -3498,7 +3504,10 @@ main.layout { padding: 0 !important; gap: 0 !important; }
    + 10 gap + 56 actions + 10 padding, plus the safe-area inset the nav
    itself pads for. One number, three owners: the nav (sigma-explorer),
    the bio card dock below, and the footer lift. */
-:root { --mobile-bottom-nav-h: calc(134px + env(safe-area-inset-bottom, 0px)); }
+:root { --mobile-bottom-nav-h: calc(86px + env(safe-area-inset-bottom, 0px)); } /* graph-home-v1 floater */
+/* graph-home-v1: clean title up top — Sign in lives in the profile card
+   (the floater proxies this button; signed-in chip stays). */
+#sign-in-btn { display: none !important; }
 /* Bio hide affordance (mockup v6): injected by sigma-explorer, phone
    only -- desktop card keeps its close x and corner dock. */
 .node-card__nav-hide { display: none; }
@@ -4818,6 +4827,9 @@ main.layout { padding: 0 !important; gap: 0 !important; }
           -->
           <button type="button" class="node-card__follow" id="node-card-follow" hidden></button>
         </div>
+        <!-- graph-home-v1 news badge: latest LW/BM story search for bands
+             with a public footprint; small bands get the dashed fallback. -->
+        <div class="node-card__news" id="node-card-news" hidden></div>
         <div class="node-card__sub" id="node-card-sub"></div>
       </div>
       <div class="node-card__rows" id="node-card-rows"></div>
@@ -9743,6 +9755,38 @@ function downloadPngBlob(blob) {
       return `${count === 1 ? singular : plural} · ${count}`;
     }
 
+    // graph-home-v1: news badge next to the socials. Bands with a public
+    // footprint (>=2 official links) link to the latest-story search on
+    // Loudwire; small bands get "Not in the news (yet)" + a one-liner and
+    // a pointer to their socials. Search-link v1: no fabricated headlines.
+    const NEWS_ONE_LINERS = [
+      'The underground keeps its secrets.',
+      'Too loud for the headlines. For now.',
+      'Press is coming. The riffs are already here.',
+      'No headlines yet — catch them before everyone else does.',
+    ];
+    function renderNewsBadge(node, links) {
+      const el = document.getElementById('node-card-news');
+      if (!el) return;
+      el.textContent = ''; el.hidden = true; el.classList.remove('node-card__news--quiet');
+      if (!node || node.type !== 'band') return;
+      const name = nodeName(node);
+      const linkCount = links ? Object.keys(links).filter(k => links[k]).length : 0;
+      const a = document.createElement('a');
+      a.target = '_blank'; a.rel = 'noopener';
+      if (linkCount >= 2) {
+        a.href = 'https://loudwire.com/?s=' + encodeURIComponent(name);
+        a.innerHTML = '<span>Latest news</span><span class="news-src">Loudwire / Blabbermouth</span>';
+      } else {
+        el.classList.add('node-card__news--quiet');
+        const social = (links && (links.instagram || links.facebook || links.website)) || null;
+        a.href = social || ('https://blabbermouth.net/?s=' + encodeURIComponent(name));
+        const line = NEWS_ONE_LINERS[Math.abs([...name].reduce((h,c)=>h*31+c.charCodeAt(0),0)) % NEWS_ONE_LINERS.length];
+        a.innerHTML = '<span>Not in the news (yet) — ' + line + '</span><span class="news-src">' + (social ? 'Their socials' : 'Blabbermouth') + '</span>';
+      }
+      el.appendChild(a); el.hidden = false;
+    }
+
     function populateNodeCard(node) {
       // Header: name + secondary line ("Genre · Location" for band, primary
       // instruments for musician). Genre lives here — as plain text next to /
@@ -9757,6 +9801,7 @@ function downloadPngBlob(blob) {
       const cardLinks = node.type === 'band' ? bandLinksForNode(node) : memberLinksForNode(node);
       renderBandNameLink(nodeCardName, nodeName(node), cardLinks.website);
       renderBandBadges(nodeCardBadges, cardLinks, BAND_BADGE_PLATFORMS);
+      renderNewsBadge(node, cardLinks);
       nodeCardSub.textContent = '';
       nodeCardRows.innerHTML = '';
       nodeCardConn.innerHTML = '';
