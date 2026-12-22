@@ -4,8 +4,8 @@
 // NETLIFY_DATABASE_URL unset the handlers short-circuit with 503, which
 // verifies the auth/validation/response layer without standing up
 // Postgres. The pure scoring logic lives in netlify/functions/_fantasy.mjs
-// and is tested directly here — including the sim's verified formula,
-// the solo-day share-1.0 case, and the strict Gold line.
+// and is tested directly here — including exclusivity helpers, the
+// no-crowd-split final, and the strict Gold line.
 //
 // The SQL cross-check below reads sql/fantasy-migration-v1.sql from the
 // repo root (same file Aaron runs in Neon's SQL editor) and verifies
@@ -30,6 +30,9 @@ import {
   scoreLineup,
   connectionBonusFor,
   finalScoreFor,
+  takenMemberIds,
+  takenPicks,
+  HISTORY_LIMIT,
   isWin,
   tierForWins,
   weekContaining,
@@ -235,29 +238,14 @@ test('provisional score is sum(V) + connection bonus', () => {
   assert.equal(scored.provisional, Math.round((sumV + scored.connectionBonus) * 100) / 100);
 });
 
-test('with no crowd-split (all shares 0) final equals provisional', () => {
+test('final equals provisional — crowd-split retired, shared picks score in full', () => {
   const { picks } = validateSlots(sampleLineup());
-  const provisional = scoreLineup(picks).provisional;
-  const final = finalScoreFor(picks, {}).final;
-  assert.equal(final, provisional);
+  assert.equal(finalScoreFor(picks).final, scoreLineup(picks).provisional);
 });
 
-test('solo day: share 1.0 still waters picks down — no lone-lineup exemption', () => {
-  const { picks } = validateSlots(sampleLineup());
-  const shares = {};
-  for (const { player } of picks) shares[player.member_id] = 1.0;
-  const { final, adjustments } = finalScoreFor(picks, shares);
-  // Each pick keeps V / 1.5 — the formula as written, not a special case.
-  for (const adj of adjustments) {
-    assert.equal(adj.adjusted, Math.round((adj.V / 1.5) * 100) / 100);
-  }
-  assert.ok(final < scoreLineup(picks).provisional);
-});
-
-test('two lineups sharing only Freddie settle exactly per the formula', () => {
+test('two lineups sharing Freddie both settle at full value (deploy-day edge)', () => {
   const freddie = POOL.find((p) => p.name === 'Freddie Mercury');
   assert.ok(freddie);
-  // Two valid lineups that share ONLY Freddie as a musician.
   const used = new Set([freddie.member_id]);
   const cheapest = (slot) => [...POOL]
     .filter((p) => p.eligible.includes(slot) && !used.has(p.member_id))
@@ -273,33 +261,31 @@ test('two lineups sharing only Freddie settle exactly per the formula', () => {
     used.add(slots.W);
     return slots;
   };
-  const a = fill({ V: freddie.member_id });
-  const b = fill({ V: freddie.member_id });
-  const pa = validateSlots(a);
-  const pb = validateSlots(b);
-  assert.equal(pa.ok, true, pa.error);
-  assert.equal(pb.ok, true, pb.error);
-  // Shares: Freddie 2/2 = 1.0, everyone else 1/2 = 0.5.
-  const shares = {};
-  for (const { player } of [...pa.picks, ...pb.picks]) {
-    shares[player.member_id] = (shares[player.member_id] || 0) + 0.5;
+  for (const slots of [fill({ V: freddie.member_id }), fill({ V: freddie.member_id })]) {
+    const check = validateSlots(slots);
+    assert.equal(check.ok, true, check.error);
+    const { final, valueSum, connectionBonus } = finalScoreFor(check.picks);
+    assert.equal(final, Math.round((valueSum + connectionBonus) * 100) / 100);
   }
-  assert.equal(shares[freddie.member_id], 1.0);
-  for (const { picks, label } of [{ picks: pa.picks, label: 'A' }, { picks: pb.picks, label: 'B' }]) {
-    const { final } = finalScoreFor(picks, shares);
-    // Independent recomputation from raw pool data (not the module's
-    // own bonus helper): adjusted V sum + shared-band pairs * 4, cap 16.
-    let adj = 0;
-    for (const { player } of picks) adj += player.V / (1 + 0.5 * shares[player.member_id]);
-    let pairCount = 0;
-    for (let i = 0; i < picks.length; i++) {
-      for (let j = i + 1; j < picks.length; j++) {
-        if (picks[i].player.all_bands.some((band) => picks[j].player.all_bands.includes(band))) pairCount++;
-      }
-    }
-    const expected = Math.round((adj + Math.min(16, pairCount * 4)) * 100) / 100;
-    assert.equal(final, expected, `lineup ${label} final must match the hand computation`);
-  }
+});
+
+test('takenMemberIds unions slots across rows, ids only', () => {
+  const rows = [
+    { slots: { V: 'a', G: 'b', B: 'c', D: 'd', W: 'e' } },
+    { slots: { V: 'a', G: 'f', B: 'g', D: 'h', W: 'i' } },
+    { slots: null },
+    null,
+  ];
+  assert.deepEqual(takenMemberIds(rows).sort(), ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']);
+  assert.deepEqual(takenMemberIds([]), []);
+});
+
+test('takenPicks names which of a lineup is already off the board', () => {
+  const { picks } = validateSlots(sampleLineup());
+  const blocked = takenPicks(picks, [picks[1].player.member_id]);
+  assert.equal(blocked.length, 1);
+  assert.equal(blocked[0].player.member_id, picks[1].player.member_id);
+  assert.equal(takenPicks(picks, []).length, 0);
 });
 
 // --- Gold line + tiers --------------------------------------------------------------
@@ -355,9 +341,13 @@ test('settle runs just after midnight Pacific via a UTC cron in the file', () =>
   assert.ok(body.includes("schedule: '5 8 * * *'"));
 });
 
-test('leaderboard tiebreak is connection bonus desc, then earliest submission', () => {
+test('leaderboard: unsettled rows carry no score; settled tiebreak bonus then earliest', () => {
   const body = src('netlify/functions/fantasy_leaderboard.mjs');
-  assert.match(body, /order by coalesce\(l\.final_score, l\.provisional_score\) desc,\s*l\.connection_bonus desc,\s*l\.submitted_at asc/);
+  assert.match(body, /order by \(l\.final_score is null\) asc,\s*l\.final_score desc,\s*l\.connection_bonus desc,\s*l\.submitted_at asc/);
+  assert.ok(body.includes("scoreType: settled ? 'final' : 'submitted'"));
+  assert.ok(body.includes('score: settled ? Number(r.final_score) : null'));
+  assert.ok(body.includes('connectionBonus: settled ? r.connection_bonus : null'));
+  assert.ok(!body.includes('provisional_score'), 'provisional score must not leave the server');
 });
 
 test('migration is idempotent and derives wins instead of counting them', () => {
@@ -374,18 +364,13 @@ test('migration is idempotent and derives wins instead of counting them', () => 
 
 // --- Patch pins: pool sort + today-state URL --------------------------------
 
-test('visiblePool sorts price desc, name as tiebreak', () => {
-  // visiblePool is an inner function of the page module, so — same
-  // precedent as tests/sigma-explorer-wiring.test.mjs — pin the exact
-  // sort on the shipped source instead of importing it.
+test('visiblePool filters to the active slot and sinks taken cards', () => {
   const body = src('fantasy/fantasy-game.mjs');
   const m = body.match(/function visiblePool\(\) \{([\s\S]*?)\n  \}/);
   assert.ok(m, 'visiblePool must exist in fantasy-game.mjs');
-  assert.match(
-    m[1],
-    /\.sort\(\(a, b\) => b\.price0 - a\.price0 \|\| a\.name\.localeCompare\(b\.name\)\)/,
-    'visiblePool must sort price descending with name as tiebreak',
-  );
+  assert.ok(m[1].includes('canFillSlot(p, state.activeSlot)'), 'pool filtered to the slot being filled');
+  assert.ok(m[1].includes('sinkTaken(sortPool(list, state.sort), pickedIds(), state.taken)'),
+    'taken cards sink below available ones');
 });
 
 test("today's state comes from /api/fantasy-play, never fantasy-today", () => {
@@ -448,25 +433,25 @@ test('historyEntry resolves a pick name from the frozen pool when the snapshot l
   assert.equal(historyEntry(null), null);
 });
 
-test('fantasy-play GET embeds history, newest first, before today only', () => {
+test('fantasy-play GET embeds history capped at five, newest first, before today only', () => {
   const body = src('netlify/functions/fantasy_play.mjs');
   assert.ok(body.includes('history: (historyRows || []).map(historyEntry).filter(Boolean)'));
-  assert.match(body, /where user_id = \$\{me\.id\} and play_date < \$\{today\}\s*order by play_date desc\s*limit 30/);
+  assert.match(body, /where user_id = \$\{me\.id\} and play_date < \$\{today\}\s*order by play_date desc\s*limit \$\{HISTORY_LIMIT\}/);
+  assert.equal(HISTORY_LIMIT, 5, 'past games capped at the most recent five');
 });
 
 // --- Compact-pass wiring pins -----------------------------------------------
 
-test('rules live in a popover, not inline on the page', () => {
+test('rules live behind a toggle popover; page lands on the game', () => {
   const page = src('fantasy/index.html');
   assert.ok(!page.includes('<section class="fantasy-rules">'), 'inline rules section must be gone');
   assert.ok(page.includes('id="rules-popover"'), 'rules popover must exist');
-  assert.ok(page.includes('id="rules-dontshow"'), 'rules popover needs the Don\'t show checkbox');
-  assert.ok(page.includes('fantasy-help-v1'), 'rules dismissal must persist in localStorage');
-  assert.ok(page.includes('id="rules-open-btn"'), 'a How to play button must reopen the rules');
-  // The copy itself is unchanged — same five paragraphs, Gold line intact.
-  assert.ok(page.includes('Beat the Gold line of <strong>69</strong>'));
-  assert.ok(page.includes('Crowd-split'));
-  assert.ok(page.includes('Ten wins make Gold. Twenty-five make Platinum.'));
+  assert.ok(page.includes('id="rules-open-btn"'), 'a Rules button must open the rules');
+  assert.ok(page.includes('Draft five. Beat 69.'), 'one short line up top');
+  assert.ok(!page.includes('fantasy-help-v1'), 'rules must not auto-open on arrival');
+  assert.ok(page.includes('First come, first served'), 'exclusivity rule is stated');
+  assert.ok(!page.includes('Crowd-split'), 'crowd-split copy is retired');
+  assert.ok(page.includes('Ten wins makes Gold, 25 makes Platinum.'));
 });
 
 test('leaderboard pills are compact, not full-width 44px tabs', () => {
@@ -477,13 +462,17 @@ test('leaderboard pills are compact, not full-width 44px tabs', () => {
   assert.ok(!m[1].includes('flex:1'), 'pills must not stretch full width');
 });
 
-test('pool cards are tap-to-open faces with the detail hidden until expanded', () => {
+test('mini pool cards tap open into the big gold-framed card', () => {
   const page = src('fantasy/index.html');
-  assert.ok(page.includes('.fantasy-card-detail[hidden]{display:none}'));
+  assert.ok(page.includes('grid-template-columns:repeat(6,minmax(0,1fr))'), '6 across on desktop');
+  assert.ok(page.includes('grid-template-columns:repeat(5,minmax(0,1fr))'), '5 across on a phone');
+  assert.ok(page.includes('id="card-popover"'), 'opened card lives in a popover');
+  assert.ok(page.includes('.open-card{'), 'big gold-framed card styles');
   const client = src('fantasy/fantasy-game.mjs');
-  assert.ok(client.includes("state.expandedId"), 'one expanded card at a time');
-  assert.ok(client.includes("aria-expanded"), 'expanded state must be exposed');
-  assert.ok(client.includes('fantasy-card-detail'), 'detail (bands, value, draft) renders inside the card');
+  assert.ok(client.includes('function openCard(p)'), 'tap opens the card');
+  assert.ok(client.includes('Unavailable — already picked'), 'taken card add button disabled with reason');
+  assert.ok(client.includes('Already picked — off the board today'));
+  assert.ok(client.includes('already picked'), 'pool header counts available vs picked');
 });
 
 test('past-games section exists and is hidden for signed-out visitors', () => {
@@ -493,4 +482,62 @@ test('past-games section exists and is hidden for signed-out visitors', () => {
   const client = src('fantasy/fantasy-game.mjs');
   assert.ok(client.includes("if (!isSignedIn() || !Array.isArray(history))"), 'signed-out visitors see no history');
   assert.ok(client.includes('renderHistory(data.history)'), 'history renders from the fantasy-play GET');
+});
+
+// --- Overhaul wiring: exclusivity, taken ids, no reveal --------------------
+
+test('fantasy-play GET returns taken member ids only, never whose lineup', () => {
+  const body = src('netlify/functions/fantasy_play.mjs');
+  assert.ok(body.includes('takenMemberIds: takenMemberIds(takenRows)'));
+  assert.ok(body.includes('select slots from fantasy_lineups where play_date = ${today}'));
+  assert.ok(!body.includes('yesterday'), 'no yesterday-winner reveal');
+});
+
+test('submit is race-safe: advisory lock then insert-if-not-taken, one transaction', async () => {
+  const body = src('netlify/functions/fantasy_play.mjs');
+  assert.ok(body.includes('pg_advisory_xact_lock'), 'per-day advisory lock');
+  assert.ok(body.includes('sql.transaction([lock, insert])'), 'lock and insert in one transaction');
+  assert.ok(body.includes('where not exists'), 'insert refuses a taken member');
+  assert.ok(body.includes('jsonb_each_text(l.slots)'), 'overlap checked against slot values');
+  assert.ok(body.includes("code: 'member_taken'"), 'clear taken error for the page');
+  assert.ok(body.includes('already picked today — off the board'));
+});
+
+test('insertLineupExclusive runs lock before insert inside the transaction', async () => {
+  const { insertLineupExclusive } = await import('../netlify/functions/fantasy_play.mjs');
+  const calls = [];
+  const sql = (strings, ...values) => {
+    const text = strings.join('?');
+    calls.push(text);
+    return { text, values };
+  };
+  sql.transaction = async (queries) => {
+    calls.push('TRANSACTION');
+    return queries.map((q, i) => (i === 1 ? [{ id: 'row-1' }] : [{ locked: true }]));
+  };
+  const inserted = await insertLineupExclusive(sql, {
+    userId: 'u1', today: '2026-12-22',
+    slotsJson: { V: 'a' }, picksJson: [], capTotal: 50,
+    scored: { valueSum: 10, connectionBonus: 0, pairs: [], provisional: 10 },
+    pickIds: ['a', 'b', 'c', 'd', 'e'],
+  });
+  assert.equal(inserted[0].id, 'row-1');
+  assert.ok(calls[0].includes('pg_advisory_xact_lock'), 'lock query built first');
+  assert.ok(calls[1].includes('insert into fantasy_lineups'), 'insert query built second');
+  assert.equal(calls[2], 'TRANSACTION');
+});
+
+test('settle scores without crowd-split and writes empty shares', () => {
+  const body = src('netlify/functions/fantasy_settle.mjs');
+  assert.ok(body.includes('finalScoreFor(picks)'), 'no shares passed to scoring');
+  assert.ok(!body.includes('count / total'), 'no pick-share computation');
+  assert.ok(body.includes("shares = '{}'::jsonb"));
+});
+
+test('page: today rows say Submitted, past games slice to five, guests stay clean', () => {
+  const client = src('fantasy/fantasy-game.mjs');
+  assert.ok(client.includes("sc.textContent = 'Submitted'"));
+  assert.ok(client.includes('history.slice(0, 5)'), 'client also caps past games at five');
+  assert.ok(client.includes('loadPublicBoards'), 'guests get public boards, no error state');
+  assert.ok(!client.includes('yesterdayWinner'), 'no winner reveal on the page');
 });
