@@ -2912,6 +2912,9 @@ main.layout { padding: 0 !important; gap: 0 !important; }
      details table fits comfortably on a 720px-tall viewport. */
   max-height: min(78vh, 640px);
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 14px 16px 14px 16px;
   background: rgba(11, 15, 22, 0.96);
   color: var(--color-text, #e6ecf3);
@@ -2931,6 +2934,19 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   pointer-events: none;
   font-size: 14px;
   line-height: 1.35;
+}
+/* No visible scrollbars on cards (Aaron, 2026-12-21): band card, how-to
+   and popovers still scroll, the bar never shows. */
+.node-card::-webkit-scrollbar,.graph-howto-card::-webkit-scrollbar,
+.graph-howto-scroll::-webkit-scrollbar{ display:none; width:0; height:0; }
+.graph-howto-card,.graph-howto-scroll{ scrollbar-width:none; -ms-overflow-style:none; overflow-x:hidden; }
+.node-card *{ max-width:100%; }
+.node-card.can-scroll-down {
+  /* Scroll affordance without a scrollbar: the next field peeks through a
+     fade at the cut edge while more content sits below; JS drops the class
+     at the bottom (or when nothing overflows) so the fade never lies. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
 }
 .node-card.is-open {
   opacity: 1;
@@ -3424,8 +3440,11 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 130px;
-  overflow-y: auto;
+  /* One long scroll (Aaron, 2026-12-21): no inner members scroller at any
+     viewport -- the card itself is the only scroll container. Mobile peek
+     still clips to two rows (its own rule below). */
+  max-height: none;
+  overflow: visible;
 }
 .node-card__chip {
   background: rgba(255, 255, 255, 0.08);
@@ -3859,12 +3878,11 @@ main.layout { padding: 0 !important; gap: 0 !important; }
        } catch (e) {}
      });
      window.__sdrGraphHowToBootWired = true;
-     var seen = false;
-     try { seen = !!localStorage.getItem(KEY); } catch (e) { seen = false; }
-     if (!seen) {
-       popover.dataset.bootHowTo = 'shown';
-       popover.hidden = false;
-     }
+     // Land on the graph (Aaron, 2026-12-21): no how-to card on open.
+     // Directions live in the profile card (How to explore); this script
+     // only wires dismiss/reopen, it never shows the card by itself.
+     popover.dataset.bootHowTo = 'manual-only';
+     popover.hidden = true;
    })();
  </script>
  <!-- Twinkling stars right away (Aaron, 2026-12-19): the module tag sits
@@ -5253,14 +5271,8 @@ main.layout { padding: 0 !important; gap: 0 !important; }
           if (sheetClose) sheetClose.click();
           open();
         });
-        // Already shown at first paint by the boot script -- including
-        // the case where the visitor dismissed it before the graph
-        // arrived. Never reopen it from here.
-        if (!popover.dataset.bootHowTo) {
-          try {
-            if (!localStorage.getItem(KEY)) open();
-          } catch { open(); }
-        }
+        // Never auto-open (Aaron, 2026-12-21): land on the graph;
+        // directions are one tap away in the profile card.
       })();
 
       // "No Rawk Found", with the offer to add the band.
@@ -9706,6 +9718,18 @@ function downloadPngBlob(blob) {
     let sigmaIslandState = { anchorId: null, island: false };
     const nodeCardBadges = document.getElementById('node-card-badges');
     const nodeCardEl = document.getElementById('node-card');
+    // Fade-edge scroll affordance: class on while content remains below.
+    function syncNodeCardScrollFade() {
+      if (!nodeCardEl) return;
+      const more = nodeCardEl.scrollHeight - nodeCardEl.scrollTop - nodeCardEl.clientHeight > 4;
+      nodeCardEl.classList.toggle('can-scroll-down', more && !nodeCardEl.classList.contains('node-card--peek'));
+    }
+    if (nodeCardEl) {
+      nodeCardEl.addEventListener('scroll', syncNodeCardScrollFade, { passive: true });
+      window.addEventListener('resize', syncNodeCardScrollFade);
+      new MutationObserver(() => requestAnimationFrame(syncNodeCardScrollFade))
+        .observe(nodeCardEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    }
     const nodeCardName = document.getElementById('node-card-name');
     const nodeCardSub = document.getElementById('node-card-sub');
     const nodeCardRows = document.getElementById('node-card-rows');
