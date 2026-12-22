@@ -1288,6 +1288,8 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
   display:flex;flex-direction:column;background:rgba(32,32,34,0.97);
   border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:10px;
   box-shadow:0 18px 44px rgba(0,0,0,0.55);max-height:min(72dvh,640px);overflow-y:auto}
+#${STAGE_ID}.sigma-kb-open .sigma-mobile-drawer{bottom:calc(var(--sigma-kb-inset,0px) + 10px);
+  max-height:calc(100dvh - var(--sigma-kb-inset,0px) - 64px)}
 #${STAGE_ID} .sigma-mobile-drawer[hidden]{display:none}
 #${STAGE_ID} .sigma-mobile-drawer a,#${STAGE_ID} .sigma-mobile-drawer button{
   display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:0;
@@ -1617,7 +1619,6 @@ function buildStage(doc, mount) {
       <button type="button" data-mobile-more="account" role="menuitem">Sign in</button>
       <button type="button" data-profile-claim role="menuitem"><span class="sigma-game-name">Claim your node<span class="sigma-game-desc">In a band? Add or edit your bands yourself</span></span></button>
       <button type="button" class="sigma-howto-link" role="menuitem">How to explore</button>
-      <button type="button" data-profile-action="filter" role="menuitem">Filter the tree</button>
       <button type="button" data-profile-action="share" role="menuitem">Share this graph</button>
       <button type="button" data-profile-action="feedback" role="menuitem">Send feedback</button>
       <a href="https://www.instagram.com/sixdegreesofrock" target="_blank" rel="noopener noreferrer" role="menuitem">Instagram</a>
@@ -5372,11 +5373,22 @@ export function initSigmaExplorer({
     if (input && doc.activeElement === input) input.blur();
   });
   if (win && win.visualViewport) {
-    win.visualViewport.addEventListener('resize', () => {
-      const kbOpen = win.innerHeight - win.visualViewport.height > 120;
+    // Anchor open cards above the keyboard (Aaron, 2026-12-21): the
+    // drawer is bottom-anchored to the layout viewport, so without this
+    // the keyboard covers Jump-to/Expand. Publish the keyboard inset
+    // as a CSS var; the kb-open drawer rule lifts + shrinks the card
+    // into the visible strip and it scrolls internally.
+    const syncKeyboardInset = () => {
+      const vv = win.visualViewport;
+      const inset = Math.max(0, win.innerHeight - vv.height - vv.offsetTop);
+      stage.style.setProperty('--sigma-kb-inset', `${Math.round(inset)}px`);
+      const kbOpen = inset > 120;
       stage.classList.toggle('sigma-kb-open',
         kbOpen || Boolean(input && doc.activeElement === input));
-    });
+    };
+    win.visualViewport.addEventListener('resize', syncKeyboardInset);
+    win.visualViewport.addEventListener('scroll', syncKeyboardInset);
+    syncKeyboardInset();
   }
 
   // The island row's "Know a connection? Add it": the edit flow lives in
