@@ -5420,6 +5420,16 @@ export function initSigmaExplorer({
       }
     });
   });
+  // Games floater jump-back (Aaron, 2026-12-22): /?panel=search|saucer|
+  // games|profile lands on the graph with that card open.
+  try {
+    const panel = new URLSearchParams(win.location.search).get('panel');
+    const actFor = { search: 'search', saucer: 'wander', games: 'games', profile: 'more' }[panel];
+    if (actFor) {
+      const btn = stage.querySelector(`[data-mobile-act="${actFor}"]`);
+      if (btn) setTimeout(() => btn.click(), 350);
+    }
+  } catch { /* panel param is best-effort */ }
   stage.querySelectorAll('[data-mobile-more]').forEach(item => {
     item.addEventListener('click', event => {
       const key = item.dataset.mobileMore;
