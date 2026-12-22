@@ -2778,7 +2778,7 @@ export function initSigmaExplorer({
       const node = masterById.get(anchorId);
       if (node && node.type === 'band') return 1;
     } catch (e) {}
-    return NEIGHBORHOOD_BUDGET.MAX_HOPS;
+    return Math.min(NEIGHBORHOOD_BUDGET.MAX_HOPS, NEIGHBORHOOD_BUDGET.LANDING_MAX_DEGREE);
   }
 
   function renderNeighborhood({ anchorId, maxNodes = state.maxNodes, animate = true }) {
@@ -3840,7 +3840,7 @@ export function initSigmaExplorer({
     try {
       if (masterById.has(anchorId)) return initialHopsForAnchor(anchorId);
     } catch (e) {}
-    return typeHint === 'band' ? 1 : NEIGHBORHOOD_BUDGET.MAX_HOPS;
+    return typeHint === 'band' ? 1 : Math.min(NEIGHBORHOOD_BUDGET.MAX_HOPS, NEIGHBORHOOD_BUDGET.LANDING_MAX_DEGREE);
   }
 
   function governorRefreshGroups() {
@@ -4197,8 +4197,8 @@ export function initSigmaExplorer({
     state.hubGroup = 0;
     const moved = await governorLoadView({
       anchorId: home,
-      hops,
-      maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
+      hops: Math.min(hops, NEIGHBORHOOD_BUDGET.LANDING_MAX_DEGREE),
+      maxNodes: NEIGHBORHOOD_BUDGET.LANDING_MAX_NODES,
       animate: true,
     });
     if (moved && moved !== 'superseded') openAnchorCardIfBand(state.anchorId);
@@ -4819,7 +4819,7 @@ export function initSigmaExplorer({
     if (state.governor) void governorGoHome(home);
     else renderNeighborhood({
       anchorId: home,
-      maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
+      maxNodes: NEIGHBORHOOD_BUDGET.LANDING_MAX_NODES,
       animate: true,
     });
     // Resetting is navigation too: retire any open card, since the view it
@@ -5173,7 +5173,7 @@ export function initSigmaExplorer({
   function setMobileDegree(degree) {
     const { degree: deg, maxNodes } = mobileDegreeBudget(degree);
     if (!state.anchorId) return;
-    if (deg === state.maxHops) {
+    if (deg === state.maxHops && state.maxNodes >= maxNodes) {
       mobileToast(`Already ${deg} degree${deg === 1 ? '' : 's'} out.`);
       return;
     }
@@ -5768,7 +5768,7 @@ export function initSigmaExplorer({
   } else {
     renderNeighborhood({
       anchorId: resolved.anchorId,
-      maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
+      maxNodes: NEIGHBORHOOD_BUDGET.LANDING_MAX_NODES,
       animate: false,
     });
     openAnchorCardIfBand(resolved.anchorId);
