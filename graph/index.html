@@ -14568,7 +14568,7 @@ function downloadPngBlob(blob) {
         // only the quiet news link loads, non-blocking, no cycle step burnt.
         void fetchOpeningPick({ advanceCycle: false }).then((pick) => renderOpeningStrip(pick));
       }
-      const viewUrl = () => `/api/graph-view?anchor=${encodeURIComponent(anchor)}&hops=${hops}&maxNodes=60&satelliteCap=7`;
+      const viewUrl = () => `/api/graph-view?anchor=${encodeURIComponent(anchor)}&hops=${Math.min(hops, 2)}&maxNodes=24&satelliteCap=7`; // landing cap 2deg/36 nodes (Aaron 2026-12-21)
       try {
         let viewRes = await fetch(viewUrl(), { signal: AbortSignal.timeout(8000) });
         // A rotation pick can go stale (band renamed or removed after the
