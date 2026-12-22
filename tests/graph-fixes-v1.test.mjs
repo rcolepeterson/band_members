@@ -200,7 +200,7 @@ test('chooseLabelPlacement: threads both sides dodge one line', () => {
 
 // --- wiring ----------------------------------------------------------------
 
-test('opening card: band anchor opens its card on boot, reset and next group', () => {
+test('opening card: no card on landing; reset/travel still open anchor card', () => {
   assert.match(explorer, /function openAnchorCardIfBand\(id\)/);
   // Person anchors (the rotating Blabbermouth opening pick names people:
   // Mike Ness, Joey Tempest) open their dominant band's card, never their
@@ -211,11 +211,11 @@ test('opening card: band anchor opens its card on boot, reset and next group', (
   assert.match(explorer, /const degree = viewGraph\.degree\(neighbor\);/,
     'dominant band wins by threads on screen');
   assert.match(explorer, /highlightFrom\(best\);/);
-  assert.match(explorer, /state\.openingCardPending = Boolean\(skipFirstPaint\);/);
+  assert.match(explorer, /state\.openingCardPending = false; \/\/ landing: constellation visible, no card auto-open/);
   assert.match(explorer, /if \(state\.openingCardPending\) \{[\s\S]{0,200}?openAnchorCardIfBand\(anchorId\);/,
     'governor boot opens the card in setGovernorView');
-  assert.match(explorer, /openAnchorCardIfBand\(resolved\.anchorId\);/,
-    'local first paint opens the card');
+  assert.doesNotMatch(explorer, /openAnchorCardIfBand\(resolved\.anchorId\);/,
+    'local first paint does not open the card');
   assert.match(explorer, /if \(!state\.governor\) openAnchorCardIfBand\(home\);/,
     'Reset reopens the opening band card');
 });
