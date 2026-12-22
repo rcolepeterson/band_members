@@ -724,7 +724,12 @@
         /* daily-oneview-v1: 46 is shell padding + margins alone; the row
            gaps were never subtracted, so the board spilled 25px over the
            message and keyboard on short phones. */
-        var availV = window.innerHeight - chrome - 46 - (MAX_TRIES - 1) * gapIn;
+        /* games-floater reserve: board + keyboard + footer fit above the
+           floating toolbar, never under it. Var set by floater-nav.mjs;
+           0 until it loads, then its resize dispatch refits. */
+        var reserve = parseFloat(getComputedStyle(document.documentElement)
+          .getPropertyValue("--sdr-floater-reserve")) || 0;
+        var availV = window.innerHeight - reserve - chrome - 46 - (MAX_TRIES - 1) * gapIn;
         var sizeV = Math.floor(availV / MAX_TRIES);
         if (sizeV > 0) size = Math.min(size, sizeV);
         return Math.max(9, Math.min(46, size));
