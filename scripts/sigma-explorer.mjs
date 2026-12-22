@@ -70,6 +70,7 @@ import {
   chooseLabelPlacement,
   anchorLabelSide,
   landingFit,
+  stretchPositionsY,
 } from './neighborhood-helpers.mjs';
 import { polygonLayout } from './polygon-layout.mjs';
 import {
@@ -1263,21 +1264,21 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-hero .sigma-prompt{display:none}
 #${STAGE_ID} .sigma-wordmark{font-weight:300;letter-spacing:0.34em;font-size:clamp(13px,1.6vw,18px);color:#e8e8e8}
 #${STAGE_ID} .sigma-footer-home,#${STAGE_ID} .sigma-footer .sigma-legal{display:none}
-#${STAGE_ID} .sigma-footer{bottom:calc(var(--mobile-bottom-nav-h,86px) + 8px)}
+#${STAGE_ID} .sigma-footer{bottom:calc(var(--mobile-bottom-nav-h,76px) + 8px)}
 #${STAGE_ID} .sigma-menu-toggle{display:none !important}
 #${STAGE_ID} .sigma-mobile-nav{position:absolute;left:50%;transform:translateX(-50%);
-  bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:15;width:min(372px,94vw);
-  display:block;padding:6px;border-radius:999px;background:rgba(28,28,30,0.92);
+  bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:15;width:min(372px,94vw);
+  display:block;padding:4px;border-radius:999px;background:rgba(28,28,30,0.92);
   border:1px solid rgba(255,255,255,0.09);box-shadow:0 14px 36px rgba(0,0,0,0.5);
   backdrop-filter:blur(10px);transition:transform 200ms ease}
 #${STAGE_ID}.sigma-kb-open .sigma-mobile-nav{transform:translate(-50%,140%)}
 #${STAGE_ID} .sigma-mobile-pill{display:none}
 #${STAGE_ID} .sigma-mobile-actions{display:flex;gap:2px}
-#${STAGE_ID} .sigma-mobile-act{flex:1;height:52px;box-sizing:border-box;display:flex;flex-direction:column;
+#${STAGE_ID} .sigma-mobile-act{flex:1;height:40px;box-sizing:border-box;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:1px;margin:0;padding:5px 2px;position:relative;
   background:none;border:1px solid transparent;border-radius:999px;color:#d8d8d8;
   font:inherit;font-size:12px;cursor:pointer}
-#${STAGE_ID} .sigma-mobile-act svg{stroke-width:1.5}
+#${STAGE_ID} .sigma-mobile-act svg{stroke-width:1.5;height:19px;width:21px;flex:none}
 #${STAGE_ID} .sigma-mobile-act:active,#${STAGE_ID} .sigma-mobile-act[aria-expanded="true"]{color:#ffc978;border-color:rgba(255,201,120,0.35)}
 #${STAGE_ID} .sigma-mobile-act[data-mobile-act="home"]{color:#ffc978}
 #${STAGE_ID} .sigma-mobile-badge{position:absolute;top:2px;right:calc(50% - 24px);min-width:20px;
@@ -1285,7 +1286,7 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
   line-height:1.35;border-radius:999px;padding:0 5px}
 #${STAGE_ID} .sigma-mobile-badge[hidden]{display:none}
 #${STAGE_ID} .sigma-mobile-drawer{position:absolute;left:50%;transform:translateX(-50%);
-  width:min(420px,94vw);z-index:16;bottom:calc(var(--mobile-bottom-nav-h,86px) + 10px);
+  width:min(420px,94vw);z-index:16;bottom:calc(var(--mobile-bottom-nav-h,76px) + 10px);
   display:flex;flex-direction:column;background:#202022;
   border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:10px;box-sizing:border-box;
   box-shadow:0 18px 44px rgba(0,0,0,0.55);max-height:min(72dvh,640px);overflow-y:auto;overflow-x:hidden;
@@ -1308,7 +1309,7 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
   -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent);
   mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent)}
 #${STAGE_ID} .sigma-search-slot,#${STAGE_ID} .sigma-search-slot .sigma-prompt{width:100%;box-sizing:border-box}
-#${STAGE_ID}.sigma-kb-open .sigma-mobile-drawer{bottom:max(calc(var(--sigma-kb-inset,0px) + 10px),calc(var(--mobile-bottom-nav-h,86px) + 10px));
+#${STAGE_ID}.sigma-kb-open .sigma-mobile-drawer{bottom:max(calc(var(--sigma-kb-inset,0px) + 10px),calc(var(--mobile-bottom-nav-h,76px) + 10px));
   max-height:calc(100dvh - var(--sigma-kb-inset,0px) - 64px)}
 #${STAGE_ID} .sigma-mobile-drawer[hidden]{display:none}
 #${STAGE_ID} .sigma-mobile-drawer>a,#${STAGE_ID} .sigma-mobile-drawer>button{
@@ -1347,8 +1348,23 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#f0a13c;color:#1a1206;font-weight:600}
 #${STAGE_ID} .sigma-profile-legal{padding:8px 12px 4px;font-size:12px;color:#8a8a8a;text-align:center}
 #${STAGE_ID} .sigma-profile-legal a{display:inline;width:auto;padding:0;border:0;font-size:12px;color:#8a8a8a}
+/* Search card never scrolls (Aaron, 2026-12-21): smaller Jump-to pills,
+   tighter gaps top to bottom, whole card fits above the floater on
+   mobile + DT. Tap targets stay 40px+ on pills/shuffle/expand, 44px
+   close. Keyboard-open keeps its scroll fallback for the shrunken
+   visible strip (rule below re-caps height only while typing). */
+#${STAGE_ID} #sigma-search-card{padding:6px 10px 4px;max-height:none;overflow-y:visible}
+#${STAGE_ID} #sigma-search-card .sigma-drawer-head{padding:0 12px 2px}
+#${STAGE_ID} #sigma-search-card .sigma-search-counts{padding:5px 12px 0;line-height:1.35}
+#${STAGE_ID} #sigma-search-card .sigma-jump{padding:3px 12px 1px}
+#${STAGE_ID} #sigma-search-card .sigma-jump-shuffle{min-height:40px;padding:2px 8px !important}
+#${STAGE_ID} #sigma-search-card .sigma-jump-chips{gap:5px;margin-top:3px}
+#${STAGE_ID} #sigma-search-card .sigma-jump-chips button{min-height:40px;padding:5px 11px;font-size:12.5px}
+#${STAGE_ID} #sigma-search-card .sigma-search-expand{padding:4px 12px 1px}
+#${STAGE_ID} #sigma-search-card .sigma-mobile-expand button{min-height:40px;min-width:42px;padding:5px 9px}
+#${STAGE_ID}.sigma-kb-open #sigma-search-card{max-height:calc(100dvh - var(--sigma-kb-inset,0px) - 64px);overflow-y:auto}
 #${STAGE_ID} .sigma-mobile-toast{position:absolute;left:50%;transform:translateX(-50%);z-index:17;
-  bottom:calc(var(--mobile-bottom-nav-h,86px) + 10px);display:block;max-width:86%;width:max-content;
+  bottom:calc(var(--mobile-bottom-nav-h,76px) + 10px);display:block;max-width:86%;width:max-content;
   background:rgba(32,32,34,0.97);border:1px solid rgba(255,201,120,0.4);border-radius:12px;padding:10px 16px;
   font-size:13px;color:#e8e8e8;box-shadow:0 18px 44px rgba(0,0,0,0.55);pointer-events:none}
 #${STAGE_ID} .sigma-mobile-toast[hidden]{display:none}
@@ -2614,7 +2630,14 @@ export function initSigmaExplorer({
     const insets = chromeInsets();
     // Never let the chrome claim so much that there is nothing left to draw in;
     // a very short window keeps a usable band in the middle.
-    const height = Math.max(host.height * 0.45, host.height - insets.top - insets.bottom);
+    // Card open on mobile: the free sky above it can be well under 45%
+    // of the screen; flooring there inflated the band and framed the
+    // constellation behind the card (Aaron, 2026-12-21). Trust the
+    // measured insets then, with a lower sanity floor.
+    const cardOpen = host.width > 0 && host.width <= NARROW_VIEWPORT_PX
+      && nodeCardEl && nodeCardEl.classList.contains('is-open')
+      && !nodeCardEl.classList.contains('node-card--nav-hidden');
+    const height = Math.max(host.height * (cardOpen ? 0.30 : 0.45), host.height - insets.top - insets.bottom);
     const top = Math.min(insets.top, Math.max(0, host.height - height));
     return { width: host.width, height, top, hostHeight: host.height };
   }
@@ -2686,6 +2709,15 @@ export function initSigmaExplorer({
   // Camera state { x, y, ratio } that frames the current view, or null when
   // the view can't be measured yet (no display data). The caller falls back
   // to the framed-centre fit state on null.
+  // Portrait aspect stretch: narrow skies get vertical spread so the
+  // constellation fills the frame (see stretchPositionsY).
+  function stretchForPortrait(positions) {
+    const rect = canvasHost.getBoundingClientRect();
+    if (!(rect.width > 0) || rect.width > NARROW_VIEWPORT_PX) return;
+    const factor = Math.min(1.45, Math.max(1, (rect.height / rect.width) / 1.35));
+    stretchPositionsY(positions, factor);
+  }
+
   function landingFitState() {
     renderer.refresh();
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -2709,10 +2741,16 @@ export function initSigmaExplorer({
     const perPixelX = Math.abs((toX.x - from.x) / 100);
     const perPixelY = Math.abs((toY.y - from.y) / 100);
     if (!(perPixelX > 0) || !(perPixelY > 0) || !(currentRatio > 0)) return null;
-    // Mobile: long names (Adrian Erlandsson) clipped at the screen edge
-    // with the desktop allowance; phones get a wider label allowance.
-    const allowancePx = area.width <= NARROW_VIEWPORT_PX
-      ? Math.min(150, Math.max(96, 0.32 * area.width))
+    // Mobile fit (Aaron, 2026-12-21): the old phone allowance reserved
+    // 96-150px PER SIDE for labels -- on a 390px screen that left ~62px
+    // for the constellation itself, a tiny knot in a sea of sky with
+    // labels dwarfing it. Reserve a sane 44px horizontally (edge names
+    // may kiss the edge; label blocking drops true collisions) and
+    // 24px vertically, with a 4% margin instead of 10%, so the
+    // constellation fills the frame between title and floater.
+    const narrow = area.width <= NARROW_VIEWPORT_PX;
+    const allowancePx = narrow
+      ? 44
       : Math.min(
         LANDING_LABEL_ALLOWANCE_MAX_PX,
         Math.max(
@@ -2726,12 +2764,12 @@ export function initSigmaExplorer({
     const fitWithAllowance = zoomScale => landingFit({
       minX, minY, maxX, maxY,
       labelUnitsX: allowancePx * perPixelX * zoomScale,
-      labelUnitsY: allowancePx * perPixelY * zoomScale,
+      labelUnitsY: (narrow ? 24 : allowancePx) * perPixelY * zoomScale,
       perPixelX, perPixelY,
       currentRatio,
       availW: area.width,
       availH: area.height,
-      margin: LANDING_MARGIN,
+      margin: narrow ? 0.04 : LANDING_MARGIN,
     });
     const first = fitWithAllowance(1);
     if (!first) return null;
@@ -2840,6 +2878,7 @@ export function initSigmaExplorer({
     if (anchorIsBand) {
       try {
         clusterTouringSatellites(positions, view.links, view.nodes, view.depths, anchorId);
+        stretchForPortrait(positions);
       } catch (e) {
         // Clustering is a visual enhancement -- it must never break the render.
         console.warn('Satellite clustering skipped:', e);
@@ -3922,6 +3961,7 @@ export function initSigmaExplorer({
     if (anchorIsBand) {
       try {
         clusterTouringSatellites(positions, links, nodes, depthsMap, anchorId);
+        stretchForPortrait(positions);
       } catch (e) {
         console.warn('Satellite clustering skipped:', e);
       }
@@ -4366,13 +4406,19 @@ export function initSigmaExplorer({
   // Single-node drag: only the grabbed node moves. Neighbors stay put,
   // edges stretch to show the connections are still there.
 
-  function startDrag(nodeId, clientX, clientY, pointerId) {
+  function startDrag(nodeId, clientX, clientY, pointerId, pointerType) {
     const graphPos = pointerToGraph(clientX, clientY);
     if (!graphPos) return false;
+    // Mobile: no node dragging (Aaron, 2026-12-21) -- pan/zoom only,
+    // nodes flew when trying to pan. Tap and long-press still tracked;
+    // the camera stays enabled so the gesture pans the sky instead.
+    // Desktop mouse drag stays.
+    const noNodeDrag = state.isNarrowViewport || pointerType === 'touch';
 
     dragState = {
       nodeId,
       pointerId,
+      noNodeDrag,
       origin: {
         x: viewGraph.getNodeAttribute(nodeId, 'x'),
         y: viewGraph.getNodeAttribute(nodeId, 'y'),
@@ -4395,7 +4441,9 @@ export function initSigmaExplorer({
       suppressNextClick = true;
     }, LONG_PRESS_MS);
 
-    try { renderer.getCamera().disable(); } catch (err) {}
+    if (!noNodeDrag) {
+      try { renderer.getCamera().disable(); } catch (err) {}
+    }
     return true;
   }
 
@@ -4411,6 +4459,8 @@ export function initSigmaExplorer({
       clearTimeout(dragState.longPressTimer);
       dragState.longPressTimer = null;
     }
+    // Mobile pan: node stays put, camera (still enabled) does the moving.
+    if (dragState.noNodeDrag) return;
 
     const graphPos = pointerToGraph(clientX, clientY);
     if (!graphPos) return;
@@ -4507,18 +4557,21 @@ export function initSigmaExplorer({
     });
     if (!nodeId) return; // pressed empty space: let it pan normally
 
-    if (startDrag(nodeId, e.clientX, e.clientY, e.pointerId)) {
+    if (startDrag(nodeId, e.clientX, e.clientY, e.pointerId, e.pointerType)) {
       // No preventDefault() here: it would block the compatibility mouse events
       // Sigma uses for clickNode detection, breaking tap-to-travel. Drag
       // prevention happens in pointermove once movement exceeds the threshold.
-      try { canvasHost.setPointerCapture(e.pointerId); } catch (err) {}
+      // Mobile pan: no capture either, Sigma needs the moves to pan.
+      if (!dragState.noNodeDrag) {
+        try { canvasHost.setPointerCapture(e.pointerId); } catch (err) {}
+      }
     }
   });
 
   canvasHost.addEventListener('pointermove', (e) => {
     if (!dragState || activePointers.size > 1) return;
     if (dragState.pointerId != null && e.pointerId !== dragState.pointerId) return;
-    e.preventDefault();
+    if (!dragState.noNodeDrag) e.preventDefault();
     moveDrag(e.clientX, e.clientY);
   });
 
@@ -5276,13 +5329,26 @@ export function initSigmaExplorer({
   // un-hides -- a new card must never arrive invisible.
   // Card hide/reopen changes the free sky: gently reframe into it
   // (existing 520ms landing animation, no jump).
+  let graphPointerDown = false;
+  canvasHost.addEventListener('pointerdown', () => { graphPointerDown = true; }, { passive: true });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(type =>
+    canvasHost.addEventListener(type, () => { graphPointerDown = false; }, { passive: true }));
   function reframeForCardChange() {
     if (!state.isNarrowViewport) return;
+    // Never fight a pan in progress: if a finger is down, the visitor
+    // owns the camera (Aaron, 2026-12-21 -- panning up above the card
+    // snapped back behind it).
+    if (graphPointerDown) return;
     const fit = landingFitState();
     if (!fit) return;
+    // Centre in the free sky above the card, not mid-screen: landingFit
+    // centres the bbox on the camera, so the chrome offset every other
+    // fit path applies must be added here too. Without it the
+    // constellation framed partly behind the open card.
+    const framed = { x: fit.x, y: fit.y + cameraOffsetY(fit.ratio), ratio: fit.ratio, angle: 0 };
     const camera = renderer.getCamera();
-    if (typeof camera.animate === 'function') camera.animate(fit, { duration: 520 }, positionOverlays);
-    else camera.setState(fit);
+    if (typeof camera.animate === 'function') camera.animate(framed, { duration: 520 }, positionOverlays);
+    else camera.setState(framed);
   }
   function setMobileCardHidden(hidden) {
     const was = nodeCardEl && nodeCardEl.classList.contains('node-card--nav-hidden');
@@ -5757,7 +5823,7 @@ export function initSigmaExplorer({
   // initialHopsForAnchor; starting at the default 2 hops made /?anchor=<band>
   // draw a big view and then snap to the small one (Cole, 2026-10-11).
   state.maxHops = initialHopsForAnchor(resolved.anchorId);
-  state.openingCardPending = Boolean(skipFirstPaint);
+  state.openingCardPending = false; // landing: constellation visible, no card auto-open (Aaron, 2026-12-21); tap/search/travel open cards
   if (skipFirstPaint) {
     // Governor boot: do NOT paint a local view. The caller (bootFromPage)
     // applies the server view via setGovernorView immediately after init,
@@ -5771,7 +5837,7 @@ export function initSigmaExplorer({
       maxNodes: NEIGHBORHOOD_BUDGET.LANDING_MAX_NODES,
       animate: false,
     });
-    openAnchorCardIfBand(resolved.anchorId);
+    // No card on landing (Aaron, 2026-12-21).
   }
   // The one and only write: canonicalise the link this visit arrived on. From
   // here the address bar stays put, so a refresh returns to this view.

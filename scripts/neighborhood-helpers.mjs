@@ -2428,6 +2428,23 @@ export function framingRatio({
  * Returns null for degenerate input (empty box, no available space, bad
  * numbers) so the caller can fall back to its framed-centre fit state.
  */
+/**
+ * Aspect stretch for portrait skies (Aaron, 2026-12-21): the layout is
+ * framed square, so on a phone the constellation occupied a thin band
+ * mid-screen with huge empty sky above/below. Stretching positions
+ * vertically around their centroid (cap 1.45) lets it fill the frame
+ * between title and floater. Mutates the Map in place; returns factor.
+ */
+export function stretchPositionsY(positions, factor) {
+  if (!positions || !(factor > 1)) return 1;
+  let cy = 0, n = 0;
+  positions.forEach(pt => { if (pt && Number.isFinite(pt.y)) { cy += pt.y; n++; } });
+  if (!n) return 1;
+  cy /= n;
+  positions.forEach(pt => { if (pt && Number.isFinite(pt.y)) pt.y = cy + (pt.y - cy) * factor; });
+  return factor;
+}
+
 export function landingFit({
   minX, minY, maxX, maxY,
   labelUnitsX = 0, labelUnitsY = 0,
