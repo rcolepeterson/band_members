@@ -648,7 +648,7 @@ const EDGE_COLOR = 'rgba(150,170,190,0.22)';
 // browser counts as narrow, so post images lighten slightly too — Aaron sees
 // that at approval time.
 const MOBILE_WEIGHT_FACTOR = 0.65;
-const MOBILE_EDGE_COLOR = 'rgba(150,170,190,0.17)';
+const MOBILE_EDGE_COLOR = 'rgba(150,170,190,0.11)'; // graph-home-v1: lighter mobile threads (Aaron)
 const NARROW_VIEWPORT_PX = 720;
 const DIM_LABEL_COLOR = 'rgba(150,163,178,0.75)';
 // How much a selected node grows. Used both when drawing and when framing.
@@ -1256,9 +1256,70 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
    two tiers live in the max-width:720px block below; this base rule is
    the whole desktop story, so desktop chrome is byte-for-byte the old
    footer home row. */
-#${STAGE_ID} .sigma-mobile-nav{display:none}
-#${STAGE_ID} .sigma-mobile-drawer{display:none}
-#${STAGE_ID} .sigma-mobile-toast{display:none}
+/* graph-home-v1 (Aaron, 2026-12-21): Instagram-style floating nav, exactly
+   5 buttons, same on mobile and desktop. Clean title up top, no search
+   bar; cards pop over the graph; grey/charcoal, hairline borders. */
+#${STAGE_ID} .sigma-hero .sigma-prompt{display:none}
+#${STAGE_ID} .sigma-wordmark{font-weight:300;letter-spacing:0.34em;font-size:clamp(13px,1.6vw,18px);color:#e8e8e8}
+#${STAGE_ID} .sigma-footer-home,#${STAGE_ID} .sigma-footer .sigma-legal{display:none}
+#${STAGE_ID} .sigma-footer{bottom:calc(var(--mobile-bottom-nav-h,86px) + 8px)}
+#${STAGE_ID} .sigma-menu-toggle{display:none !important}
+#${STAGE_ID} .sigma-mobile-nav{position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:15;width:min(372px,94vw);
+  display:block;padding:6px;border-radius:999px;background:rgba(28,28,30,0.92);
+  border:1px solid rgba(255,255,255,0.09);box-shadow:0 14px 36px rgba(0,0,0,0.5);
+  backdrop-filter:blur(10px);transition:transform 200ms ease}
+#${STAGE_ID}.sigma-kb-open .sigma-mobile-nav{transform:translate(-50%,140%)}
+#${STAGE_ID} .sigma-mobile-pill{display:none}
+#${STAGE_ID} .sigma-mobile-actions{display:flex;gap:2px}
+#${STAGE_ID} .sigma-mobile-act{flex:1;height:52px;box-sizing:border-box;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;margin:0;padding:5px 2px;position:relative;
+  background:none;border:1px solid transparent;border-radius:999px;color:#d8d8d8;
+  font:inherit;font-size:12px;cursor:pointer}
+#${STAGE_ID} .sigma-mobile-act svg{stroke-width:1.5}
+#${STAGE_ID} .sigma-mobile-act:active,#${STAGE_ID} .sigma-mobile-act[aria-expanded="true"]{color:#ffc978;border-color:rgba(255,201,120,0.35)}
+#${STAGE_ID} .sigma-mobile-act[data-mobile-act="home"]{color:#ffc978}
+#${STAGE_ID} .sigma-mobile-badge{position:absolute;top:2px;right:calc(50% - 24px);min-width:20px;
+  box-sizing:border-box;text-align:center;background:#f0a13c;color:#1a1206;font-size:12px;font-weight:700;
+  line-height:1.35;border-radius:999px;padding:0 5px}
+#${STAGE_ID} .sigma-mobile-badge[hidden]{display:none}
+#${STAGE_ID} .sigma-mobile-drawer{position:absolute;left:50%;transform:translateX(-50%);
+  width:min(420px,94vw);z-index:16;bottom:calc(var(--mobile-bottom-nav-h,86px) + 10px);
+  display:flex;flex-direction:column;background:rgba(32,32,34,0.97);
+  border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:10px;
+  box-shadow:0 18px 44px rgba(0,0,0,0.55);max-height:min(72dvh,640px);overflow-y:auto}
+#${STAGE_ID} .sigma-mobile-drawer[hidden]{display:none}
+#${STAGE_ID} .sigma-mobile-drawer a,#${STAGE_ID} .sigma-mobile-drawer button{
+  display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:0;
+  padding:11px 12px;border:0;border-bottom:1px solid rgba(255,255,255,0.06);border-radius:0;
+  background:none;color:#e8e8e8;font:inherit;font-size:15px;text-align:left;text-decoration:none;cursor:pointer;min-height:0}
+#${STAGE_ID} .sigma-mobile-drawer a:last-child,#${STAGE_ID} .sigma-mobile-drawer button:last-child{border-bottom:0}
+#${STAGE_ID} .sigma-mobile-drawer .sigma-mobile-drawer__hint{margin-left:auto;font-size:12px;color:#9c9c9c;text-align:right}
+#${STAGE_ID} .sigma-game-icon{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:#c9c9c9}
+#${STAGE_ID} .sigma-game-name{display:flex;flex-direction:column;gap:1px}
+#${STAGE_ID} .sigma-game-desc{font-size:12px;color:#9c9c9c}
+#${STAGE_ID} .sigma-rawkle-tiles{display:flex;gap:2px}
+#${STAGE_ID} .sigma-rawkle-tiles span{width:15px;height:18px;display:flex;align-items:center;justify-content:center;
+  background:#262628;border:1px solid rgba(255,255,255,0.14);color:#e8e8e8;font-size:12px;font-weight:600}
+#${STAGE_ID} .sigma-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:2px 12px 8px;color:#e8e8e8;font-size:15px}
+#${STAGE_ID} .sigma-drawer-close{width:auto !important;padding:2px 8px !important;border:0 !important;font-size:18px !important;color:#9c9c9c !important}
+#${STAGE_ID} .sigma-search-counts{padding:10px 12px 2px;font-size:12px;color:#9c9c9c;text-align:center}
+#${STAGE_ID} .sigma-jump{padding:8px 12px}
+#${STAGE_ID} .sigma-jump-label{font-size:12px;color:#9c9c9c;display:flex;justify-content:space-between;align-items:center}
+#${STAGE_ID} .sigma-jump-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#${STAGE_ID} .sigma-jump-chips button{width:auto;padding:7px 12px;border:1px solid rgba(255,255,255,0.12) !important;border-radius:999px;font-size:13px}
+#${STAGE_ID} .sigma-jump-shuffle{width:auto !important;padding:2px 6px !important;border:0 !important;font-size:13px !important;color:#9c9c9c !important}
+#${STAGE_ID} .sigma-search-expand{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;color:#9c9c9c}
+#${STAGE_ID} .sigma-mobile-expand{display:flex;gap:2px;background:rgba(255,255,255,0.05);border-radius:999px;padding:3px}
+#${STAGE_ID} .sigma-mobile-expand button{width:auto;border:0 !important;background:none;color:#9c9c9c;font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:0}
+#${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#f0a13c;color:#1a1206;font-weight:600}
+#${STAGE_ID} .sigma-profile-legal{padding:8px 12px 4px;font-size:12px;color:#8a8a8a;text-align:center}
+#${STAGE_ID} .sigma-profile-legal a{display:inline;width:auto;padding:0;border:0;font-size:12px;color:#8a8a8a}
+#${STAGE_ID} .sigma-mobile-toast{position:absolute;left:50%;transform:translateX(-50%);z-index:17;
+  bottom:calc(var(--mobile-bottom-nav-h,86px) + 10px);display:block;max-width:86%;width:max-content;
+  background:rgba(32,32,34,0.97);border:1px solid rgba(255,201,120,0.4);border-radius:12px;padding:10px 16px;
+  font-size:13px;color:#e8e8e8;box-shadow:0 18px 44px rgba(0,0,0,0.55);pointer-events:none}
+#${STAGE_ID} .sigma-mobile-toast[hidden]{display:none}
 
 @media (max-width:720px){
   #${STAGE_ID} .sigma-hero{width:min(94vw,620px);gap:8px}
@@ -1302,58 +1363,13 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
      on a phone, so its end arcs centre 22px in; 24px at mockup scale.
      The wordmark left-aligns over the left arc; Sign in (page header)
      mirrors it over the right arc from graph/index.html. */
-  #${STAGE_ID} .sigma-wordmark{align-self:flex-start;text-align:left;padding-left:24px}
+  #${STAGE_ID} .sigma-wordmark{align-self:center;text-align:center;padding-left:0}
   /* Two tiers, 10px rhythm throughout (mockup v3/v9): context pill,
      action row, and the bio card 10px above the pill (page CSS). */
-  #${STAGE_ID} .sigma-mobile-nav{position:absolute;left:0;right:0;bottom:0;z-index:15;
-    display:flex;flex-direction:column;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));
-    background:linear-gradient(0deg,rgba(6,9,14,0.95) 55%,rgba(6,9,14,0))}
+  /* floater base rules above own the nav at every viewport */
   /* Keyboard up: the nav slides under it and the bio card does NOT bump
      up over the graph (Aaron, mockup v4). Search stays pinned at top. */
-  #${STAGE_ID}.sigma-kb-open .sigma-mobile-nav{transform:translateY(120%)}
-  #${STAGE_ID} .sigma-mobile-nav{transition:transform 200ms ease}
-  #${STAGE_ID} .sigma-mobile-pill{display:flex;align-items:center;gap:8px;height:48px;box-sizing:border-box;
-    background:rgba(11,15,22,0.96);border:1px solid rgba(230,236,243,0.14);border-radius:999px;
-    padding:6px 8px 6px 18px;box-shadow:0 12px 32px rgba(0,0,0,0.5)}
-  #${STAGE_ID} .sigma-mobile-ctx{flex:1;min-width:0;border:0;background:none;margin:0;padding:0;
-    text-align:left;font:inherit;font-size:14px;color:#e6ecf3;white-space:nowrap;overflow:hidden;
-    text-overflow:ellipsis;cursor:pointer}
-  #${STAGE_ID} .sigma-mobile-ctx b{color:#ffc978;font-weight:600}
-  #${STAGE_ID} .sigma-mobile-ctx span{color:rgba(230,236,243,0.62)}
-  #${STAGE_ID} .sigma-mobile-expand{display:flex;gap:2px;flex:none;background:rgba(255,255,255,0.05);
-    border-radius:999px;padding:3px}
-  #${STAGE_ID} .sigma-mobile-expand button{border:0;background:none;color:rgba(230,236,243,0.62);
-    font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:0}
-  #${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#f0a13c;color:#1a1206;font-weight:600}
-  #${STAGE_ID} .sigma-mobile-actions{display:flex;gap:6px}
-  #${STAGE_ID} .sigma-mobile-act{flex:1;height:56px;box-sizing:border-box;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:3px;margin:0;padding:7px 2px;position:relative;
-    background:rgba(11,15,22,0.96);border:1px solid rgba(230,236,243,0.14);border-radius:16px;
-    color:#e6ecf3;font:inherit;font-size:12px;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.45)}
-  #${STAGE_ID} .sigma-mobile-act:active{border-color:#f0a13c;color:#ffc978}
-  #${STAGE_ID} .sigma-mobile-act[aria-expanded="true"]{border-color:#f0a13c;color:#ffc978}
-  #${STAGE_ID} .sigma-mobile-act.is-unavailable{color:rgba(230,236,243,0.4)}
-  #${STAGE_ID} .sigma-mobile-badge{position:absolute;top:4px;right:calc(50% - 24px);min-width:20px;
-    box-sizing:border-box;text-align:center;background:#f0a13c;color:#1a1206;font-size:12px;font-weight:700;
-    line-height:1.35;border-radius:999px;padding:0 5px}
-  #${STAGE_ID} .sigma-mobile-badge[hidden]{display:none}
-  /* Games / More drawers: one sheet above the nav, same card language. */
-  #${STAGE_ID} .sigma-mobile-drawer{position:absolute;left:14px;right:14px;z-index:16;
-    bottom:var(--mobile-bottom-nav-h,134px);display:flex;flex-direction:column;
-    background:rgba(11,15,22,0.97);border:1px solid rgba(230,236,243,0.14);border-radius:16px;
-    padding:8px;box-shadow:0 18px 44px rgba(0,0,0,0.55)}
-  #${STAGE_ID} .sigma-mobile-drawer[hidden]{display:none}
-  #${STAGE_ID} .sigma-mobile-drawer a,#${STAGE_ID} .sigma-mobile-drawer button{
-    display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;
-    margin:0;padding:13px 14px;border:0;border-radius:10px;background:none;color:#e6ecf3;
-    font:inherit;font-size:15px;text-align:left;text-decoration:none;cursor:pointer;min-height:0}
-  #${STAGE_ID} .sigma-mobile-drawer a:active,#${STAGE_ID} .sigma-mobile-drawer button:active{background:rgba(255,255,255,0.06)}
-  #${STAGE_ID} .sigma-mobile-drawer .sigma-mobile-drawer__hint{font-size:12px;color:rgba(230,236,243,0.55)}
-  #${STAGE_ID} .sigma-mobile-toast{position:absolute;left:50%;transform:translateX(-50%);z-index:17;
-    bottom:var(--mobile-bottom-nav-h,134px);display:block;max-width:86%;width:max-content;
-    background:rgba(11,15,22,0.97);border:1px solid #f0a13c;border-radius:12px;padding:10px 16px;
-    font-size:13px;color:#e6ecf3;box-shadow:0 18px 44px rgba(0,0,0,0.55);pointer-events:none}
-  #${STAGE_ID} .sigma-mobile-toast[hidden]{display:none}
+  /* graph-home-v1: floater/drawer/toast styles are base rules now */
 }
 `;
 
@@ -1557,18 +1573,27 @@ function buildStage(doc, mount) {
       </div>
       <p class="sigma-legal"><a href="/privacy.html">Privacy</a><span aria-hidden="true"> &middot; </span><a href="/terms.html">Terms</a><span aria-hidden="true"> &middot; </span><button type="button" class="sigma-howto-link">How to explore</button></p>
     </div>
-    <!-- Mobile bottom nav (bottom-nav-mobile-v1, Aaron 2026-12-20): two
-         tiers in thumb reach, Comet-style. Context pill (anchor, degree,
-         node count, Expand segments) over the action row. Display:none
-         above 720px -- desktop chrome is untouched. Back retraces
-         constellations, Home is the main page, Wander is the saucer
-         (badge mirrors the search-pill trail count), Games and More
-         open drawers, Sign in proxies the page header's own control.
-         Unavailable actions stay put and explain themselves (Aaron's
-         stable-controls rule). -->
+    <!-- graph-home-v1 (Aaron, 2026-12-21): floating 5-button nav, same
+         mobile + desktop. Search / saucer playlist / home / games /
+         profile. Cards pop over the graph; graph never moves. -->
     <nav class="sigma-mobile-nav" aria-label="Graph navigation">
-      <div class="sigma-mobile-pill">
-        <button type="button" class="sigma-mobile-ctx" aria-label="Show this band's card"></button>
+      <div class="sigma-mobile-actions">
+        <button type="button" class="sigma-mobile-act" data-mobile-act="search" aria-expanded="false" aria-controls="sigma-search-card" aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Search</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="wander" aria-label="Saucer — your playlist"><span class="sigma-mobile-badge" hidden></span><svg width="24" height="21" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><ellipse cx="14" cy="15" rx="12" ry="4.4"/><path d="M8.5 12.5a5.5 4.4 0 0 1 11 0"/></svg>Saucer</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="home" aria-label="Home — back to the graph"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/></svg>Home</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="games" aria-expanded="false" aria-controls="sigma-mobile-games" aria-label="Games"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="5.5"/><line x1="8" y1="10.5" x2="8" y2="15"/><line x1="5.8" y1="12.7" x2="10.2" y2="12.7"/><circle cx="16" cy="11.4" r=".7" fill="currentColor"/><circle cx="18.2" cy="14" r=".7" fill="currentColor"/></svg>Games</button>
+        <button type="button" class="sigma-mobile-act" data-mobile-act="more" aria-expanded="false" aria-controls="sigma-mobile-more" aria-label="Profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.5" r="3"/><path d="M6 19c1.4-2.6 3.6-3.9 6-3.9s4.6 1.3 6 3.9"/></svg>Profile</button>
+      </div>
+    </nav>
+    <div class="sigma-mobile-drawer" id="sigma-search-card" role="dialog" aria-label="Search" hidden>
+      <div class="sigma-drawer-head"><span>Search</span><button type="button" class="sigma-drawer-close" data-drawer-close aria-label="Close search">&#8964;</button></div>
+      <div class="sigma-search-slot"></div>
+      <p class="sigma-search-counts" data-search-counts></p>
+      <div class="sigma-jump">
+        <div class="sigma-jump-label"><span>Jump to a band &middot; Loudwire picks</span><button type="button" class="sigma-jump-shuffle" data-jump-shuffle aria-label="Shuffle jump-to bands">Shuffle</button></div>
+        <div class="sigma-jump-chips" data-jump-chips></div>
+      </div>
+      <div class="sigma-search-expand"><span>Expand</span>
         <div class="sigma-mobile-expand" role="group" aria-label="Expand degree">
           <button type="button" data-degree="1" aria-pressed="false">1&deg;</button>
           <button type="button" data-degree="2" aria-pressed="false">2&deg;</button>
@@ -1576,30 +1601,30 @@ function buildStage(doc, mount) {
           <button type="button" data-degree="4" aria-pressed="false">4&deg;</button>
         </div>
       </div>
-      <div class="sigma-mobile-actions">
-        <button type="button" class="sigma-mobile-act" data-mobile-act="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 5 8 12 14.5 19"/></svg>Back</button>
-        <button type="button" class="sigma-mobile-act" data-mobile-act="home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/></svg>Home</button>
-        <button type="button" class="sigma-mobile-act" data-mobile-act="wander"><span class="sigma-mobile-badge" hidden></span><svg width="22" height="20" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><ellipse cx="14" cy="14" rx="12" ry="4.6"/><path d="M8.5 11.5a5.5 4.4 0 0 1 11 0"/></svg>Wander</button>
-        <button type="button" class="sigma-mobile-act" data-mobile-act="games" aria-expanded="false" aria-controls="sigma-mobile-games"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="5.5"/><line x1="8" y1="10.5" x2="8" y2="15"/><line x1="5.8" y1="12.7" x2="10.2" y2="12.7"/><circle cx="16" cy="11.4" r=".6" fill="currentColor"/><circle cx="18.2" cy="14" r=".6" fill="currentColor"/></svg>Games</button>
-        <button type="button" class="sigma-mobile-act" data-mobile-act="signin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg>Sign in</button>
-        <button type="button" class="sigma-mobile-act" data-mobile-act="more" aria-expanded="false" aria-controls="sigma-mobile-more"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>More</button>
-      </div>
-    </nav>
-    <div class="sigma-mobile-drawer" id="sigma-mobile-games" role="menu" aria-label="Games" hidden>
-      <a href="/daily" role="menuitem">Daily Chain <span class="sigma-mobile-drawer__hint">today&rsquo;s chain</span></a>
-      <a href="/rawkle" role="menuitem">Rawkle <span class="sigma-mobile-drawer__hint">guess the band</span></a>
-      <a href="/cards" role="menuitem">The Card Game <span class="sigma-mobile-drawer__hint">52 band cards</span></a>
-      <a href="/fantasy" role="menuitem">Fantasy <span class="sigma-mobile-drawer__hint">draft under $100</span></a>
-      <a href="/hinge" role="menuitem">The Hinge <span class="sigma-mobile-drawer__hint">same thread, opposite universe</span></a>
+      <p class="sigma-search-counts">Today&rsquo;s constellation via <a data-mobile-more="blabbermouth" href="https://blabbermouth.net/" target="_blank" rel="noopener noreferrer" style="display:inline;width:auto;padding:0;border:0;font-size:12px;color:#c9c9c9">Blabbermouth</a></p>
     </div>
-    <div class="sigma-mobile-drawer" id="sigma-mobile-more" role="menu" aria-label="More" hidden>
+    <div class="sigma-mobile-drawer" id="sigma-mobile-games" role="menu" aria-label="Games" hidden>
+      <div class="sigma-drawer-head"><span>Games</span><button type="button" class="sigma-drawer-close" data-drawer-close aria-label="Close games">&#8964;</button></div>
+      <a href="/rawkle" role="menuitem"><span class="sigma-game-icon"><span class="sigma-rawkle-tiles" aria-hidden="true"><span>R</span><span>A</span><span>W</span></span></span><span class="sigma-game-name">Rawkle<span class="sigma-game-desc">Name the band in six tries</span></span></a>
+      <a href="/daily" role="menuitem"><span class="sigma-game-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="2.4"/><circle cx="19" cy="12" r="2.4"/><path d="M7.4 12h9.2"/></svg></span><span class="sigma-game-name">Daily Chain<span class="sigma-game-desc" data-daily-pair>Connect today&rsquo;s two bands</span></span></a>
+      <a href="/cards" role="menuitem"><span class="sigma-game-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="6" width="12" height="15" rx="2"/><path d="M8 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2"/></svg></span><span class="sigma-game-name">The Card Game<span class="sigma-game-desc">Six Degrees, dealt as cards</span></span></a>
+      <a href="/fantasy" role="menuitem"><span class="sigma-game-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.2l-5.1 2.7L8 13.3 3.8 9.4l5.7-.7z"/></svg></span><span class="sigma-game-name">Fantasy<span class="sigma-game-desc">Draft 5 picks &middot; $100 cap</span></span></a>
+      <a href="/hinge" role="menuitem"><span class="sigma-game-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8V4M12 14.2V20M9.8 12H4M14.2 12H20"/></svg></span><span class="sigma-game-name">The Hinge<span class="sigma-game-desc">Who connects two bands?</span></span></a>
+      <a href="/genre-graph" role="menuitem"><span class="sigma-game-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="10" cy="18" r="2"/><path d="M7.8 7l8.2.7M7 7.8l2 8.2M16.5 9.7l-5 6.6"/></svg></span><span class="sigma-game-name">Genre Graph<span class="sigma-game-desc">Explore by sound</span></span></a>
+    </div>
+    <div class="sigma-mobile-drawer" id="sigma-mobile-more" role="menu" aria-label="Profile" hidden>
+      <div class="sigma-drawer-head"><span>Profile</span><button type="button" class="sigma-drawer-close" data-drawer-close aria-label="Close profile">&#8964;</button></div>
+      <button type="button" data-mobile-more="account" role="menuitem">Sign in</button>
+      <button type="button" data-profile-claim role="menuitem"><span class="sigma-game-name">Claim your node<span class="sigma-game-desc">In a band? Add or edit your bands yourself</span></span></button>
       <button type="button" class="sigma-howto-link" role="menuitem">How to explore</button>
-      <a href="/" role="menuitem">About <span class="sigma-mobile-drawer__hint">the main page</span></a>
-      <button type="button" data-mobile-more="counts" role="menuitem">Counts</button>
-      <a data-mobile-more="blabbermouth" href="https://blabbermouth.net/" target="_blank" rel="noopener noreferrer" role="menuitem">Blabbermouth</a>
-      <button type="button" data-mobile-more="account" role="menuitem">Account</button>
-      <a href="/privacy.html" role="menuitem">Privacy</a>
-      <a href="/terms.html" role="menuitem">Terms</a>
+      <button type="button" data-profile-action="filter" role="menuitem">Filter the tree</button>
+      <button type="button" data-profile-action="share" role="menuitem">Share this graph</button>
+      <button type="button" data-profile-action="feedback" role="menuitem">Send feedback</button>
+      <a href="https://www.instagram.com/sixdegreesofrock" target="_blank" rel="noopener noreferrer" role="menuitem">Instagram</a>
+      <a href="https://www.tiktok.com/@sixdegreesofrock" target="_blank" rel="noopener noreferrer" role="menuitem">TikTok</a>
+      <a href="https://www.youtube.com/@SixDegreesofRock" target="_blank" rel="noopener noreferrer" role="menuitem">YouTube</a>
+      <button type="button" data-profile-sound role="menuitem" aria-pressed="true">Sound<span class="sigma-mobile-drawer__hint" data-sound-state>On</span></button>
+      <p class="sigma-profile-legal"><a href="/privacy.html">Privacy Policy</a> &middot; <a href="/terms.html">Terms</a></p>
     </div>
     <div class="sigma-mobile-toast" role="status" hidden></div>
   `;
@@ -4986,9 +5011,15 @@ export function initSigmaExplorer({
   const mobileCtxEl = stage.querySelector('.sigma-mobile-ctx');
   const mobileToastEl = stage.querySelector('.sigma-mobile-toast');
   const mobileDrawers = {
+    search: stage.querySelector('#sigma-search-card'),
     games: stage.querySelector('#sigma-mobile-games'),
     more: stage.querySelector('#sigma-mobile-more'),
   };
+  // graph-home-v1: the search form moves into the search card (handlers
+  // ride along); the top keeps only the clean title.
+  const searchSlot = stage.querySelector('.sigma-search-slot');
+  const promptEl = stage.querySelector('.sigma-prompt');
+  if (searchSlot && promptEl) searchSlot.appendChild(promptEl);
   let mobileAnchorHistory = [];
   let mobileLastAnchorId = null;
   let mobileSuppressHistory = false;
@@ -5021,14 +5052,14 @@ export function initSigmaExplorer({
   }
 
   function syncMobileSignIn() {
-    const button = stage.querySelector('[data-mobile-act="signin"]');
+    const button = stage.querySelector('[data-mobile-more="account"]');
     if (!button) return;
     const headerUser = doc.querySelector('#header-user');
     const signedIn = Boolean(headerUser && !headerUser.hidden);
     const label = signedIn ? 'Account' : 'Sign in';
     if (button.dataset.label !== label) {
       button.dataset.label = label;
-      button.lastChild.textContent = label;
+      button.textContent = label;
       button.setAttribute('aria-label', label);
     }
   }
@@ -5062,6 +5093,12 @@ export function initSigmaExplorer({
       // Visual only, never aria-disabled/disabled: the button must stay
       // tappable so it can explain itself (stable-controls rule).
       backButton.classList.toggle('is-unavailable', mobileAnchorHistory.length === 0);
+    }
+    const countsLine = stage.querySelector('[data-search-counts]');
+    if (countsLine) {
+      const ctx = stage.querySelector('.sigma-context');
+      countsLine.textContent = (ctx && ctx.textContent.trim())
+        || `${state.view.nodes.length} nodes in this constellation`;
     }
     const blabbermouth = stage.querySelector('[data-mobile-more="blabbermouth"]');
     const stripLink = doc.querySelector('#opening-strip-link');
@@ -5216,7 +5253,6 @@ export function initSigmaExplorer({
   stage.querySelectorAll('.sigma-mobile-expand button').forEach(button => {
     button.addEventListener('click', event => {
       event.stopPropagation();
-      closeMobileDrawers();
       setMobileDegree(Number(button.dataset.degree));
     });
   });
@@ -5224,15 +5260,22 @@ export function initSigmaExplorer({
     button.addEventListener('click', event => {
       event.stopPropagation();
       const act = button.dataset.mobileAct;
-      if (act === 'games' || act === 'more') { toggleMobileDrawer(act); return; }
+      if (act === 'games' || act === 'more' || act === 'search') {
+        toggleMobileDrawer(act);
+        if (act === 'search' && mobileDrawers.search && !mobileDrawers.search.hidden) {
+          renderJumpChips();
+          if (input) input.focus();
+        }
+        if (act === 'games') loadDailyPair();
+        return;
+      }
       closeMobileDrawers();
-      if (act === 'back') mobileGoBack();
-      else if (act === 'home') { if (win) win.location.assign('/'); }
+      if (act === 'home') goHome();
       else if (act === 'wander') {
         const pill = doc.querySelector('#wander-pill');
         if (pill) pill.click();
         else mobileToast('Wander wakes up once you start travelling the graph.');
-      } else if (act === 'signin') mobileSignIn();
+      }
     });
   });
   stage.querySelectorAll('[data-mobile-more]').forEach(item => {
@@ -5249,6 +5292,73 @@ export function initSigmaExplorer({
       }
     });
   });
+
+  // graph-home-v1 profile/search card wiring: proxy existing controls.
+  stage.querySelectorAll('[data-drawer-close]').forEach(btn =>
+    btn.addEventListener('click', () => closeMobileDrawers()));
+  const claimBtn = stage.querySelector('[data-profile-claim]');
+  if (claimBtn) claimBtn.addEventListener('click', () => {
+    closeMobileDrawers();
+    const add = doc.querySelector('#add-band-btn');
+    if (add) add.click(); else mobileSignIn();
+  });
+  stage.querySelectorAll('[data-profile-action]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      closeMobileDrawers();
+      const target = stage.querySelector(`.sigma-action[data-key="${btn.dataset.profileAction}"]`);
+      if (target) target.click();
+    }));
+  const soundBtn = stage.querySelector('[data-profile-sound]');
+  if (soundBtn) {
+    const applySound = () => {
+      let on = true;
+      try { on = win.localStorage.getItem('sdr-sound') !== 'off'; } catch (_) {}
+      soundBtn.setAttribute('aria-pressed', String(on));
+      const st = soundBtn.querySelector('[data-sound-state]');
+      if (st) st.textContent = on ? 'On' : 'Off';
+      stage.dispatchEvent(new CustomEvent('rbft:sound', { bubbles: true, detail: { on } }));
+    };
+    soundBtn.addEventListener('click', () => {
+      let on = true;
+      try { on = win.localStorage.getItem('sdr-sound') !== 'off'; win.localStorage.setItem('sdr-sound', on ? 'off' : 'on'); } catch (_) {}
+      applySound();
+    });
+    applySound();
+  }
+  // Loudwire Jump-to (v1 search-link based): shuffled well-known bands;
+  // tap jumps the graph, shuffle re-rolls. Real headline matching is the
+  // follow-up (duplicate-name disambiguation).
+  const JUMP_POOL = ['Metallica','Pearl Jam','Alice in Chains','Black Sabbath','Led Zeppelin','Foo Fighters','Soundgarden','Pantera','Tool','Deftones','Queens of the Stone Age','Mastodon','Gojira','Ghost','Slipknot','Iron Maiden','Judas Priest','Motorhead','Rush','The Cure','Nirvana','Smashing Pumpkins','Nine Inch Nails','Faith No More'];
+  function renderJumpChips() {
+    const wrap = stage.querySelector('[data-jump-chips]');
+    if (!wrap) return;
+    const picks = [...JUMP_POOL].sort(() => Math.random() - 0.5).slice(0, 4);
+    wrap.innerHTML = '';
+    picks.forEach(name => {
+      const chip = doc.createElement('button');
+      chip.type = 'button'; chip.textContent = name;
+      chip.addEventListener('click', () => {
+        closeMobileDrawers();
+        if (input) { input.value = name; }
+        const form = stage.querySelector('.sigma-prompt form');
+        if (form) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      });
+      wrap.appendChild(chip);
+    });
+  }
+  const shuffleBtn = stage.querySelector('[data-jump-shuffle]');
+  if (shuffleBtn) shuffleBtn.addEventListener('click', renderJumpChips);
+  let dailyPairLoaded = false;
+  function loadDailyPair() {
+    if (dailyPairLoaded || !win || !win.fetch) return;
+    dailyPairLoaded = true;
+    win.fetch('/api/game-daily').then(r => r.ok ? r.json() : null).then(data => {
+      const el = stage.querySelector('[data-daily-pair]');
+      if (el && data && data.band_a && data.band_b) {
+        el.textContent = `Connect ${data.band_a.name} to ${data.band_b.name}`;
+      }
+    }).catch(() => {});
+  }
 
   // Keyboard (mockup v4/v5): search is pinned at the top and never
   // moves; the keyboard covers the bottom nav and bio instead of
