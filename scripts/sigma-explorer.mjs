@@ -5424,21 +5424,50 @@ export function initSigmaExplorer({
         else mobileToast('Feedback form did not open — tap Send feedback again, or message @sixdegreesofrock.');
       }, 80);
     }));
+  // Sound: real UI sound engine (WebAudio, no assets). Before this the
+  // toggle only flipped localStorage + fired rbft:sound at nobody --
+  // silently failing (Aaron, 2026-12-21). Quiet ticks on floater taps,
+  // two-note chime turning on, single low note turning off.
+  let audioCtx = null;
+  const soundOn = () => { try { return win.localStorage.getItem('sdr-sound') !== 'off'; } catch (_) { return true; } };
+  function playTone(freq, at, dur, gainPeak) {
+    try {
+      const AC = win.AudioContext || win.webkitAudioContext;
+      if (!AC) return false;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t = audioCtx.currentTime + at;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+      return true;
+    } catch (_) { return false; }
+  }
+  const uiTick = () => { if (soundOn()) playTone(660, 0, 0.07, 0.015); };
+  stage.querySelectorAll('.sigma-mobile-nav button').forEach(btn =>
+    btn.addEventListener('click', uiTick));
   const soundBtn = stage.querySelector('[data-profile-sound]');
   if (soundBtn) {
     const applySound = () => {
-      let on = true;
-      try { on = win.localStorage.getItem('sdr-sound') !== 'off'; } catch (_) {}
+      const on = soundOn();
       soundBtn.setAttribute('aria-pressed', String(on));
       const st = soundBtn.querySelector('[data-sound-state]');
       if (st) st.textContent = on ? 'On' : 'Off';
       stage.dispatchEvent(new CustomEvent('rbft:sound', { bubbles: true, detail: { on } }));
     };
-    soundBtn.addEventListener('click', () => {
-      let on = true;
-      try { on = win.localStorage.getItem('sdr-sound') !== 'off'; win.localStorage.setItem('sdr-sound', on ? 'off' : 'on'); } catch (_) {}
+    soundBtn.addEventListener('click', event => {
+      event.stopPropagation();
+      const turningOn = !soundOn();
+      try { win.localStorage.setItem('sdr-sound', turningOn ? 'on' : 'off'); } catch (_) {}
       applySound();
-      mobileToast(on ? 'Sound off.' : 'Sound on.');
+      if (turningOn) { playTone(523.25, 0, 0.12, 0.03); playTone(783.99, 0.09, 0.16, 0.03); }
+      else playTone(392, 0, 0.14, 0.025);
+      mobileToast(turningOn ? 'Sound on.' : 'Sound off.');
     });
     applySound();
   }
