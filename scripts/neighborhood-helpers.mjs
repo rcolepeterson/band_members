@@ -71,6 +71,13 @@ export const NEIGHBORHOOD_BUDGET = Object.freeze({
   DEFAULT_ANCHOR: 'Aaron McRae',
   // Opening view: anchor + immediate relationships, rendered first.
   OPENING_MAX_NODES: 60,
+  // Landing cap (Aaron, 2026-12-21): the opening/highlight constellation
+  // sticks to 1-2 degrees with a trimmed 24-node budget, so a dense hub
+  // (Ellefson at 2 degrees = 60 truncated nodes) still reads on a phone.
+  // Expand segments in the search card remain the deliberate way to
+  // 3-4 degrees and to the fuller 2-degree budget.
+  LANDING_MAX_DEGREE: 2,
+  LANDING_MAX_NODES: 24,
   // Expanded neighborhood after the opening view settles.
   MAX_NODES: 100,
   // Hard ceiling on traversal depth regardless of the node budget.
