@@ -118,7 +118,7 @@ test('floater both viewports; clean title; no top search bar', () => {
 });
 
 test('floater rhythm: card dock clears the floater', () => {
-  assert.match(INDEX_HTML, /--mobile-bottom-nav-h: calc\(86px \+ env\(safe-area-inset-bottom/);
+  assert.match(INDEX_HTML, /--mobile-bottom-nav-h: calc\(76px \+ env\(safe-area-inset-bottom/);
   assert.match(INDEX_HTML,
     /\.node-card \{\s*\n\s*bottom: var\(--mobile-bottom-nav-h\) !important;/);
 });
