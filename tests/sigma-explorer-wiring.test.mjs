@@ -1921,7 +1921,7 @@ test('narrow viewports draw lighter nodes and edges (desktop feel)', () => {
   assert.match(EXPLORER, /const MOBILE_WEIGHT_FACTOR = 0\.65;/);
   assert.match(EXPLORER, /state\.sizeScale \*= MOBILE_WEIGHT_FACTOR/);
   assert.match(EXPLORER, /const w = state\.isNarrowViewport \? MOBILE_WEIGHT_FACTOR : 1;/);
-  assert.match(EXPLORER, /size: 1 \* w/);
+  assert.match(EXPLORER, /size: \(state\.isNarrowViewport \? 0\.7 : 1\) \* w/); // floater-fix-v1: mobile threads 0.7x (Aaron: still too heavy)
   assert.match(EXPLORER, /MOBILE_EDGE_COLOR/);
 });
 
