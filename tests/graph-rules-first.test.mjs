@@ -6,9 +6,9 @@
 // creep back in through this change.
 //
 // The early boot script is exercised for real in a vm with a fake DOM:
-// shown when not suppressed, never forced when Don't-show is set, and
-// Got it dismisses before the graph arrives without initGraphHowTo
-// reopening it later.
+// Aaron retired card-on-open 2026-12-21: land on the graph, directions
+// in the profile card. Boot script only wires dismiss/reopen and marks
+// the card manual-only; it never shows it, seen or not.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -130,35 +130,37 @@ function runBootScript({ seen }) {
   return { popover, dismissBox, listeners, store, sandbox };
 }
 
-test('boot script: card shows right away when not suppressed', () => {
+test('boot script: no card on open, land on the graph (Aaron, 2026-12-21)', () => {
   const { popover, sandbox } = runBootScript({ seen: false });
-  assert.equal(popover.hidden, false, 'visible at first paint, graph still loading');
-  assert.equal(popover.dataset.bootHowTo, 'shown');
+  assert.equal(popover.hidden, true, 'card stays hidden at first paint');
+  assert.equal(popover.dataset.bootHowTo, 'manual-only');
   assert.equal(sandbox.window.__sdrGraphHowToBootWired, true);
 });
 
-test('boot script: Don\'t-show persistence is respected, card never forced', () => {
+test('boot script: Don\'t-show state changes nothing, card never auto-opens', () => {
   const { popover } = runBootScript({ seen: true });
-  assert.equal(popover.hidden, true, 'suppressed card stays hidden');
-  assert.equal(popover.dataset.bootHowTo, undefined);
+  assert.equal(popover.hidden, true, 'card stays hidden');
+  assert.equal(popover.dataset.bootHowTo, 'manual-only');
 });
 
-test('dismissing before the graph arrives is safe and sticks', () => {
+test('manual open dismisses safely and sticks', () => {
   const { popover, dismissBox, listeners, store } = runBootScript({ seen: false });
-  assert.equal(popover.hidden, false);
-  // Check Don't-show, then Got it -- both wired before initGraphHowTo runs.
+  assert.equal(popover.hidden, true, 'hidden until opened from profile/footer');
+  popover.hidden = false; // manual open via How to explore
   dismissBox.checked = true;
   listeners.dismiss.change();
   assert.equal(store.get('sdr-graph-howto-seen'), '1');
   listeners.close.click();
-  assert.equal(popover.hidden, true, 'Got it works during boot');
-  // initGraphHowTo must not reopen a boot-shown card, dismissed or not.
-  assert.match(INDEX, /if \(!popover\.dataset\.bootHowTo\) \{\s*\n\s*try \{\s*\n\s*if \(!localStorage\.getItem\(KEY\)\) open\(\);/);
-  // Backdrop tap and Escape close too, same as before.
+  assert.equal(popover.hidden, true, 'Got it closes the manually opened card');
+  // initGraphHowTo must never auto-open; reopen is manual only.
+  assert.match(INDEX, /Never auto-open \(Aaron, 2026-12-21\)/);
+  assert.doesNotMatch(INDEX, /if \(!localStorage\.getItem\(KEY\)\) open\(\);/);
   const again = runBootScript({ seen: false });
+  again.popover.hidden = false;
   again.listeners.popover.click({ target: again.popover });
   assert.equal(again.popover.hidden, true);
   const esc = runBootScript({ seen: false });
+  esc.popover.hidden = false;
   esc.listeners.document.keydown({ key: 'Escape' });
   assert.equal(esc.popover.hidden, true);
 });
