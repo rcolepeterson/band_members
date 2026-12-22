@@ -898,7 +898,7 @@ test('the chrome band is measured, and used for centring only', () => {
   assert.match(area, /hero\.bottom - host\.top/);
   assert.match(area, /host\.bottom - footer\.top/);
   // A very short window must still leave a usable band rather than nothing.
-  assert.match(area, /Math\.max\(host\.height \* 0\.45/);
+  assert.match(area, /Math\.max\(host\.height \* \(cardOpen \? 0\.30 : 0\.45\)/);
   // Sizing still uses the FULL canvas (applySizeScale), but the landing fit
   // measures the free BAND: every landing frames the whole view inside the
   // band with breathing room (2026-10-24 landing fit).
