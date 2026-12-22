@@ -297,17 +297,13 @@ test('Peek still clips the chips, so releasing them is expanded-only', () => {
   assert.match(peek[1], /overflow:\s*hidden/, 'Peek must clip rather than scroll: it competes with the graph pan.');
 });
 
-test('the desktop card keeps its own scrollable chip strip', () => {
+test('one long scroll: no inner chip strip at any viewport', () => {
   const block = mobileSheetBlock();
   const outside = INDEX_HTML.replace(block, '');
   const base = outside.match(/\.node-card__chips\s*{([^}]*)}/);
   assert.ok(base, 'Expected the base .node-card__chips rule.');
-  assert.match(
-    base[1],
-    /max-height:\s*130px/,
-    'The desktop card still wants a capped chip strip; only the phone sheet releases it.'
-  );
-  assert.match(base[1], /overflow-y:\s*auto/, 'Expected the desktop strip to stay scrollable.');
+  assert.match(base[1], /max-height:\s*none/, 'No inner members cap (Aaron, 2026-12-21).');
+  assert.match(base[1], /overflow:\s*visible/, 'The card is the only scroll container.');
 });
 
 test('the mobile sheet claims the vertical drag', () => {

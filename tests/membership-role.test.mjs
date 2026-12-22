@@ -218,7 +218,7 @@ test('threads use ONE quiet hue at rest; touring fades via opacity, not colour',
   // The touring fade is transparency + thinness, not a hue.
   assert.match(reduce, /isTouring/);
   assert.match(reduce, /0\.28/, 'touring threads are translucent at rest');
-  assert.match(reduce, /size: 0\.6/, 'touring threads are thinner at rest');
+  assert.match(reduce, /size: \(state\.isNarrowViewport \? 0\.45 : 0\.6\)/, 'touring threads are thinner at rest, lighter still on mobile');
 });
 
 test('gold is a band click and electric blue is a member click', () => {
