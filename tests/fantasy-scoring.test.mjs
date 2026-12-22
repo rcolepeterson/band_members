@@ -10,7 +10,7 @@ import {
   connectionPairs, connectionBonus, provisionalScore, finalScore,
   isWin, capTotal, movePick, removePick, canFillSlot, validateDraft,
   canSubmit, sortLeaderboard, normalizeLeaderboard, playsLine, displayBands, tierFor,
-  winsToNextTier, SLOTS,
+  winsToNextTier, SLOTS, initials, sortPool, sinkTaken,
 } from '../fantasy/fantasy-game.mjs';
 
 const pool = JSON.parse(readFileSync(new URL('../fantasy/pool.json', import.meta.url), 'utf8'));
@@ -54,7 +54,7 @@ test('connectionBonus is +4 a pair, capped at +16', () => {
 
 // --- provisional score ------------------------------------------------------
 
-test('provisionalScore is sum(V) + bonus, with no crowd-split', () => {
+test('provisionalScore is sum(V) + bonus', () => {
   // Pearl Jam core: Vedder 21.16 + McCready 36.16 + Gossard 27.36 +
   // Ament 28.16 + Cameron 32.73 = 145.57. Every pair shares Pearl Jam
   // (10 pairs) so the bonus caps at +16, not +40.
@@ -74,40 +74,21 @@ test('provisionalScore of five loners is just sum(V)', () => {
   assert.equal(prov.total, 63.07); // 15.11 + 6.95 + 10 + 16.6 + 14.41, rounded
 });
 
-// --- final score / crowd-split ---------------------------------------------
+// --- final score (crowd-split retired 2026-12-22) -------------------------
 
-test('finalScore waters down a pick by 1 / (1 + 0.5 * share)', () => {
-  const five = ['Neil Peart'].map(pick);
-  // Peart V 6.95, picked by 60% of the day: 6.95 / 1.3 = 5.35 (rounded).
-  const f = finalScore(five, { [pick('Neil Peart').member_id]: 0.6 });
-  assert.equal(f.perPlayer[0].adjustedV, 5.35);
-  assert.equal(f.crowdDelta, -1.6);
-  assert.equal(f.final, 5.35);
-});
-
-test('finalScore with no shares equals the provisional score', () => {
+test('finalScore is career value + connection bonus, exactly the projection', () => {
   const five = ['Eddie Vedder', 'Mike McCready', 'Stone Gossard', 'Jeff Ament', 'Matt Cameron'].map(pick);
-  const f = finalScore(five, {});
+  const f = finalScore(five);
   assert.equal(f.final, 161.57);
-  assert.equal(f.crowdDelta, 0);
+  assert.equal(f.final, provisionalScore(five).total);
+  assert.equal(f.win, true);
 });
 
-test('finalScore applies the spec example: 60% pick keeps about 77% of value', () => {
-  // Spec section 4: V 20 at 60% share keeps ~77% (20 / 1.3 = 15.38).
-  const fake = [{ member_id: 'x', name: 'Fake', V: 20, all_bands: ['Solo'] }];
-  const f = finalScore(fake, { x: 0.6 });
-  assert.equal(f.perPlayer[0].adjustedV, 15.38);
-});
-
-test('finalScore: a pick nobody else took is untouched, a pick everyone took loses a third', () => {
-  const fake = [
-    { member_id: 'a', name: 'A', V: 10, all_bands: ['Band A'] },
-    { member_id: 'b', name: 'B', V: 30, all_bands: ['Band B'] },
-  ];
-  const f = finalScore(fake, { a: 0, b: 1 });
-  assert.equal(f.perPlayer[0].adjustedV, 10);
-  assert.equal(f.perPlayer[1].adjustedV, 20); // 30 / 1.5
-  assert.equal(f.final, 30);
+test('finalScore never waters a pick down, however shared', () => {
+  // A lone pick keeps its full V; there is no shares argument anymore.
+  const f = finalScore([pick('Neil Peart')]);
+  assert.equal(f.final, pick('Neil Peart').V);
+  assert.equal(f.crowdDelta, undefined);
 });
 
 test('win is strictly greater than 69', () => {
@@ -221,6 +202,18 @@ test('canSubmit (ghosted-submit rule): false until five filled within $100', () 
 });
 
 // --- leaderboard order ------------------------------------------------------
+
+test('sortLeaderboard: unsettled Submitted rows sink, ordered by submission', () => {
+  const entries = [
+    { name: 'SubmittedLate', score: null, connectionBonus: null, submittedAt: '2026-11-07T18:00:00Z' },
+    { name: 'Settled', score: 60, connectionBonus: 4, submittedAt: '2026-11-07T20:00:00Z' },
+    { name: 'SubmittedEarly', score: null, connectionBonus: null, submittedAt: '2026-11-07T09:00:00Z' },
+  ];
+  assert.deepEqual(
+    sortLeaderboard(entries).map((e) => e.name),
+    ['Settled', 'SubmittedEarly', 'SubmittedLate'],
+  );
+});
 
 test('sortLeaderboard: score desc, then connection bonus, then earliest submission', () => {
   const entries = [
@@ -384,4 +377,27 @@ test('sortLeaderboard never sees a bare object from the page anymore', () => {
   assert.ok(body.includes("renderBoards(normalizeLeaderboard(data.leaderboard || data.entries || data), 'weekly')"));
   assert.ok(body.includes('renderBoards(normalizeLeaderboard(data.leaderboard))'));
   assert.ok(!body.includes('renderBoards(data.leaderboard || [])'), 'the throwing call site must be gone');
+});
+
+// --- overhaul: mini cards, taken sinking -----------------------------------
+
+test('initials builds the card monogram', () => {
+  assert.equal(initials('Layne Staley'), 'LS');
+  assert.equal(initials('St. Vincent'), 'V');
+  assert.equal(initials('Flea'), 'F');
+});
+
+test('sortPool defaults to best value and supports the sandbox orders', () => {
+  const cheap = { name: 'Cheap', V: 10, price0: 10, member_id: 'a' };
+  const star = { name: 'Star', V: 18, price0: 45, member_id: 'b' };
+  assert.deepEqual(sortPool([star, cheap], 'value').map((p) => p.name), ['Cheap', 'Star']);
+  assert.deepEqual(sortPool([cheap, star], 'pts').map((p) => p.name), ['Star', 'Cheap']);
+  assert.deepEqual(sortPool([star, cheap], 'priceAsc').map((p) => p.name), ['Cheap', 'Star']);
+});
+
+test('sinkTaken: available first, your picks next, already-picked last', () => {
+  const mk = (id) => ({ member_id: id, name: id });
+  const list = [mk('taken1'), mk('free1'), mk('mine'), mk('free2'), mk('taken2')];
+  const out = sinkTaken(list, new Set(['mine']), new Set(['taken1', 'taken2']));
+  assert.deepEqual(out.map((p) => p.member_id), ['free1', 'free2', 'mine', 'taken1', 'taken2']);
 });

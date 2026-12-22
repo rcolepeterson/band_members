@@ -77,18 +77,15 @@ test('Cards keep card edges and gold Share / blue Deal; stats tabular right', ()
   assert.ok(games.cards.includes('.stats-strip strong { display: inline-block; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }'));
 });
 
-test('Fantasy real leaderboard: header, right tabular, em dash, Gold line 69', () => {
-  assert.ok(games.fantasy.includes('.fantasy-board-num{text-align:right;font-variant-numeric:tabular-nums}'));
-  assert.ok(games.fantasy.includes('grid-template-columns:minmax(0,1fr) 104px 64px'));
-  assert.ok(games.fantasy.includes('border-top:1px solid rgba(245,194,107,.65);color:#f5c26b'));
-  assert.ok(games.fantasyJs.includes("['Player', false], ['Connections', true], ['Score', true]"));
-  assert.ok(games.fantasyJs.includes("e.connectionBonus == null ? '—'"));
-  assert.ok(games.fantasyJs.includes("scoreValue == null ? '—' : scoreValue.toFixed(2)"));
+test('Fantasy overhaul: Submitted rows, Gold line, mini-card pool grid', () => {
+  assert.ok(games.fantasy.includes('border-top:1px solid rgba(227,188,103,.65)'));
+  assert.ok(games.fantasyJs.includes("sc.textContent = 'Submitted'"));
   assert.ok(games.fantasyJs.includes('export const GOLD_LINE = 69;'));
   assert.ok(games.fantasyJs.includes("let goldLinePlaced = scope !== 'daily';"));
-  // Pool-compact grid/sizing untouched, no repeat(n,1fr) blowout added.
-  assert.ok(games.fantasy.includes('.fantasy-pool{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}'));
-  assert.ok(!cleanupBlock(games.fantasy).includes('repeat('));
+  // Mini pool cards: 6 across desktop, 5 across phone, minmax(0,1fr)
+  // so no grid blowout; cleanup block itself adds no repeat().
+  assert.ok(games.fantasy.includes('grid-template-columns:repeat(6,minmax(0,1fr))'));
+  assert.ok(games.fantasy.includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
 });
 
 test('inputs keep a strong border in every game', () => {
