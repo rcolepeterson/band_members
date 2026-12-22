@@ -44,7 +44,21 @@ export function floaterHtml(pathname = '/') {
   </nav>`;
 }
 export const FLOATER_CSS = `
-  body { padding-bottom: 104px !important; }
+  /* Reserve = pill (~52px) + 18px bottom offset + breathing gap. Full-viewport
+     shells (Rawkle .wrap, ad-landing main, Cards table, Daily/Fantasy arena)
+     shrink by the reserve instead of sliding under the floater — body padding
+     alone never shrank a height:100dvh shell (Aaron screenshot 2026-12-22:
+     floater covered Rawkle keyboard bottom row, footer peeking behind). */
+  :root { --sdr-floater-reserve: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: var(--sdr-floater-reserve) !important;
+    box-sizing: border-box; }
+  .wrap:has(#keyboard), main:has(#game-frame) {
+    height: calc(100dvh - var(--sdr-floater-reserve)) !important; }
+  .arena, .front-door {
+    min-height: calc(100dvh - var(--sdr-floater-reserve)) !important; }
+  @media (any-pointer: coarse) and (max-width: 950px),
+         (any-pointer: coarse) and (max-height: 600px) {
+    .table-shell { height: calc(100svh - var(--sdr-floater-reserve)) !important; } }
   .sdr-floater, .sdr-floater-sheet { box-sizing: border-box; }
   .sdr-floater { position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 9990;
@@ -75,21 +89,38 @@ export const FLOATER_CSS = `
   .sdr-floater-row:hover .sdr-floater-row-name { color: #ffc978; text-shadow: 0 0 12px rgba(255,201,120,.55); }
   .sdr-floater-row.is-here .sdr-floater-row-name { color: #ffc978; }
   .sdr-floater-row-desc { font-size: 12.5px; color: #a7a7ad; }
-  /* Make room: dialogs/modals clear the floater instead of sliding under it. */
+  /* Make room: dialogs/modals clear the floater instead of sliding under it,
+     and their primary action sticks to the modal's bottom edge so Play is
+     never clipped mid-scroll on short phones (Aaron, Cards, 2026-12-22). */
   .feedback-card, .rules-card, .rules-sheet, .options-sheet, .inspect-sheet,
-  .gameover-card, .overlay .sheet {
-    max-height: calc(100dvh - 118px) !important; overflow-y: auto !important;
-    margin-bottom: 86px !important; scrollbar-width: none; }
+  .gameover-card, .game-modal-card, .overlay .sheet {
+    max-height: calc(100dvh - var(--sdr-floater-reserve) - 32px) !important;
+    overflow-y: auto !important;
+    margin-bottom: var(--sdr-floater-reserve) !important; scrollbar-width: none; }
+  .rules-play, .overlay .sheet .btn.gold {
+    position: sticky; bottom: 0; z-index: 2;
+    box-shadow: 0 -12px 24px rgba(0,0,0,.45); }
+  /* Genre Graph: chart + Mag/hint bar fit above the floater on landing. */
+  .chart-scroll, .desc-rail {
+    max-height: calc(76dvh - var(--sdr-floater-reserve)) !important; }
+  @media (max-width: 720px) {
+    .chart-scroll, .desc-rail {
+      max-height: calc(74dvh - var(--sdr-floater-reserve)) !important; } }
   .sdr-floater-legal { font-size: 11.5px; color: #8b8b91; padding: 10px 12px 4px; }
   .sdr-floater-legal a { color: #a7a7ad; text-decoration: none; }
 `;
-if (typeof document !== 'undefined' && !document.querySelector('.sdr-floater')) {
+/* Never inject inside the ad-landing iframe — the parent page carries it. */
+if (typeof document !== 'undefined' && window.self === window.top
+    && !document.querySelector('.sdr-floater')) {
   const style = document.createElement('style');
   style.textContent = FLOATER_CSS;
   document.head.appendChild(style);
   const wrap = document.createElement('div');
   wrap.innerHTML = floaterHtml(location.pathname);
   document.body.append(...wrap.childNodes);
+  /* Shells just shrank by the reserve: let size-measuring games (Rawkle
+     tiles) refit into the space above the floater. */
+  window.dispatchEvent(new Event('resize'));
   const sheets = document.querySelectorAll('[data-sdr-sheet]');
   const toggles = document.querySelectorAll('[data-sdr-toggle]');
   const closeAll = () => {
