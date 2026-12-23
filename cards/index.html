@@ -297,6 +297,8 @@
       width: 100%; aspect-ratio: 63 / 88; display: grid; place-items: center;
       border: 1px dashed rgba(225,244,255,.22); border-radius: 12px; corner-shape: squircle; color: #71889b; font-size: .8rem; text-align: center; padding: 12px;
     }
+    button.reveal-empty { font: inherit; background: transparent; cursor: pointer; }
+    button.reveal-empty.can-draw { border-color: var(--card-amber); color: #ffd097; }
     .played-stack {
       width: 92px; height: 118px;
       display: grid; place-items: center;
@@ -860,7 +862,7 @@
       .hand { order: 1; flex: 1 1 auto; display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 6px; width: 100%; max-width: none; min-height: 0; overflow: visible; padding: 12px 2px 4px; margin: 0; }
       /* Card size is capped at the 7-card layout width, so a small hand
          (3 cards) stays the same height as a full 7-card hand instead of
-         enlarging into the status line and controls (Aaron, Dec 22). */
+          enlarging into the status line and controls (Aaron, Dec 22). */
       .hand-card { flex: 1 1 0; min-width: 0; max-width: calc((100% - 36px) / 7); aspect-ratio: 63 / 88; height: auto; padding: 5px 4px; border-radius: 9px; corner-shape: squircle; }
       /* Overlap beats wrap: the hand always stays ONE row, so a grown hand
          fans solitaire-style — each mini slides under its neighbour while
@@ -990,10 +992,6 @@
       .gameover-title { font-size: 1.8rem; }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
-    }
-
     /* design-border-cleanup-v1 games: panels around the table only.
        Playing cards keep every edge and state color, including the
        documented gold Share / blue Deal game-over distinction. The
@@ -1027,6 +1025,21 @@
       .hand-actions .rules-btn, .hand-actions .options-btn { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
       .hand-actions .reset { font-size: 12px; white-space: nowrap; }
       #hand-count { white-space: nowrap; }
+    }
+    /* Hand label stays one row at every phone-portrait height (the
+       floater reserve shrank the shell; a wrapped second row for
+       New game clipped against the playfield at short heights).
+       Same compact declarations as the short-viewport block above. */
+    @media (any-pointer: coarse) and (orientation: portrait) and (max-width: 950px) {
+      .hand-label { flex-wrap: nowrap; gap: 6px; }
+      .hand-actions { flex-wrap: nowrap; gap: 6px; }
+      .hand-actions .rules-btn, .hand-actions .options-btn { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+      .hand-actions .reset { font-size: 12px; white-space: nowrap; }
+      #hand-count { white-space: nowrap; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
@@ -1144,9 +1157,9 @@
       <ol class="rules-steps">
         <li><span><strong>Match the top band.</strong> Play a band that shares a musician with the card on top — the connection is named as it lands.</span></li>
         <li><span><strong>Tap to look, tap PLAY to play.</strong> One tap shows a card’s full face, roster and all. The PLAY button sends it to the pile.</span></li>
-        <li><span><strong>Nothing connects? Draw.</strong> Take the face-up reveal pile’s top card, one at a time, until a card in your hand connects.</span></li>
+        <li><span><strong>The pile is always open.</strong> Draw its top card any time on your turn — even holding a playable card, if you’d rather save Ricky Vac for the finish. You still have to play a card to end your turn; if nothing connects, keep drawing until something does.</span></li>
         <li><span><strong>Ricky Vac is wild.</strong> The Joker plays on anything — name any band in the deck and he becomes it for the rest of the game.</span></li>
-        <li><span><strong>FREEZE blocks Josh.</strong> Play it instead of a band card and the next player can’t connect through Josh Freese on their turn.</span></li>
+        <li><span><strong>FREEZE blocks Josh.</strong> Play it instead of a band card and the next player can’t connect through Josh Freese on their turn. It’s a block, not a skip — they still play a card.</span></li>
         <li><span><strong>First empty hand wins.</strong></span></li>
       </ol>
       <button class="deal-btn rules-play" id="rules-play" type="button">Play</button>
@@ -1165,7 +1178,7 @@
         <ol class="rule-list">
           <li><div><strong>Deal seven</strong><span>Each seat starts with seven cards. Flip one band from the deck to begin the chain.</span></div></li>
           <li><div><strong>Make the connection</strong><span>Play a band that shares at least one musician with the face-up band. The connecting musician is named as the card lands.</span></div></li>
-          <li><div><strong>Draw until you can move</strong><span>The draw pile sits face up. If nothing in your hand connects, take its top card, one at a time, until a playable band is in your hand—then play it.</span></div></li>
+          <li><div><strong>Draw any time, then play</strong><span>The draw pile sits face up and stays open: on your turn you may take its top card as often as you like, even with a playable card in hand — a good way to save Ricky Vac for the finish. Drawing never ends your turn; you must still play a card. If nothing in your hand connects, keep drawing, one card at a time, until something does—then play it.</span></div></li>
           <li><div><strong>Keep the chain alive</strong><span>When the reveal pile runs dry, the played stack shuffles back in beneath the top card. If a seat still cannot connect, it passes and the chain moves on.</span></div></li>
           <li><div><strong>Play the Joker</strong><span>Ricky Vac plays on anything. Name any band in the deck and the Joker becomes that band, including its members, for the rest of the game.</span></div></li>
           <li><div><strong>Play FREEZE</strong><span>FREEZE — Josh Freese plays instead of a band card and changes nothing on top. The next player cannot connect through Josh Freese on their turn; a card that also shares another member still plays, and Ricky is never blocked.</span></div></li>
@@ -1546,22 +1559,43 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
       function renderReveal() {
         revealSlot.innerHTML = '';
         if (!G.draw.length) {
-          var empty = document.createElement('div');
+          // Draw-anytime: an empty pile stays tappable on the player's
+          // turn — the played stack shuffles back in and the draw goes
+          // ahead; with nothing anywhere to draw, the tap is the
+          // dry-pile pass (only when no card in hand can play).
+          var canDrawEmpty = !G.over && G.turn === 0 && !G.lock;
+          var empty = document.createElement(canDrawEmpty ? 'button' : 'div');
+          if (canDrawEmpty) empty.type = 'button';
           empty.className = 'reveal-empty';
-          empty.textContent = G.played.length ? 'Pile empty — played stack shuffles back in' : 'Pile empty';
+          if (canDrawEmpty && !anyPlayable(0)) empty.classList.add('can-draw');
+          empty.textContent = G.played.length
+            ? 'Pile empty — played stack shuffles back in'
+            : (canDrawEmpty && !anyPlayable(0) ? 'Pile empty — tap to pass' : 'Pile empty');
+          if (canDrawEmpty) {
+            empty.setAttribute('aria-label', G.played.length
+              ? 'Reveal pile empty. Activate to shuffle the played stack back in and draw.'
+              : (anyPlayable(0)
+                ? 'Reveal pile empty — nothing to draw. Play a card from your hand.'
+                : 'Reveal pile empty and nothing connects. Activate to pass.'));
+            empty.addEventListener('click', humanDraw);
+          }
           revealSlot.appendChild(empty);
-          revealNote.textContent = '0 cards left';
+          revealNote.textContent = '0 cards left' + (canDrawEmpty ? ' · tap to draw' : '');
           return;
         }
         var next = G.draw[0];
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'reveal-card';
-        var canDraw = !G.over && G.turn === 0 && !G.lock && !anyPlayable(0);
-        if (canDraw) btn.classList.add('can-draw');
+        // Draw-anytime (Aaron): the pile is open all turn, playable
+        // card in hand or not — save Ricky for the finish. The amber
+        // urgency glow is only for when drawing is required.
+        var canDraw = !G.over && G.turn === 0 && !G.lock;
+        if (canDraw && !anyPlayable(0)) btn.classList.add('can-draw');
         if (isPhone()) {
-          // Phone stage: compact summary, never disabled — a tap draws when a
-          // draw is on, otherwise it opens the full face in the inspect overlay.
+          // Phone stage: compact summary, never disabled — on the player's
+          // turn a tap always draws; off-turn it opens the full face in the
+          // inspect overlay.
           btn.classList.add('stage-compact');
           btn.disabled = false;
           if (next.freeze) {
@@ -1739,19 +1773,22 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
             if (G.turnStalled) {
               setInstruction('<strong>You’re frozen — Josh Freese is blocked.</strong> Nothing else in your hand connects to ' + esc(topName) + '. Draw from the reveal pile until a non-Freese connection turns up.');
             } else {
-              setInstruction('<strong>You’re frozen — Josh Freese is blocked this turn.</strong> Play a lit card that connects another way — or play FREEZE back.');
+              setInstruction('<strong>You’re frozen — Josh Freese is blocked this turn.</strong> Play a lit card that connects another way — or tap the pile to draw first.');
             }
           } else if (G.turnStalled) {
             setInstruction('<strong>Nothing in your hand connects to ' + esc(topName) + '.</strong> Draw from the reveal pile, one card at a time, until a playable band turns up.');
           } else {
-            setInstruction('<strong>Your move.</strong> Play a card that shares a musician with ' + esc(topName) + ' — playable cards are lit.');
+            setInstruction('<strong>Your move.</strong> Play a lit card on ' + esc(topName) + ' — or tap the reveal pile to draw first.');
           }
         } else {
           G.lock = true;
           turnPill.textContent = SEATS[G.turn] + (G.frozenSeat === G.turn ? ' is frozen' : ' is playing');
           renderReveal(); renderHand();
           setInstruction('<strong>' + SEATS[G.turn] + '’s turn</strong> — the chain sits on ' + esc(BANDS[topBandIdx()].n) + '.' + (G.frozenSeat === G.turn ? ' Josh Freese connections are blocked.' : ''));
-          later(function () { cpuTurn(G.turn); }, 850);
+          // Freeze readability: when this seat was just frozen, hold
+          // roughly double the usual pause so the FREEZE message
+          // registers before the next action flies past.
+          later(function () { cpuTurn(G.turn); }, G.frozenSeat === G.turn ? 1700 : 850);
         }
       }
       function endTurn() {
@@ -2019,45 +2056,6 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
       function shareUrl(r) {
         return 'https://sixdegreesofrock.com/cards?s=1&r=' + resultCode(r);
       }
-      /* ---------- challenge-share landing ----------
-         Mirror of parseCardsResultCode in scripts/cards-result.mjs
-         (kept in step with it). A visitor who arrives on a friend's
-         result link gets one in-flow line at the top of the table:
-         the friend's score as a dare. Cards has no daily puzzle and
-         no seeded deals, so the dare is to beat the score on a fresh
-         deal of your own — no replay is promised or implied. In-flow,
-         part of the page, never a popup; it clears on your first
-         play or on its close control. */
-      var CHALLENGE_WINNERS = { Y: 'You', M: 'Mara', D: 'Dev', K: 'Kit' };
-      function parseCardsShareCode(code) {
-        if (!code || typeof code !== 'string') return null;
-        var parts = code.split('-');
-        if (parts.length < 7) return null;
-        var winner = parts[0];
-        if (!CHALLENGE_WINNERS[winner]) return null;
-        function isInt(s, max) { return /^\d+$/.test(s) && Number(s) <= max; }
-        if (!isInt(parts[1], 999) || !isInt(parts[2], 999) || !isInt(parts[3], 999)) return null;
-        if (!isInt(parts[4], 99) || !isInt(parts[5], 99)) return null;
-        var closing;
-        try { closing = decodeURIComponent(parts.slice(6).join('-')); } catch (e) { return null; }
-        closing = closing.trim().replace(/[\u0000-\u001f\u007f]/g, '');
-        if (!closing || closing.length > 80) return null;
-        return { won: winner === 'Y', winnerName: CHALLENGE_WINNERS[winner], turns: Number(parts[1]) };
-      }
-      var challengeBanner = document.getElementById('challenge-banner');
-      function dismissChallenge() { if (challengeBanner) challengeBanner.hidden = true; }
-      function showChallenge() {
-        var parsed = null;
-        try { parsed = parseCardsShareCode(new URLSearchParams(location.search).get('r')); } catch (e) {}
-        if (!parsed || !challengeBanner) return;
-        var turns = parsed.turns + (parsed.turns === 1 ? ' turn' : ' turns');
-        document.getElementById('challenge-text').textContent = parsed.won
-          ? 'A friend won in ' + turns + '. Think you can do better?'
-          : 'A friend lost to ' + parsed.winnerName + ' in ' + turns + '. Think you can do better?';
-        challengeBanner.hidden = false;
-        cardsGa('challenge_viewed', { game: 'cards' });
-      }
-      document.getElementById('challenge-close').addEventListener('click', dismissChallenge);
       /* ---------- preload the result-card image (2026-10-30) ----------
          Facebook was always the first fetcher of a fresh result code, so
          its scraper hit the cold, heavy card render and timed out; the
@@ -2200,9 +2198,17 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
       /* ---------- human actions ---------- */
       function humanDraw() {
         if (!G || G.over || G.turn !== 0 || G.lock) return;
-        if (anyPlayable(0)) return;
+        // Draw-anytime: drawing is legal with a playable card in hand
+        // too — that is how Ricky Vac survives to the finish. Drawing
+        // never ends the turn; a card still has to be played.
+        var hadPlayable = anyPlayable(0);
         var card = drawOne(0);
-        if (!card) { // nothing to draw and nothing playable: pass
+        if (!card) { // pile and played stack both dry
+          if (hadPlayable) {
+            setInstruction('<strong>The pile is dry.</strong> Play a lit card to end your turn.');
+            return;
+          }
+          // Nothing to draw and nothing playable: the one pass.
           log('You have no playable card and the pile is dry — turn passes.');
           setLastPlay('<strong>You</strong> pass — nothing connects and the pile is dry.');
           endTurn();
@@ -2210,7 +2216,12 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
         }
         renderAll();
         if (anyPlayable(0)) {
-          setInstruction('<strong>A playable card turned up.</strong> Play a lit card to continue the chain.');
+          if (hadPlayable) {
+            var drawnName = card.freeze ? 'FREEZE' : (card.joker ? 'Ricky Vac' : esc(BANDS[card.band].n));
+            setInstruction('<strong>Drew ' + drawnName + '.</strong> Play a lit card — or draw again.');
+          } else {
+            setInstruction('<strong>A playable card turned up.</strong> Play a lit card to continue the chain.');
+          }
           renderReveal();
         } else if (!G.draw.length && !G.played.length) {
           log('You drew through the pile with nothing playable — turn passes.');
@@ -2224,7 +2235,7 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
         var set = rosterSetOf(topBandIdx());
         if (!isPlayable(card, set, 0)) {
           el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-          setInstruction('<strong>No shared member.</strong> ' + (card.joker ? '' : esc(BANDS[card.band].n) + ' cannot follow ' + esc(BANDS[topBandIdx()].n) + '. ') + 'Play a lit card' + (anyPlayable(0) ? '.' : ' — or draw from the reveal pile.'));
+          setInstruction('<strong>No shared member.</strong> ' + (card.joker ? '' : esc(BANDS[card.band].n) + ' cannot follow ' + esc(BANDS[topBandIdx()].n) + '. ') + (anyPlayable(0) ? 'Play a lit card — or tap the reveal pile to draw first.' : 'Draw from the reveal pile until a card connects.'));
           return;
         }
         if (card.joker) { openJokerPicker(card); return; }
@@ -2546,6 +2557,28 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
         // FREEZE heuristic: counter-punch when the next seat is about to go
         // out; otherwise spend it instead of drawing when no band play exists.
         if (freezeCards.length && G.hands[(seat + 1) % 4].length <= 2) { doPlayFreeze(seat, freezeCards[0]); return; }
+        // Draw-anytime preserve: when the CPU's only playable cards are
+        // specials (Ricky and/or FREEZE, no playable band) and it holds
+        // more than that last card, it reads the face-up pile like a
+        // human — if the top card is a band that legally connects right
+        // now (a frozen seat's Freese block respected), draw it and
+        // play a band instead of spending the special.
+        var onlySpecials = playable.length && !playable.some(function (c) { return !c.joker && !c.freeze; });
+        if (onlySpecials && hand.length > 1 && G.draw.length) {
+          var pileTop = G.draw[0];
+          if (!pileTop.joker && !pileTop.freeze && legalShared(pileTop, set, seat).length) {
+            var specialName = playable.some(function (c) { return c.joker; }) ? 'Ricky Vac' : 'FREEZE';
+            later(function () {
+              if (!G || G.over || G.turn !== seat) return;
+              drawOne(seat);
+              renderScorebar(); renderReveal(); renderHand();
+              log(SEATS[seat] + ' drew from the reveal pile instead of spending ' + specialName + '.');
+              setLastPlay('<strong>' + SEATS[seat] + '</strong> drew from the reveal pile instead of spending ' + specialName + '.');
+              later(function () { cpuPlay(seat); }, 650);
+            }, 500);
+            return;
+          }
+        }
         if (!bandPlays.length) {
           if (freezeCards.length) { doPlayFreeze(seat, freezeCards[0]); return; }
           // stall: draw one at a time until something connects
@@ -2622,6 +2655,46 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
       function onPhoneChange() { placeStats(); placeFooter(); if (G) renderAll(); }
       if (phoneMq.addEventListener) phoneMq.addEventListener('change', onPhoneChange);
       else if (phoneMq.addListener) phoneMq.addListener(onPhoneChange);
+
+      /* ---------- challenge-share landing ----------
+         Mirror of parseCardsResultCode in scripts/cards-result.mjs
+         (kept in step with it). A visitor who arrives on a friend's
+         result link gets one in-flow line at the top of the table:
+         the friend's score as a dare. Cards has no daily puzzle and
+         no seeded deals, so the dare is to beat the score on a fresh
+         deal of your own — no replay is promised or implied. In-flow,
+         part of the page, never a popup; it clears on your first
+         play or on its close control. */
+      var CHALLENGE_WINNERS = { Y: 'You', M: 'Mara', D: 'Dev', K: 'Kit' };
+      function parseCardsShareCode(code) {
+        if (!code || typeof code !== 'string') return null;
+        var parts = code.split('-');
+        if (parts.length < 7) return null;
+        var winner = parts[0];
+        if (!CHALLENGE_WINNERS[winner]) return null;
+        function isInt(s, max) { return /^\d+$/.test(s) && Number(s) <= max; }
+        if (!isInt(parts[1], 999) || !isInt(parts[2], 999) || !isInt(parts[3], 999)) return null;
+        if (!isInt(parts[4], 99) || !isInt(parts[5], 99)) return null;
+        var closing;
+        try { closing = decodeURIComponent(parts.slice(6).join('-')); } catch (e) { return null; }
+        closing = closing.trim().replace(/[\u0000-\u001f\u007f]/g, '');
+        if (!closing || closing.length > 80) return null;
+        return { won: winner === 'Y', winnerName: CHALLENGE_WINNERS[winner], turns: Number(parts[1]) };
+      }
+      var challengeBanner = document.getElementById('challenge-banner');
+      function dismissChallenge() { if (challengeBanner) challengeBanner.hidden = true; }
+      function showChallenge() {
+        var parsed = null;
+        try { parsed = parseCardsShareCode(new URLSearchParams(location.search).get('r')); } catch (e) {}
+        if (!parsed || !challengeBanner) return;
+        var turns = parsed.turns + (parsed.turns === 1 ? ' turn' : ' turns');
+        document.getElementById('challenge-text').textContent = parsed.won
+          ? 'A friend won in ' + turns + '. Think you can do better?'
+          : 'A friend lost to ' + parsed.winnerName + ' in ' + turns + '. Think you can do better?';
+        challengeBanner.hidden = false;
+        cardsGa('challenge_viewed', { game: 'cards' });
+      }
+      document.getElementById('challenge-close').addEventListener('click', dismissChallenge);
 
       document.getElementById('new-game').addEventListener('click', newGame);
       document.getElementById('play-again').addEventListener('click', newGame);
