@@ -53,6 +53,32 @@ test('graph opens the requested panel on jump-back', () => {
   const t = readFileSync(new URL('../scripts/sigma-explorer.mjs', import.meta.url), 'utf8');
   assert.match(t, /panel=search\|saucer/);
   assert.match(t, /profile: 'more'/);
+  assert.match(t, /panel === 'howto'/);
+});
+test('games Profile sheet mirrors the graph profile card (Aaron 2026-12-22)', () => {
+  const html = floaterHtml('/daily/');
+  for (const label of ['Sign in', 'Claim your node', 'How to explore',
+    'Share this game', 'Send feedback', 'Instagram', 'TikTok', 'YouTube',
+    'Sound', 'Privacy Policy', 'Terms'])
+    assert.ok(html.includes(label), label);
+  assert.match(html, /href="\/\?panel=howto"/);
+  assert.match(html, /instagram\.com\/sixdegreesofrock/);
+  assert.match(html, /tiktok\.com\/@sixdegreesofrock/);
+  assert.match(html, /youtube\.com\/@SixDegreesofRock/);
+  assert.match(html, /data-sdr-profile-action="share"/);
+  assert.match(html, /data-sdr-profile-action="feedback"/);
+  assert.match(html, /data-sdr-profile-sound aria-pressed=/);
+  const nav = readFileSync(new URL('../scripts/floater-nav.mjs', import.meta.url), 'utf8');
+  /* Actions act in place, never silent: native share/clipboard,
+     page feedback form or mailto, shared sdr-sound preference. */
+  assert.match(nav, /navigator\.share/);
+  assert.match(nav, /clipboard\.writeText/);
+  assert.match(nav, /openFeedbackPopover/);
+  assert.match(nav, /mailto:aaron@sixdegreesofrock\.com/);
+  assert.match(nav, /localStorage\.getItem\('sdr-sound'\)/);
+  /* Sheet fits/scrolls above the floater, never under it. */
+  assert.match(FLOATER_CSS, /\.sdr-floater-profile \{ max-height: min\(78dvh, calc\(100dvh - var\(--sdr-floater-reserve\) - 14px\)\);/);
+  assert.match(FLOATER_CSS, /overscroll-behavior: contain/);
 });
 
 test('modals clear floater with sticky Play; genre chart+hint fit above it', () => {
