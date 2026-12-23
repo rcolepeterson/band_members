@@ -208,7 +208,9 @@ function titleCase(s) {
   return s.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// Monogram for the mini / opened cards ("LS" for Layne Staley).
+// Monogram for the opened card ("LS" for Layne Staley). The mini
+// pool face drops the badge (Aaron, 2026-12-22) — name, band line,
+// price and points only, so the cards run shorter.
 export function initials(name) {
   const parts = String(name || '').replace(/^St\.\s*/, '').split(/\s+/).filter(Boolean);
   if (!parts.length) return '?';
@@ -579,10 +581,6 @@ async function initFantasyPage() {
       card.type = 'button';
       card.className = `fantasy-card-player${inBand ? ' is-picked' : ''}${taken ? ' is-taken' : ''}${!afford && !inBand && !taken ? ' is-unaffordable' : ''}`;
       card.setAttribute('aria-label', `${p.name}, ${(p.all_bands || []).slice(0, 2).join(', ')}, $${p.price0}, ${p.V} points${taken ? '. Already picked, unavailable.' : inBand ? '. In your band.' : '. Tap to open.'}`);
-      const mono = document.createElement('span');
-      mono.className = 'card-mono';
-      mono.setAttribute('aria-hidden', 'true');
-      mono.textContent = initials(p.name);
       const name = document.createElement('span');
       name.className = 'fantasy-card-name';
       name.textContent = p.name;
@@ -590,7 +588,7 @@ async function initFantasyPage() {
       band.className = 'fantasy-card-band';
       const bands = p.all_bands || [];
       band.textContent = bands.length ? bands[0] + (bands.length > 1 ? ` +${bands.length - 1}` : '') : playsLine(p);
-      card.append(mono, name, band);
+      card.append(name, band);
       const tagText = inBand ? 'In your band' : taken ? 'Picked' : !afford ? 'Over cap' : '';
       if (tagText) {
         const tag = document.createElement('span');
@@ -605,7 +603,10 @@ async function initFantasyPage() {
       price.textContent = `$${p.price0}`;
       const pts = document.createElement('span');
       pts.className = 'card-pts';
-      pts.textContent = `${p.V} pts`;
+      // Abbreviated unit so the exact value fits a 360px card
+      // ("36.16pt", not a wrapped "36.16 / pts"). Full value is in
+      // the aria-label and on the opened card.
+      pts.textContent = `${p.V}pt`;
       foot.append(price, pts);
       card.appendChild(foot);
       card.addEventListener('click', () => openCard(p));

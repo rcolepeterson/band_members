@@ -197,10 +197,15 @@
     @media (max-width:520px){.pool-tools{margin-left:0;width:100%}.pool-tools input{flex:1;width:auto}}
     .fantasy-pool{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
     @media (max-width:640px){.fantasy-pool{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}}
+    /* Mini card face (Aaron, 2026-12-22): no monogram badge — name,
+       band line (2 lines max, ellipsis), price + points. Long names
+       break inside the card instead of spilling over its edge, and
+       the name/band blocks reserve their lines so every card in a
+       row is the same shorter height. */
     .fantasy-card-player{position:relative;text-align:center;min-width:0;
       background-image:var(--stars),linear-gradient(165deg,#1a2c60 0%,#12204c 58%,#0c183e 100%);
-      border:1px solid var(--line);border-radius:10px;padding:8px 4px 7px;min-height:112px;width:100%;
-      display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--ink)}
+      border:1px solid var(--line);border-radius:10px;padding:7px 3px 6px;min-height:118px;width:100%;
+      display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink)}
     .fantasy-pool .fantasy-card-player:nth-child(3n){background-position:36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,0 0}
     .fantasy-pool .fantasy-card-player:nth-child(3n+1){background-position:-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,0 0}
     .fantasy-pool .fantasy-card-player:nth-child(4n){background-position:64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,0 0}
@@ -211,15 +216,29 @@
       border:1px solid var(--gold-dim);color:var(--gold);
       font-family:var(--font-display);font-weight:700;font-size:13px;
       display:flex;align-items:center;justify-content:center;margin-bottom:4px;letter-spacing:.03em}
-    .fantasy-card-name{font-family:var(--font-display);font-weight:700;font-size:14px;line-height:1.1;
-      text-transform:uppercase;overflow-wrap:normal;max-width:100%}
-    .fantasy-card-band{font-size:12px;color:var(--muted);line-height:1.25;max-width:100%}
+    .fantasy-card-name{font-family:var(--font-display);font-weight:700;font-size:12px;line-height:1.15;
+      text-transform:uppercase;width:100%;min-width:0;overflow-wrap:break-word;
+      -webkit-hyphens:auto;hyphens:auto;
+      display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;
+      overflow:hidden;min-height:calc(3*1.15em)}
+    .fantasy-card-band{font-size:12px;color:var(--muted);line-height:1.2;width:100%;min-width:0;
+      overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;
+      display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+      overflow:hidden;min-height:calc(2*1.2em)}
     .card-tag{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
-      color:var(--gold);line-height:1.25;margin-top:2px}
-    .card-foot{margin-top:auto;padding-top:5px;display:flex;align-items:baseline;justify-content:center;
-      gap:5px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
-    .fantasy-card-price{font-family:var(--font-display);font-weight:700;font-size:17px;color:var(--gold)}
-    .card-pts{font-size:12px;color:var(--muted);font-weight:600}
+      color:var(--gold);line-height:1.2;width:100%;min-width:0;overflow-wrap:break-word}
+    .card-foot{margin-top:auto;padding-top:3px;width:100%;min-width:0;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:0;flex-wrap:nowrap;font-variant-numeric:tabular-nums}
+    .fantasy-card-price{font-family:var(--font-display);font-weight:700;font-size:16px;line-height:1.05;color:var(--gold)}
+    .card-pts{font-size:12px;color:var(--muted);font-weight:600;line-height:1.15;white-space:nowrap}
+    @media (min-width:641px){
+      .fantasy-card-player{padding:8px 4px 7px;min-height:104px}
+      .fantasy-card-name{font-size:14px;line-height:1.1;
+        -webkit-line-clamp:2;line-clamp:2;min-height:calc(2*1.1em)}
+      .card-foot{flex-direction:row;align-items:baseline;gap:5px;padding-top:5px}
+      .fantasy-card-price{font-size:17px}
+    }
     .fantasy-card-player.is-picked{border-color:var(--gold);
       background-image:var(--stars),linear-gradient(165deg,#2a3566,#16244e)}
     .fantasy-card-player.is-taken{opacity:.45;filter:grayscale(.55) brightness(.8);
