@@ -71,6 +71,8 @@ import {
   anchorLabelSide,
   landingFit,
   stretchPositionsY,
+  portraitStretchFactor,
+  rotatePositions90,
 } from './neighborhood-helpers.mjs';
 import { polygonLayout } from './polygon-layout.mjs';
 import {
@@ -2714,7 +2716,27 @@ export function initSigmaExplorer({
   function stretchForPortrait(positions) {
     const rect = canvasHost.getBoundingClientRect();
     if (!(rect.width > 0) || rect.width > NARROW_VIEWPORT_PX) return;
-    const factor = Math.min(1.45, Math.max(1, (rect.height / rect.width) / 1.35));
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    positions.forEach(pt => {
+      if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+      minX = Math.min(minX, pt.x); maxX = Math.max(maxX, pt.x);
+      minY = Math.min(minY, pt.y); maxY = Math.max(maxY, pt.y);
+    });
+    const area = safeArea();
+    // Wide layout on a portrait sky: turn the long axis vertical first,
+    // then stretch what remains. Recompute bounds after rotation.
+    if ((maxX - minX) > (maxY - minY) * 1.3) {
+      rotatePositions90(positions);
+      minX = Infinity; minY = Infinity; maxX = -Infinity; maxY = -Infinity;
+      positions.forEach(pt => {
+        if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+        minX = Math.min(minX, pt.x); maxX = Math.max(maxX, pt.x);
+        minY = Math.min(minY, pt.y); maxY = Math.max(maxY, pt.y);
+      });
+    }
+    const factor = portraitStretchFactor({
+      minX, minY, maxX, maxY, availW: area.width, availH: area.height,
+    });
     stretchPositionsY(positions, factor);
   }
 
@@ -2722,10 +2744,12 @@ export function initSigmaExplorer({
     renderer.refresh();
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let count = 0;
-    viewGraph.forEachNode(id => {
+    const fitNodes = [];
+    viewGraph.forEachNode((id, attrs) => {
       const d = renderer.getNodeDisplayData(id);
       if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
       count++;
+      fitNodes.push({ id, x: d.x, y: d.y, size: d.size || 4, label: attrs.label || '' });
       if (d.x < minX) minX = d.x;
       if (d.x > maxX) maxX = d.x;
       if (d.y < minY) minY = d.y;
@@ -2758,22 +2782,70 @@ export function initSigmaExplorer({
           LANDING_LABEL_ALLOWANCE_FRACTION * Math.min(area.width, area.height)
         )
       );
+    // Corner-to-corner label fit (Aaron, 2026-12-22): on narrow screens
+    // expand the fit box by each label's MEASURED width on its outward
+    // side, so long edge names (Fredrik Folkare, Robert Sennebäck) land
+    // fully inside the frame instead of clipping, while the constellation
+    // still fills the width between them. The old flat 44px allowance
+    // was the earlier pull-back compromise; measured widths replace it.
+    const labelSizePx = renderer.getSetting('labelSize') || 12;
+    const measureCtx = narrow ? doc.createElement('canvas').getContext('2d') : null;
+    if (measureCtx) {
+      measureCtx.font = `${renderer.getSetting('labelWeight') || 'normal'} ${labelSizePx}px `
+        + `${renderer.getSetting('labelFont') || 'sans-serif'}`;
+    }
+    const hubNode = fitNodes.find(n => n.id === state.anchorId);
+    const hubX = hubNode ? hubNode.x : (minX + maxX) / 2;
+    const expandedBox = zoomScale => {
+      let bx0 = minX, bx1 = maxX, by0 = minY, by1 = maxY;
+      if (!measureCtx) return { bx0, bx1, by0, by1 };
+      for (const n of fitNodes) {
+        if (!n.label) continue;
+        const w = measureCtx.measureText(n.label).width + n.size + 3;
+        const side = labelSideFor(n.id) || (n.x < hubX ? 'left' : 'right');
+        if (side === 'left') bx0 = Math.min(bx0, n.x - w * perPixelX * zoomScale);
+        else bx1 = Math.max(bx1, n.x + w * perPixelX * zoomScale);
+        // Flip-safe: thread avoidance can flip an edge label to the other
+        // side after the fit (Ellefson, 2026-12-22). Reserve room on the
+        // opposite side too when the node sits within a label-width of
+        // that edge, so a flip can never clip.
+        const unit = perPixelX * zoomScale;
+        if ((n.x - minX) / unit < w) bx0 = Math.min(bx0, n.x - w * unit);
+        if ((maxX - n.x) / unit < w) bx1 = Math.max(bx1, n.x + w * unit);
+        by0 = Math.min(by0, n.y - labelSizePx * perPixelY * zoomScale);
+        by1 = Math.max(by1, n.y + labelSizePx * perPixelY * zoomScale);
+      }
+      return { bx0, bx1, by0, by1 };
+    };
     // Label allowance is screen pixels; convert at the current zoom, fit,
     // then convert once more at the fitted zoom -- one refinement pass, so
     // the allowance is right at the zoom the visitor actually lands on.
-    const fitWithAllowance = zoomScale => landingFit({
-      minX, minY, maxX, maxY,
-      labelUnitsX: allowancePx * perPixelX * zoomScale,
-      labelUnitsY: (narrow ? 24 : allowancePx) * perPixelY * zoomScale,
-      perPixelX, perPixelY,
-      currentRatio,
-      availW: area.width,
-      availH: area.height,
-      margin: narrow ? 0.04 : LANDING_MARGIN,
-    });
-    const first = fitWithAllowance(1);
-    if (!first) return null;
-    const fit = fitWithAllowance(first.ratio / currentRatio) || first;
+    const fitWithAllowance = zoomScale => {
+      const box = expandedBox(zoomScale);
+      return landingFit({
+        minX: box.bx0, minY: box.by0, maxX: box.bx1, maxY: box.by1,
+        labelUnitsX: narrow ? 0 : allowancePx * perPixelX * zoomScale,
+        labelUnitsY: narrow ? 0 : allowancePx * perPixelY * zoomScale,
+        perPixelX, perPixelY,
+        currentRatio,
+        availW: area.width,
+        availH: area.height,
+        margin: narrow ? 0.02 : LANDING_MARGIN,
+      });
+    };
+    // Iterate to convergence: with measured label widths the allowance
+    // is a large fraction of a phone screen, so two passes under-zoom
+    // and edge names still clip (Cro-Mags, 2026-12-22). The fixed point
+    // converges geometrically; 8 passes lands within a pixel.
+    let fit = fitWithAllowance(1);
+    if (!fit) return null;
+    for (let i = 0; i < 8; i++) {
+      const next = fitWithAllowance(fit.ratio / currentRatio);
+      if (!next) break;
+      const done = Math.abs(next.ratio - fit.ratio) < fit.ratio * 0.001;
+      fit = next;
+      if (done) break;
+    }
     return { x: fit.x, y: fit.y, ratio: fit.ratio };
   }
 
@@ -2878,12 +2950,14 @@ export function initSigmaExplorer({
     if (anchorIsBand) {
       try {
         clusterTouringSatellites(positions, view.links, view.nodes, view.depths, anchorId);
-        stretchForPortrait(positions);
       } catch (e) {
         // Clustering is a visual enhancement -- it must never break the render.
         console.warn('Satellite clustering skipped:', e);
       }
     }
+    // Corner-to-corner portrait fill for EVERY anchor (person landings
+    // rendered as thin bands too, Aaron 2026-12-22).
+    try { stretchForPortrait(positions); } catch (e) { /* visual only */ }
 
     viewGraph.clear();
     view.nodes.forEach(node => {
@@ -3961,11 +4035,11 @@ export function initSigmaExplorer({
     if (anchorIsBand) {
       try {
         clusterTouringSatellites(positions, links, nodes, depthsMap, anchorId);
-        stretchForPortrait(positions);
       } catch (e) {
         console.warn('Satellite clustering skipped:', e);
       }
     }
+    try { stretchForPortrait(positions); } catch (e) { /* visual only */ }
 
     // Draw loop, same shape as renderNeighborhood's (see the block comment
     // above for why it is re-stated rather than shared). One deliberate
@@ -5421,13 +5495,17 @@ export function initSigmaExplorer({
     });
   });
   // Games floater jump-back (Aaron, 2026-12-22): /?panel=search|saucer|
-  // games|profile lands on the graph with that card open.
+  // games|profile lands on the graph with that card open; panel=howto
+  // (games Profile parity) opens How to explore directly.
   try {
     const panel = new URLSearchParams(win.location.search).get('panel');
     const actFor = { search: 'search', saucer: 'wander', games: 'games', profile: 'more' }[panel];
     if (actFor) {
       const btn = stage.querySelector(`[data-mobile-act="${actFor}"]`);
       if (btn) setTimeout(() => btn.click(), 350);
+    } else if (panel === 'howto') {
+      const link = stage.querySelector('#sigma-mobile-more .sigma-howto-link');
+      if (link) setTimeout(() => link.click(), 350);
     }
   } catch { /* panel param is best-effort */ }
   stage.querySelectorAll('[data-mobile-more]').forEach(item => {

@@ -2435,6 +2435,46 @@ export function framingRatio({
  * vertically around their centroid (cap 1.45) lets it fill the frame
  * between title and floater. Mutates the Map in place; returns factor.
  */
+/**
+ * Corner-to-corner portrait stretch factor (Aaron, 2026-12-22): wide,
+ * sparse constellations (Unleashed/Nihilist) rendered as a thin band
+ * mid-screen with labels clipping the edges and empty sky above/below.
+ * Factor grows as the layout gets wider relative to the portrait frame:
+ * square layout ~1.34x, wide band (h/w 0.25) capped 2.6x, tall layout
+ * barely stretched. Square-root keeps dense views from distorting.
+ */
+export function portraitStretchFactor({ minX, minY, maxX, maxY, availW, availH } = {}) {
+  const bw = maxX - minX, bh = maxY - minY;
+  if (!(bw > 0) || !(bh > 0) || !(availW > 0) || !(availH > 0)) return 1;
+  const target = availH / availW;
+  const aspect = Math.max(bh / bw, 0.05);
+  return Math.min(2.6, Math.max(1, Math.sqrt(target / aspect)));
+}
+
+/**
+ * Rotate a wide layout 90° around its centroid (Aaron, 2026-12-22):
+ * a wide constellation on a portrait phone can never fill the frame
+ * corner-to-corner with its long axis horizontal -- it sits as a thin
+ * band in empty sky. Turning the long axis vertical lets it breathe
+ * top-to-bottom while labels fit side-to-side. Mutates in place.
+ */
+export function rotatePositions90(positions) {
+  if (!positions) return false;
+  let cx = 0, cy = 0, n = 0;
+  positions.forEach(pt => {
+    if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) { cx += pt.x; cy += pt.y; n++; }
+  });
+  if (!n) return false;
+  cx /= n; cy /= n;
+  positions.forEach(pt => {
+    if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+    const dx = pt.x - cx, dy = pt.y - cy;
+    pt.x = cx - dy;
+    pt.y = cy + dx;
+  });
+  return true;
+}
+
 export function stretchPositionsY(positions, factor) {
   if (!positions || !(factor > 1)) return 1;
   let cy = 0, n = 0;
