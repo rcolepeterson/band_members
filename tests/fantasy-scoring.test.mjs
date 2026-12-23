@@ -387,6 +387,28 @@ test('initials builds the card monogram', () => {
   assert.equal(initials('Flea'), 'F');
 });
 
+// Aaron, 2026-12-22 (fantasy-card-fit-v1): mini pool cards dropped
+// the monogram badge — name + band line (2 lines max) + price +
+// points — because long names spilled over the card edge and the
+// cards ran too long. The opened big card keeps its badge.
+test('mini pool face has no badge and clamps name/band inside the card', () => {
+  const game = readFileSync(new URL('../fantasy/fantasy-game.mjs', import.meta.url), 'utf8');
+  const poolBody = game.slice(game.indexOf('function renderPool()'), game.indexOf('function connectionNote'));
+  assert.ok(!poolBody.includes('card-mono'), 'mini card must not render the monogram badge');
+  assert.ok(poolBody.includes('card.append(name, band)'), 'mini face is name + band, then tag/foot');
+  const openBody = game.slice(game.indexOf('function openCard(p)'), game.indexOf('function closeCard()'));
+  assert.ok(openBody.includes("mono.className = 'card-mono'"), 'opened card keeps its badge');
+
+  const page = readFileSync(new URL('../fantasy/index.html', import.meta.url), 'utf8');
+  const bandRule = page.match(/\.fantasy-card-band\{[^}]+\}/)[0];
+  assert.match(bandRule, /-webkit-line-clamp:2/, 'band line caps at 2 lines with ellipsis');
+  assert.match(bandRule, /overflow-wrap:break-word/, 'long band words break inside the card');
+  const nameRule = page.match(/\.fantasy-card-name\{[^}]+\}/)[0];
+  assert.match(nameRule, /overflow-wrap:break-word/, 'long surnames break inside the card, never spill');
+  assert.match(nameRule, /-webkit-line-clamp:3/, 'name caps at 3 lines on the phone face');
+  assert.ok(!/overflow-wrap:normal/.test(nameRule), 'the spilling overflow-wrap:normal is gone');
+});
+
 test('sortPool defaults to best value and supports the sandbox orders', () => {
   const cheap = { name: 'Cheap', V: 10, price0: 10, member_id: 'a' };
   const star = { name: 'Star', V: 18, price0: 45, member_id: 'b' };
