@@ -27,6 +27,19 @@
  * text (NW/SE-opening fans mirror), members ordered by shared-band
  * adjacency so shared members land on the fan edge nearest their other
  * band. The anchor band keeps a full 360° weighted spread (no comet).
+ *
+ * COMET-CAP v1 (2026-12-22, Aaron): PERSON-ANCHOR views only -- band-
+ * anchored constellations render byte-identical to pre-cap main
+ * (Aaron: "I thought we had it good already. Just wanted to try and
+ * get Derek's looking better."). In person views the staircase offset
+ * decays instead
+ * of growing linearly with rank -- stairOff = SEP * 0.9 * COMET_CAP *
+ * (1 - exp(-i / COMET_CAP)), COMET_CAP = 3 (Aaron's sandbox pick on
+ * Derek Sherinian's 25-band person view: 0 collisions / 97 crossings /
+ * 7 label overlaps). Early steps keep the step-down look; the offset
+ * asymptotes so big rosters stop spraying into comet tails. The
+ * monotonic floor increment decays the same way, so radius stays
+ * strictly monotonic with rank but bounded.
  * Every other layer is unchanged: view selection/caps, claim order and
  * popularity blend, member -> bands line placement, refinement,
  * compaction, labels, camera, radial dispatch for hops 4-6.
@@ -194,7 +207,9 @@ export function fanMemberOrder(memberIds, sharedWeight) {
  * @param {Object} [opts] - { anchor, weights } weights per member (default 1)
  * @returns {Array} {x, y} offsets in member order
  */
-export function fanVertices(count, minSeparation, direction, { anchor = false, weights = null } = {}) {
+export const COMET_CAP = 3;
+
+export function fanVertices(count, minSeparation, direction, { anchor = false, weights = null, cometCap = COMET_CAP } = {}) {
   if (count <= 0) return [];
   const w = weights && weights.length === count ? weights : new Array(count).fill(1);
   const totalW = w.reduce((s, v) => s + Math.max(v, 0.01), 0);
@@ -212,7 +227,14 @@ export function fanVertices(count, minSeparation, direction, { anchor = false, w
     // per rank gives each horizontal label its own band. Monotonic with
     // rank so the step-down read never reverses mid-fan.
     const base = minSeparation * (3.0 + 0.45 * Math.sqrt(Math.max(0, w[i] - 1)));
-    const radius = Math.max(base + i * minSeparation * 0.9, prevRadius + minSeparation * 0.35);
+    // Comet-cap: bounded staircase (see header). i=0 keeps offset 0 and
+    // the first step is ~0.77x the old linear step, so small fans barely
+    // move; rank 10+ leaves pull in from ~9 SEP of stair to ~2.6 SEP.
+    const stairOff = Number.isFinite(cometCap)
+      ? minSeparation * 0.9 * cometCap * (1 - Math.exp(-i / cometCap))
+      : i * minSeparation * 0.9;
+    const floorStep = i === 0 ? 0 : minSeparation * 0.35 * (Number.isFinite(cometCap) ? Math.exp(-(i - 1) / cometCap) : 1);
+    const radius = Math.max(base + stairOff, prevRadius + floorStep);
     prevRadius = radius;
     vertices.push({ x: Math.cos(mid) * radius, y: Math.sin(mid) * radius });
   }
@@ -293,8 +315,7 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
   // +PI/N gap rotation. Everything else -- band anchors, multi-band
   // people, even counts, hops >= 3, callers that pass no hops -- takes
   // the untouched path and is position-identical.
-  const soleBandSeed = (() => {
-    if (!(Number(hops) <= 2)) return false;
+  const soleBandShape = (() => {
     if (nodeMap.get(anchorId)?.type !== 'person') return false;
     // Unique ids: duplicate membership rows exist live (Twasmonaut), and
     // counting list entries would flip an even band odd and move a view
@@ -307,6 +328,7 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
       .filter(id => id !== anchorId && nodeMap.has(id));
     return otherMembers.length % 2 === 1;
   })();
+  const soleBandSeed = soleBandShape && Number(hops) <= 2;
 
   // BFS from anchor, placing polygons
   const visited = new Set();
@@ -367,7 +389,15 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
       // Subtree proxy weight: a member's other bands are the branches
       // that will grow off this spoke, so bridge members get more room.
       const weights = ordered.map(id => 1 + (memberBands.get(id)?.size || 0));
-      vertices = fanVertices(N, minSeparation, direction, { anchor: isAnchorBand, weights });
+      // Comet-cap scope: person-anchor views only (Aaron 2026-12-22).
+      // Band-anchored views keep the linear staircase byte-identical.
+      // Sole-band person views also keep it: compressing that fan pulls
+      // a member onto the anchor->band thread (sole-band clearance gate).
+      const personAnchor = nodeMap.get(anchorId)?.type === 'person';
+      vertices = fanVertices(N, minSeparation, direction, {
+        anchor: isAnchorBand, weights,
+        cometCap: personAnchor && !soleBandShape ? COMET_CAP : Infinity,
+      });
       radius = minSeparation;
     } else {
       // MEMBER → BANDS: Circle placement with LARGE radius
