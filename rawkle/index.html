@@ -30,6 +30,7 @@
     <meta name="color-scheme" content="dark" />
     <script type="module" src="/scripts/signup-attribution.mjs"></script>
     <meta name="description" content="Rawkle by Six Degrees — guess the band. One famous band a day, six tries. A Six Degrees of Rock game." />
+    <link rel="icon" href="/favicon-32.png" />
     <meta property="og:title" content="Rawkle by Six Degrees" />
     <meta property="og:description" content="Guess the band. One famous band a day, six tries." />
     <meta property="og:image" content="https://sixdegreesofrock.com/rawkle-og.png" />
@@ -41,13 +42,6 @@
     <meta name="twitter:title" content="Rawkle by Six Degrees" />
     <meta name="twitter:description" content="Guess the band. One famous band a day, six tries." />
     <meta name="twitter:image" content="https://sixdegreesofrock.com/rawkle-og.png" />
-  <link rel="icon" href="/favicon.ico?v=4" sizes="any" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
-  <link rel="icon" type="image/png" href="/favicon-32.png?v=4" sizes="32x32" />
-  <link rel="icon" type="image/png" href="/favicon-96.png?v=4" sizes="96x96" />
-  <link rel="icon" type="image/png" href="/favicon-16.png?v=4" sizes="16x16" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" sizes="180x180" />
-  <link rel="manifest" href="/site.webmanifest?v=4" />
     <title>Rawkle by Six Degrees — Guess the Band</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -719,25 +713,34 @@
         var wordGaps = gapWord * (words.length - 1);
         var avail = Math.min(window.innerWidth - 24, 560);
         var size = Math.floor((avail - innerGaps - wordGaps) / letters);
-        /* vertical bound: the whole game fits the screen, no scroll.
-           Measure the real chrome (header, toolbar, message, keyboard,
-           footer) and give the board what is left. */
-        var chrome = 0;
+        /* Vertical bound: the whole game fits the screen, no scroll.
+           Measure the real shell — the .wrap flex column, whose height
+           already excludes the games floater (floater-nav.mjs shrinks
+           it by --sdr-floater-reserve) — minus the real chrome
+           (header, toolbar, message, keyboard, footer, margins
+           included), and give the board what is left.
+           rawkle-collision-v1 (Aaron screenshot 2026-12-23: row 1 on
+           the pills, row 6 behind the keyboard): the old math read
+           the reserve with parseFloat, but the var holds a calc()
+           expression, so it parsed as NaN and silently became 0 —
+           tiles were sized as if the floater took no room, and the
+           board overflowed the shrunken shell on any viewport under
+           ~840px tall. Measuring the shell needs no var parsing and
+           cannot drift from the layout it sizes for. */
+        var wrap = document.querySelector(".wrap");
+        var wrapStyle = getComputedStyle(wrap);
+        var chrome = parseFloat(wrapStyle.paddingTop) + parseFloat(wrapStyle.paddingBottom);
         ["site-header", "toolbar", "challenge", "message", "keyboard", "site-footer"].forEach(function (id) {
           var el = document.getElementById(id);
-          if (el) chrome += el.offsetHeight;
+          if (!el || getComputedStyle(el).display === "none") return;
+          var cs = getComputedStyle(el);
+          chrome += el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
         });
-        /* daily-oneview-v1: 46 is shell padding + margins alone; the row
-           gaps were never subtracted, so the board spilled 25px over the
-           message and keyboard on short phones. */
-        /* games-floater reserve: board + keyboard + footer fit above the
-           floating toolbar, never under it. Var set by floater-nav.mjs;
-           0 until it loads, then its resize dispatch refits. */
-        var reserve = parseFloat(getComputedStyle(document.documentElement)
-          .getPropertyValue("--sdr-floater-reserve")) || 0;
-        var availV = window.innerHeight - reserve - chrome - 46 - (MAX_TRIES - 1) * gapIn;
+        var boardStyle = getComputedStyle(boardEl);
+        chrome += parseFloat(boardStyle.marginTop) + parseFloat(boardStyle.marginBottom);
+        var availV = wrap.clientHeight - chrome - (MAX_TRIES - 1) * gapIn;
         var sizeV = Math.floor(availV / MAX_TRIES);
-        if (sizeV > 0) size = Math.min(size, sizeV);
+        size = Math.min(size, sizeV);
         return Math.max(9, Math.min(46, size));
       }
       function refit() { setTileSize(); }
@@ -1358,11 +1361,14 @@
       var hideHelp = false;
       try { hideHelp = localStorage.getItem(HELP_KEY) === "hide"; } catch (e) {}
       if (!hideHelp && !adLanding) openHelp();
-      var fitW = window.innerWidth, fitH = window.innerHeight;
-      window.addEventListener("resize", function () {
-        var w = window.innerWidth, h = window.innerHeight;
-        if (w !== fitW || h < fitH) { fitW = w; fitH = h; setTileSize(); }
-      });
+      /* Refit on EVERY resize, no guard: floater-nav.mjs dispatches a
+         synthetic resize after shrinking the shell by its reserve,
+         and the window itself does not change size when it does —
+         the old width/shrink guard swallowed that dispatch, so tiles
+         kept their pre-floater size (rawkle-collision-v1). The shell
+         is 100dvh, so tracking every resize keeps tiles matched to
+         the space they actually have. */
+      window.addEventListener("resize", function () { setTileSize(); });
     </script>
   <script type="module" src="/scripts/floater-nav.mjs"></script>
 </body>
