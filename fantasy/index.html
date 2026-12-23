@@ -22,6 +22,10 @@
   <script src="/scripts/meta-pixel.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fantasy Band Game — Draft 5 musicians under $100 | Six Degrees of Rock</title>
+  <meta name="description" content="Draft five musicians under a $100 salary cap, score on career value and shared bands, and beat the Gold line of 69. Free, no ads, no real money." />
+  <link rel="canonical" href="https://sixdegreesofrock.com/fantasy/" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Fantasy Band Game", "url": "https://sixdegreesofrock.com/fantasy/", "description": "Draft five musicians under a $100 salary cap, score on career value and shared bands, and beat the Gold line of 69. Free, no ads, no real money.", "genre": ["Puzzle", "Music"], "gamePlatform": "Web browser", "applicationCategory": "GameApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "Six Degrees of Rock", "url": "https://sixdegreesofrock.com/"}}</script>
   <link rel="icon" href="/favicon.ico?v=4" sizes="any" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
   <link rel="icon" type="image/png" href="/favicon-32.png?v=4" sizes="32x32" />
@@ -29,10 +33,6 @@
   <link rel="icon" type="image/png" href="/favicon-16.png?v=4" sizes="16x16" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" sizes="180x180" />
   <link rel="manifest" href="/site.webmanifest?v=4" />
-  <title>Fantasy Band Game — Draft 5 musicians under $100 | Six Degrees of Rock</title>
-  <meta name="description" content="Draft five musicians under a $100 salary cap, score on career value and shared bands, and beat the Gold line of 69. Free, no ads, no real money." />
-  <link rel="canonical" href="https://sixdegreesofrock.com/fantasy/" />
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Fantasy Band Game", "url": "https://sixdegreesofrock.com/fantasy/", "description": "Draft five musicians under a $100 salary cap, score on career value and shared bands, and beat the Gold line of 69. Free, no ads, no real money.", "genre": ["Puzzle", "Music"], "gamePlatform": "Web browser", "applicationCategory": "GameApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "Six Degrees of Rock", "url": "https://sixdegreesofrock.com/"}}</script>
   <meta name="theme-color" content="#05080d" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Six Degrees of Rock" />
@@ -48,350 +48,355 @@
   <link rel="preload" href="/vendor/fonts/boska-700.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/vendor/fonts.css" />
   <style>
-    /* House styles copied from daily/index.html: same arena backdrop,
-       same tokens, same gold/blue grammar. Gold = the shortest path /
-       the win; robin's-egg blue = the long way round. All text is 12px
-       or larger (text-legibility gate). */
-    @font-face{font-family:'Boska';src:url('/vendor/fonts/boska-400.woff2') format('woff2');
-      font-weight:400;font-style:normal;font-display:block}
-    @font-face{font-family:'Boska';src:url('/vendor/fonts/boska-500.woff2') format('woff2');
-      font-weight:500;font-style:normal;font-display:block}
+    /* Fantasy overhaul v1 (Aaron, 2026-12-22): the approved sandbox
+       design ported to the live page — land straight on the game,
+       mini pool cards, midnight sky.
+       All text 12px or larger. */
     @font-face{font-family:'Boska';src:url('/vendor/fonts/boska-700.woff2') format('woff2');
       font-weight:700;font-style:normal;font-display:block}
-    :root {
-      --text-xs: clamp(0.8125rem, 0.7625rem + 0.25vw, 0.9375rem);
-      --text-sm: clamp(0.9375rem, 0.8625rem + 0.35vw, 1.0625rem);
-      --text-base: clamp(1.0625rem, 1.0125rem + 0.25vw, 1.1875rem);
-      --text-lg: clamp(1.1875rem, 1.0625rem + 0.75vw, 1.5625rem);
-      --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
-      --text-2xl: clamp(2rem, 1.2rem + 2.5vw, 3.5rem);
-      --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
-      --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
-      --space-12: 3rem; --space-16: 4rem; --space-20: 5rem;
-      --color-bg: #04070b; --color-surface: rgba(9,16,24,0.58); --color-surface-2: rgba(14,24,36,0.52);
-      --color-border: rgba(225,244,255,0.24); --color-divider: rgba(225,244,255,0.12);
-      --color-text: #edf7ff; --color-text-muted: #c2d5e2; --color-text-faint: #6f7889;
-      --color-text-inverse: #0f1319; --color-primary: #8fe8f6; --color-primary-hover: #68bfd2;
-      --color-gold: #d9a441; --color-gold-soft: rgba(217,164,65,.14);
-      --radius-sm: 0.375rem; --radius-md: 0.5rem; --radius-lg: 0.75rem; --radius-xl: 1rem; --radius-full: 9999px;
-      --shadow-sm: 0 1px 2px rgba(0,0,0,0.25); --shadow-md: 0 18px 40px rgba(0,0,0,0.4);
-      --shadow-lg: 0 28px 70px rgba(0,0,0,0.55);
-      --font-display: 'Boska', Georgia, serif; --font-body: 'Satoshi', system-ui, sans-serif;
-      --transition-interactive: 180ms cubic-bezier(0.16, 1, 0.3, 1);
-      --accent: #52aeb6;
+    :root{
+      color-scheme:dark;
+      --bg:#050a1a; --panel:#0e1836; --ink:#eef2ff; --muted:#aebadd;
+      --line:#2c3d6e; --gold:#e3bc67; --gold-dim:#8a6f35; --gold-soft:#24315e;
+      --good:#7fd6a8; --bad:#f0a08c; --chip:#1b2952;
+      --shadow:0 12px 34px rgba(1,4,16,.6);
+      --stars:
+        radial-gradient(1.5px 1.5px at 12% 22%, rgba(255,255,255,.95), transparent 60%),
+        radial-gradient(1px 1px at 28% 68%, rgba(199,216,255,.8), transparent 60%),
+        radial-gradient(1px 1px at 44% 14%, rgba(255,244,214,.85), transparent 60%),
+        radial-gradient(1.5px 1.5px at 61% 42%, rgba(255,255,255,.75), transparent 60%),
+        radial-gradient(1px 1px at 73% 78%, rgba(199,216,255,.7), transparent 60%),
+        radial-gradient(1px 1px at 86% 26%, rgba(255,255,255,.9), transparent 60%),
+        radial-gradient(1px 1px at 93% 62%, rgba(255,244,214,.7), transparent 60%),
+        radial-gradient(1px 1px at 6% 84%, rgba(199,216,255,.65), transparent 60%),
+        radial-gradient(1px 1px at 52% 88%, rgba(255,255,255,.6), transparent 60%),
+        radial-gradient(1px 1px at 36% 38%, rgba(255,255,255,.55), transparent 60%);
+      --font-display:'Boska',Georgia,serif;
+      --font-body:'Satoshi',system-ui,sans-serif;
     }
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    html{-webkit-font-smoothing:antialiased;scroll-behavior:smooth;color-scheme:dark}
-    body{min-height:100dvh;font-family:var(--font-body);font-size:var(--text-base);line-height:1.6;background:var(--color-bg);color:var(--color-text)}
-    button{cursor:pointer;border:none;background:none;font:inherit;color:inherit}
+    html{-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;color-scheme:dark}
+    body{min-height:100dvh;font-family:var(--font-body);font-size:16px;line-height:1.4;color:var(--ink);
+      background:
+        radial-gradient(900px 520px at 88% -8%, rgba(148,178,255,.20), transparent 62%),
+        radial-gradient(760px 560px at -12% 32%, rgba(72,96,190,.16), transparent 64%),
+        linear-gradient(180deg,#04081a 0%,#08122e 38%,#0a173c 72%,#050a1e 100%);
+      background-attachment:fixed}
+    body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.75;
+      background-image:
+        radial-gradient(1.5px 1.5px at 18px 24px, #fff, transparent 60%),
+        radial-gradient(1px 1px at 92px 68px, #c7d8ff, transparent 60%),
+        radial-gradient(1px 1px at 148px 30px, #fff4d6, transparent 60%),
+        radial-gradient(1px 1px at 54px 128px, #fff, transparent 60%),
+        radial-gradient(1.5px 1.5px at 176px 118px, #dbe7ff, transparent 60%),
+        radial-gradient(1px 1px at 118px 172px, #fff, transparent 60%),
+        radial-gradient(1px 1px at 30px 196px, #c7d8ff, transparent 60%),
+        radial-gradient(1px 1px at 210px 190px, #fff4d6, transparent 60%);
+      background-size:240px 240px;animation:twinkle 7s ease-in-out infinite alternate}
+    .wrap::after{content:"";position:fixed;z-index:-1;pointer-events:none;
+      top:-46px;right:-30px;width:138px;height:138px;border-radius:50%;
+      background:radial-gradient(circle at 38% 36%, #fdf9ec 0%, #e9e4cf 52%, #c9c4ab 78%, rgba(201,196,171,0) 100%);
+      box-shadow:0 0 64px 26px rgba(214,226,255,.20),0 0 140px 70px rgba(140,170,255,.12);opacity:.9}
+    @keyframes twinkle{from{opacity:.55}to{opacity:.85}}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+    button,input,select{font:inherit;color:inherit}
+    button{cursor:pointer;border:none;background:none}
     button:disabled{cursor:default}
-    input{font:inherit;color:inherit}
-
-    .arena{position:relative;min-height:100dvh;overflow:hidden}
-    .arena::before{content:'';position:absolute;inset:0;pointer-events:none;
-      background:radial-gradient(circle at top, rgba(126,145,160,0.20) 0%, rgba(82,174,182,0.14) 24%, transparent 50%)}
-    .arena-grid{position:absolute;inset:0;pointer-events:none;opacity:.4;
-      background-image:linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size:44px 44px;
-      mask-image:linear-gradient(to bottom, rgba(0,0,0,0.55), transparent 85%)}
-
-    .arena-header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
-      background:color-mix(in srgb, var(--color-bg) 78%, transparent);border-bottom:1px solid var(--color-divider)}
-    .arena-header-inner{max-width:880px;margin:0 auto;padding:var(--space-3) var(--space-4);
-      display:flex;align-items:center;justify-content:space-between;gap:var(--space-4)}
-    .arena-header-actions{display:flex;align-items:center;gap:var(--space-2)}
-    .arena-wordmark{font-weight:800;letter-spacing:.22em;font-size:var(--text-xs);text-transform:uppercase;
-      color:var(--color-text);text-decoration:none}
-    .arena-wordmark:hover{color:var(--color-primary)}
-    .arena-player{font-size:var(--text-sm);color:var(--color-text-muted);
-      display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);
-      border:1px solid var(--color-divider);border-radius:var(--radius-full);
-      max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    h1,h2,h3{font-family:var(--font-display);letter-spacing:.03em}
+    .wrap{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:14px 14px 48px}
+    .topbar{display:flex;align-items:center;gap:10px;padding:2px 2px 10px;margin-bottom:14px;
+      border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(227,188,103,.28)}
+    .wordmark{font-family:var(--font-display);font-weight:700;font-size:22px;letter-spacing:.1em;
+      text-transform:uppercase;white-space:nowrap;color:var(--ink);text-decoration:none}
+    .wordmark span{color:var(--gold)}
+    .topbar .spacer{flex:1}
+    .arena-player{font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;
+      padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.05);
+      max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .arena-player[hidden]{display:none}
-    .arena-player strong{color:var(--color-primary);font-weight:600}
-
-    .arena-main{position:relative;max-width:880px;margin:0 auto;padding:var(--space-6) var(--space-4) var(--space-12)}
-    .arena-hero{text-align:center;margin-bottom:var(--space-5)}
-    .arena-degree{font-family:var(--font-display);font-weight:800;font-size:clamp(4rem, 12vw, 7rem);line-height:1;
-      letter-spacing:.02em;color:var(--color-text);
-      text-shadow:0 0 60px rgba(82,174,182,.35), 0 0 140px rgba(82,174,182,.15)}
-    .arena-eyebrow{margin-top:var(--space-3);font-size:var(--text-xs);letter-spacing:.34em;text-transform:uppercase;color:var(--color-text-muted)}
-    .arena-sub{margin:var(--space-3) auto 0;max-width:52ch;color:var(--color-text-muted);font-size:var(--text-sm)}
-    .arena-sub strong{color:var(--color-gold)}
-    .fantasy-date{margin-top:var(--space-2);font-size:var(--text-sm);color:var(--color-text-muted)}
-
-    .game-modal-card{position:relative;width:min(640px,100%);margin:0 auto;overflow:auto;
-      background:linear-gradient(180deg, rgba(16,28,40,.72), rgba(9,16,24,.58));
-      border:1px solid rgba(225,244,255,.22);border-radius:var(--radius-xl); corner-shape: squircle;
-      padding:var(--space-5);box-shadow:var(--shadow-lg)}
-    .game-modal-card::before{content:'';position:absolute;top:0;left:10%;right:10%;height:1px;
-      background:linear-gradient(90deg, transparent, rgba(143,232,246,.5), transparent);pointer-events:none}
-    .game-modal-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
-    .game-modal-title{font-size:var(--text-lg);font-weight:700;letter-spacing:.04em}
-    .game-modal-sub{color:var(--color-text-muted);font-size:var(--text-sm);margin:var(--space-1) 0 var(--space-3)}
-    .fantasy-rules-btn{flex:none;min-height:36px;padding:0 var(--space-3);font-size:13px}
-    .fantasy-signin-note{font-size:var(--text-sm);color:var(--color-text-muted);margin:0 0 var(--space-4);
-      border:1px solid var(--color-border);border-radius:var(--radius-lg); corner-shape: squircle;padding:var(--space-3) var(--space-4);
-      background:rgba(255,255,255,.02)}
+    .arena-player strong{color:var(--gold)}
+    .ghost-btn{background-image:var(--stars),linear-gradient(180deg,#16265a,#0d1a42);
+      border:1px solid var(--line);border-radius:999px;white-space:nowrap;
+      padding:6px 14px;font-weight:600;font-size:14px;color:var(--ink);min-height:36px}
+    .ghost-btn:hover{border-color:var(--gold)}
+    @media (max-width:520px){.wordmark{font-size:18px}.ghost-btn{padding:6px 11px;font-size:13px}
+      .arena-player{display:none}}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:16px;align-items:start}
+    @media (max-width:880px){.layout{grid-template-columns:minmax(0,1fr)}}
+    .game{background-image:var(--stars),linear-gradient(165deg,#13204a 0%,#0c173a 55%,#08122e 100%);
+      border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow);min-width:0}
+    .pitch{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+    .pitch h1{font-size:28px;font-weight:700}
+    .pitch p{color:var(--muted);font-size:14px}
+    .pitch p b{color:var(--ink)}
+    .fantasy-date{color:var(--muted);font-size:13px;margin-left:auto}
+    .fantasy-signin-note{font-size:14px;color:var(--muted);margin-top:10px;
+      border-radius:12px;padding:10px 14px;background:rgba(255,255,255,.05)}
     .fantasy-signin-note[hidden]{display:none}
-    .fantasy-signin-note a{color:var(--color-primary)}
-
-    /* Salary-cap meter. */
-    .fantasy-cap{margin-bottom:var(--space-4)}
-    .fantasy-cap-row{display:flex;justify-content:space-between;gap:var(--space-3);font-size:var(--text-sm);font-weight:600}
-    .fantasy-cap-bar{margin-top:var(--space-2);height:12px;border-radius:var(--radius-full);
-      background:rgba(255,255,255,.08);overflow:hidden}
-    .fantasy-cap-fill{display:block;height:100%;width:0%;border-radius:var(--radius-full);
-      background:var(--color-gold);transition:width var(--transition-interactive)}
-    .fantasy-cap-fill.is-over{background:#ff9b9b}
-
-    /* Draft slots: tap a slot, then tap a player. Tapping a filled slot
-       again removes that pick. */
-    .fantasy-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-2);margin-bottom:var(--space-3)}
-    .fantasy-slot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
-      min-height:76px;padding:var(--space-2) var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-lg); corner-shape: squircle;
-      background:rgba(255,255,255,.02)}
-    .fantasy-slot:hover{border-color:rgba(143,232,246,.55)}
-    .fantasy-slot.is-active{border-color:var(--color-gold);background:var(--color-gold-soft)}
-    .fantasy-slot.is-filled{border-color:rgba(82,174,182,.55);background:rgba(82,174,182,.12)}
-    .fantasy-slot-label{font-size:var(--text-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}
-    .fantasy-slot-name{font-size:var(--text-sm);font-weight:700;line-height:1.3}
-    .fantasy-slot-meta{font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.3}
-
-    /* Live score strip. */
-    .fantasy-scores{display:flex;gap:var(--space-4);flex-wrap:wrap;margin-bottom:var(--space-3);
-      border-top:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider);padding:var(--space-2) 0}
-    .fantasy-score{font-size:var(--text-sm);color:var(--color-text-muted)}
-    .fantasy-score strong{display:block;font-size:var(--text-lg);color:var(--color-text);font-weight:700}
-    .fantasy-score strong.gold{color:var(--color-gold)}
-    .fantasy-pairs{list-style:none;margin:0 0 var(--space-3);font-size:var(--text-sm);color:var(--color-text-muted)}
-    .fantasy-pairs li{padding:var(--space-1) 0;border-bottom:1px solid var(--color-divider)}
-    .fantasy-pairs li:last-child{border-bottom:0}
-
-    .fantasy-submit{width:100%;min-height:48px;border-radius:var(--radius-full);border:0;background:var(--color-primary);
-      color:var(--color-text-inverse);font-weight:700;font-size:var(--text-sm);cursor:pointer;letter-spacing:.04em}
-    .fantasy-submit:hover{background:var(--color-primary-hover)}
-    .fantasy-submit:disabled{opacity:.45;cursor:default}
-    #fantasy-status{font-size:var(--text-sm);color:var(--color-text-muted);margin:var(--space-3) 0 0;min-height:1.2em}
-
-    /* Result + band card. */
-    .fantasy-result{margin-top:var(--space-4);border-top:1px solid var(--color-divider);padding-top:var(--space-4)}
-    .fantasy-result[hidden]{display:none}
-    .fantasy-result-title{font-size:var(--text-lg);font-weight:700;margin:0 0 var(--space-2)}
-    .fantasy-result-body p{font-size:var(--text-sm);color:var(--color-text-muted);margin:0 0 var(--space-2)}
-    .fantasy-card{margin-top:var(--space-4);border:1px solid rgba(217,164,65,.45);border-radius:var(--radius-lg); corner-shape: squircle;
-      padding:var(--space-4);background:var(--color-gold-soft)}
-    .fantasy-card[hidden]{display:none}
-    .fantasy-card-title{font-size:var(--text-sm);font-weight:700;letter-spacing:.08em;text-transform:uppercase;
-      color:var(--color-gold);margin:0 0 var(--space-2)}
-    .fantasy-card-text{font-size:var(--text-sm);white-space:pre-wrap;margin:0 0 var(--space-3)}
-    .fantasy-card-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-    .tool-chip{min-height:44px;padding:0 var(--space-4);border:1px solid var(--color-border);
-      border-radius:var(--radius-full);display:inline-flex;align-items:center;gap:var(--space-2);
-      background:rgba(255,255,255,0.02);font-size:var(--text-sm);color:var(--color-text)}
-    .tool-chip:hover{border-color:rgba(82,174,182,.45)}
-
-    /* Career + yesterday's winner. */
-    .fantasy-career{margin-top:var(--space-4);border-top:1px solid var(--color-divider);padding-top:var(--space-3)}
-    .fantasy-career[hidden]{display:none}
-    .fantasy-career h2{font-size:var(--text-sm);letter-spacing:.08em;text-transform:uppercase;
-      color:var(--color-text-muted);margin:0 0 var(--space-2);font-weight:700}
-    .fantasy-career p{font-size:var(--text-sm);color:var(--color-text)}
-    .fantasy-yesterday{font-size:var(--text-sm);color:var(--color-text-muted);margin:var(--space-2) 0 0}
-    .fantasy-yesterday[hidden]{display:none}
-
-    /* Leaderboards. */
-    .arena-boards{margin-top:var(--space-4);border-top:1px solid var(--color-divider);padding-top:var(--space-3)}
-    .arena-boards h2{font-size:var(--text-sm);letter-spacing:.08em;text-transform:uppercase;
-      color:var(--color-text-muted);margin:0 0 var(--space-2);font-weight:700}
-    .fantasy-board-tabs{display:flex;gap:var(--space-2);margin-bottom:var(--space-2)}
-    .fantasy-board-tab{min-height:28px;padding:0 var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-full);
-      font-size:13px;font-weight:600;color:var(--color-text-muted)}
-    .fantasy-board-tab.is-active{border-color:rgba(82,174,182,.55);background:rgba(82,174,182,.12);color:var(--color-text)}
-    .fantasy-board{list-style:none}
-    .fantasy-board[hidden]{display:none}
-    .fantasy-board li{display:flex;justify-content:space-between;gap:var(--space-3);
-      padding:var(--space-2) 0;border-bottom:1px solid var(--color-divider);font-size:var(--text-sm)}
-    .fantasy-board li:last-child{border-bottom:0}
-
-    /* Past games. */
-    .fantasy-past{margin-top:var(--space-4);border-top:1px solid var(--color-divider);padding-top:var(--space-3)}
-    .fantasy-past[hidden]{display:none}
-    .fantasy-past h2{font-size:var(--text-sm);letter-spacing:.08em;text-transform:uppercase;
-      color:var(--color-text-muted);margin:0 0 var(--space-2);font-weight:700}
-    .fantasy-past-list{list-style:none}
-    .fantasy-past-game{padding:var(--space-2) 0;border-bottom:1px solid var(--color-divider)}
-    .fantasy-past-game:last-child{border-bottom:0}
-    .fantasy-past-head{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm);flex-wrap:wrap}
-    .fantasy-past-date{font-weight:700}
-    .fantasy-past-score{color:var(--color-text-muted)}
-    .fantasy-past-stamp{margin-left:auto;font-size:12px;font-weight:700;letter-spacing:.08em;
-      padding:2px var(--space-2);border-radius:var(--radius-full);border:1px solid var(--color-border);color:var(--color-text-muted)}
-    .fantasy-past-stamp.is-win{border-color:rgba(217,164,65,.55);background:var(--color-gold-soft);color:var(--color-gold)}
-    .fantasy-past-stamp.is-loss{color:var(--color-text-muted)}
-    .fantasy-past-stamp.is-pending{border-color:rgba(143,232,246,.45);color:var(--color-primary)}
-    .fantasy-past-picks{list-style:none;margin-top:var(--space-1)}
-    .fantasy-past-picks li{display:flex;gap:var(--space-2);font-size:var(--text-sm);color:var(--color-text-muted);
-      padding:1px 0}
-    .fantasy-past-slot{flex:none;width:18px;font-weight:700;color:var(--color-primary);text-align:center}
-    .fantasy-past-price{margin-left:auto;color:var(--color-gold);font-weight:600}
-    .fantasy-past-empty{font-size:var(--text-sm);color:var(--color-text-muted)}
-    .fantasy-past-empty[hidden]{display:none}
-
-    /* Pool browser. */
-    .arena-pool{margin-top:var(--space-4);border-top:1px solid var(--color-divider);padding-top:var(--space-3)}
-    .arena-pool h2{font-size:var(--text-sm);letter-spacing:.08em;text-transform:uppercase;
-      color:var(--color-text-muted);margin:0 0 var(--space-2);font-weight:700}
-    .fantasy-search{width:100%;min-height:48px;padding:0 var(--space-3);border:1px solid var(--color-border);
-      border-radius:var(--radius-lg); corner-shape: squircle;background:rgba(255,255,255,.02);color:var(--color-text);font-size:var(--text-sm);
-      margin-bottom:var(--space-3)}
-    .fantasy-search:focus{outline:none;border-color:rgba(82,174,182,.6)}
-    .fantasy-filters{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-3)}
-    .fantasy-filter{min-height:40px;padding:0 var(--space-3);border:1px solid var(--color-border);
-      border-radius:var(--radius-full);font-size:var(--text-sm);color:var(--color-text-muted)}
-    .fantasy-filter.is-active{border-color:rgba(82,174,182,.55);background:rgba(82,174,182,.12);color:var(--color-text)}
-    .fantasy-pool{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}
-    .fantasy-card-player{border:1px solid var(--color-border);border-radius:var(--radius-lg); corner-shape: squircle;
-      padding:var(--space-2);background:rgba(255,255,255,.02);cursor:pointer;min-width:0}
-    .fantasy-card-player:hover{border-color:rgba(143,232,246,.55)}
-    .fantasy-card-player.is-picked{border-color:rgba(82,174,182,.55);background:rgba(82,174,182,.12)}
-    .fantasy-card-player.is-expanded{border-color:rgba(82,174,182,.55)}
-    .fantasy-card-player:focus-visible{outline:2px solid rgba(143,232,246,.7);outline-offset:1px}
-    /* Compact face: name + instrument + cost only. The detail below
-       stays hidden until the card is tapped open. */
-    .fantasy-card-face{display:flex;flex-direction:column;gap:1px;min-width:0}
-    .fantasy-card-name{font-size:var(--text-sm);font-weight:700;line-height:1.3;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .fantasy-card-plays{font-size:var(--text-xs);color:var(--color-primary);line-height:1.3;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .fantasy-card-price{font-size:var(--text-sm);font-weight:700;color:var(--color-gold);line-height:1.3}
-    .fantasy-card-detail{margin-top:var(--space-2)}
-    .fantasy-card-detail[hidden]{display:none}
-    .fantasy-card-detail .fantasy-card-bands{white-space:normal;overflow:visible;text-overflow:clip}
-    .fantasy-card-bands{font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.5}
-    .fantasy-card-foot{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
-    .fantasy-card-value{font-size:var(--text-xs);color:var(--color-text-muted)}
-    .fantasy-draft-btn{margin-left:auto;min-height:32px;padding:0 var(--space-3);border:1px solid var(--color-border);
-      border-radius:var(--radius-full);font-size:var(--text-xs);color:var(--color-text)}
-    .fantasy-draft-btn:hover:not(:disabled){border-color:rgba(82,174,182,.55)}
-    .fantasy-draft-btn:disabled{opacity:.45}
-    .fantasy-empty{font-size:var(--text-sm);color:var(--color-text-muted);grid-column:1 / -1}
-
-    /* Rules live in the "How to play" popover now, not inline on the
-       page — same Rawkle pattern (overlay + sheet, "Don't show this
-       again" persisted in localStorage). Copy unchanged. */
-    .fantasy-rules{font-size:var(--text-sm);color:var(--color-text-muted)}
-    .fantasy-rules p{margin:0 0 var(--space-2)}
-    .fantasy-rules strong{color:var(--color-text)}
-
-    .arena-foot{max-width:880px;margin:0 auto;padding:0 var(--space-4) var(--space-10);text-align:center;
-      color:var(--color-text-faint);font-size:var(--text-xs);letter-spacing:.06em}
-    .arena-foot a{color:var(--color-text-muted);text-decoration:none}
-    .arena-foot a:hover{color:var(--color-text)}
-    .arena-foot-link{background:none;border:none;padding:0;font:inherit;color:var(--color-text-muted);cursor:pointer}
-    .arena-foot-link:hover{color:var(--color-text)}
-
-    /* Feedback dialog + rules ("How to play") dialog — same Netlify
-       form backend as Daily for feedback (form name "feedback",
-       honeypot "bot-field"). The rules popover mirrors Rawkle's help
-       overlay: opens on arrival until "Don't show this again" is
-       ticked (localStorage fantasy-help-v1), reopenable any time. */
-    #feedback-popover,#rules-popover{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:var(--space-4)}
-    #feedback-popover[hidden],#rules-popover[hidden]{display:none}
-    .feedback-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(6px)}
-    .feedback-card{position:relative;width:min(460px,100%);max-height:min(90vh,640px);overflow-y:auto;
-      background:linear-gradient(180deg, rgba(16,28,40,.96), rgba(9,16,24,.96));
-      border:1px solid rgba(225,244,255,.22);border-radius:var(--radius-xl); corner-shape: squircle;
-      padding:var(--space-6);box-shadow:var(--shadow-lg);scrollbar-width:none}
-    .feedback-card::-webkit-scrollbar{display:none}
-    .feedback-close{position:absolute;top:10px;right:10px;width:32px;height:32px;border:0;background:none;
-      color:var(--color-text-muted);font-size:20px;line-height:1;cursor:pointer;border-radius:50%}
-    .feedback-close:hover{color:var(--color-text);background:rgba(255,255,255,.06)}
-    .feedback-title{font-size:var(--text-lg);font-weight:700;letter-spacing:.02em;margin:0 0 var(--space-2);padding-right:var(--space-8)}
-    .feedback-copy{color:var(--color-text-muted);font-size:var(--text-sm);margin:0 0 var(--space-4)}
-    .feedback-field{margin-bottom:var(--space-3)}
-    .feedback-field label{display:block;font-size:var(--text-xs);letter-spacing:.06em;text-transform:uppercase;
-      color:var(--color-text-muted);margin-bottom:var(--space-1)}
-    .feedback-field input,.feedback-field select,.feedback-field textarea{width:100%;padding:var(--space-2) var(--space-3);
-      border:1px solid var(--color-border);border-radius:var(--radius-lg); corner-shape: squircle;background:rgba(255,255,255,.02);
-      color:var(--color-text);font-size:var(--text-sm);font-family:inherit}
-    .feedback-field textarea{min-height:6.5rem;resize:vertical}
-    .feedback-field input:focus,.feedback-field select:focus,.feedback-field textarea:focus{outline:none;border-color:rgba(82,174,182,.6)}
-    .feedback-field select option{background:#0a141d;color:var(--color-text)}
-    .feedback-note{font-size:var(--text-xs);color:var(--color-text-faint);margin:var(--space-1) 0 0}
-    .field-note-inline{font-weight:400;letter-spacing:0;text-transform:none;color:var(--color-text-muted);margin-left:.35em}
-    .feedback-honeypot{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
-    #feedback-status{font-size:var(--text-sm);margin:0 0 var(--space-3);min-height:1.2em}
-    #feedback-status:empty{display:none}
-    #feedback-status.is-error{color:#ff9b9b}
-    #feedback-status.is-success{color:#9befcf}
-    .feedback-submit{width:100%;min-height:52px;border-radius:var(--radius-full);border:0;background:var(--color-primary);
-      color:var(--color-text-inverse);font-weight:700;font-size:var(--text-sm);cursor:pointer;letter-spacing:.04em}
-    .feedback-submit:hover{background:var(--color-primary-hover)}
-    .feedback-submit:disabled{opacity:.6;cursor:default}
-    .rules-dontshow{display:flex;gap:var(--space-2);align-items:center;font-size:13px;color:var(--color-text-muted);
-      margin:var(--space-4) 0 var(--space-3);cursor:pointer}
-    .feedback-card.rules-card{max-height:min(92dvh,720px)}
-    .rules-play{width:100%;min-height:48px;border-radius:var(--radius-full);border:0;background:var(--color-primary);
-      color:var(--color-text-inverse);font-weight:700;font-size:var(--text-sm);cursor:pointer;letter-spacing:.04em}
-    .rules-play:hover{background:var(--color-primary-hover)}
-
-    @media (max-width: 640px){
-      .arena-main{padding:var(--space-4) var(--space-3) var(--space-8)}
-      .game-modal-card{padding:var(--space-3)}
-      .arena-header-inner{padding:var(--space-2) var(--space-3);gap:var(--space-2)}
-      .arena-wordmark{font-size:12px;letter-spacing:.18em;white-space:nowrap}
-      .arena-degree{font-size:clamp(3rem,22vw,4.5rem)}
-      .arena-hero{margin-bottom:var(--space-5)}
-      .arena-sub{font-size:13px}
-      .fantasy-slots{grid-template-columns:repeat(2,1fr)}
-      .fantasy-slot:last-child{grid-column:1 / -1}
-      .fantasy-pool{grid-template-columns:repeat(2,minmax(0,1fr))}
-      .game-modal-title{font-size:1rem}
-      .game-modal-sub{font-size:13px;margin-bottom:var(--space-3)}
+    .fantasy-signin-note a{color:var(--gold)}
+    /* cap + projected: one tight scoreboard strip */
+    .meters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:10px 0 2px;
+      background-image:var(--stars),linear-gradient(180deg,#0a1434,#060d24);
+      border:1px solid var(--gold-dim);border-radius:12px;overflow:hidden}
+    .meter{padding:8px 12px 9px;min-width:0}
+    .meter + .meter{border-left:1px solid var(--line)}
+    .meter .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+      font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+    .meter .row b{font-size:21px;line-height:1;color:var(--ink);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+    .meter .row b.over{color:var(--bad)}
+    .meter .row b .of{font-size:13px;color:var(--muted)}
+    .bar{height:5px;border-radius:99px;background:var(--chip);margin-top:6px;position:relative}
+    .bar i{display:block;height:100%;border-radius:99px;background:var(--gold);transition:width .25s ease}
+    .bar i.over{background:var(--bad)}
+    .bar .tick{position:absolute;top:-3px;width:2px;height:11px;background:var(--ink);opacity:.7;border-radius:2px}
+    .meter .sub{font-size:12px;color:var(--muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .meter .sub b{color:var(--gold)}
+    /* slots */
+    .fantasy-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0 6px}
+    .fantasy-slot{position:relative;text-align:left;min-width:0;
+      background-image:var(--stars),linear-gradient(160deg,#182a5c,#101e45);
+      border:1.5px dashed #3d5291;border-radius:12px;padding:9px 9px 10px;min-height:96px;width:100%;
+      display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+    .fantasy-slot-label{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+    .fantasy-slot-empty{margin-top:auto;color:var(--muted);font-size:13px;font-weight:600}
+    .fantasy-slot-empty .plus{display:block;font-size:26px;line-height:1;color:var(--gold);font-family:var(--font-display)}
+    .fantasy-slot.is-filled{border-style:solid;border-color:var(--gold-dim);
+      background-image:var(--stars),linear-gradient(160deg,#0d1a42,#060d24)}
+    .fantasy-slot.is-filled .fantasy-slot-label{color:var(--gold)}
+    .fantasy-slot-name{font-family:var(--font-body);font-weight:800;font-size:16px;line-height:1.1;
+      text-transform:uppercase;letter-spacing:.02em;overflow-wrap:normal}
+    .fantasy-slot-meta{margin-top:auto;font-size:13px;color:#b9c4e6;font-variant-numeric:tabular-nums}
+    .fantasy-slot-meta b{color:var(--gold)}
+    .fantasy-slot.is-active{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold-soft)}
+    .fantasy-slot-remove{position:absolute;top:2px;right:2px;width:36px;height:36px;
+      display:flex;align-items:center;justify-content:center;
+      color:inherit;opacity:.65;font-size:17px;line-height:1;border-radius:8px}
+    .fantasy-slot-remove:hover{opacity:1}
+    @media (max-width:520px){
+      .fantasy-slots{gap:6px}
+      .fantasy-slot{min-height:92px;padding:8px 6px}
+      .fantasy-slot-name{font-size:12px;letter-spacing:-.02em;overflow-wrap:anywhere}
+      .fantasy-slot-label{font-size:12px;letter-spacing:0}
+      .fantasy-slot-meta{font-size:12px}
+      .fantasy-slot-empty{font-size:12px}
+      .pitch h1{font-size:25px}
+      .fantasy-date{display:none}
+      .wrap::after{opacity:.45}
+      .fantasy-slot.is-filled .fantasy-slot-label{padding-right:16px}
     }
-
-    /* design-border-cleanup-v1 games: 24px groups, background shifts,
-       7% horizontal row lines, borders only for selection/focus/state/
-       inputs. The live-verified pool-compact grid and card sizing are
-       untouched. */
-    .arena-header{border-bottom:1px solid rgba(255,255,255,.07)}
-    .arena-player{border-color:transparent;background:rgba(255,255,255,.05)}
-    .game-modal-card{border:0}
-    .fantasy-signin-note{border:0;background:rgba(255,255,255,.05);margin-bottom:24px}
-    .fantasy-cap{margin-bottom:24px}
-    .fantasy-cap-row{font-variant-numeric:tabular-nums}
-    .fantasy-slot{border-color:transparent;background:rgba(255,255,255,.05)}
-    .fantasy-scores{border:0;background:rgba(255,255,255,.04);border-radius:var(--radius-lg);padding:12px 16px;margin-top:24px}
-    .fantasy-score strong{font-variant-numeric:tabular-nums}
-    .fantasy-pairs li{border-bottom:1px solid rgba(255,255,255,.07)}
-    .fantasy-result,.fantasy-career,.arena-boards,.fantasy-past,.arena-pool{margin-top:24px;border-top:0;padding-top:0}
-    .fantasy-card{border:0}
-    .tool-chip{border-color:transparent;background:rgba(255,255,255,.05)}
-    .fantasy-career h2,.arena-boards h2,.fantasy-past h2,.arena-pool h2{font-size:12px;letter-spacing:.08em}
-    .fantasy-board-tab{border-color:transparent;background:rgba(255,255,255,.05)}
-    .fantasy-board li{display:grid;grid-template-columns:minmax(0,1fr) 104px 64px;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+    .links{display:flex;flex-wrap:wrap;gap:6px;min-height:26px;align-items:center;margin:4px 0 2px;
+      list-style:none}
+    .link-chip{background:#22336b;border:1px solid #3d5291;color:var(--ink);border-radius:999px;
+      padding:3px 10px;font-size:13px;font-weight:600}
+    .links .hint{color:var(--muted);font-size:13px}
+    /* pool */
+    .pool-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 10px}
+    .pool-head h2{font-size:21px}
+    .pool-head .for{color:var(--gold);font-weight:700}
+    .pool-head .count{color:var(--muted);font-size:13px}
+    .pool-tools{margin-left:auto;display:flex;gap:8px;flex-wrap:nowrap}
+    .pool-tools input,.pool-tools select{background:#08122e;border:1px solid rgba(225,244,255,.55);
+      border-radius:999px;padding:7px 12px;font-size:14px;min-height:36px;color:var(--ink);min-width:0}
+    .pool-tools input{width:150px}
+    .pool-tools select{max-width:150px}
+    @media (max-width:520px){.pool-tools{margin-left:0;width:100%}.pool-tools input{flex:1;width:auto}}
+    .fantasy-pool{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+    @media (max-width:640px){.fantasy-pool{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}}
+    /* Mini card face (Aaron, 2026-12-22): no monogram badge — name,
+       band line (2 lines max, ellipsis), price + points. Long names
+       break inside the card instead of spilling over its edge, and
+       the name/band blocks reserve their lines so every card in a
+       row is the same shorter height. */
+    .fantasy-card-player{position:relative;text-align:center;min-width:0;
+      background-image:var(--stars),linear-gradient(165deg,#1a2c60 0%,#12204c 58%,#0c183e 100%);
+      border:1px solid var(--line);border-radius:10px;padding:7px 3px 6px;min-height:118px;width:100%;
+      display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink)}
+    .fantasy-pool .fantasy-card-player:nth-child(3n){background-position:36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,36px 14px,0 0}
+    .fantasy-pool .fantasy-card-player:nth-child(3n+1){background-position:-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,-28px 42px,0 0}
+    .fantasy-pool .fantasy-card-player:nth-child(4n){background-position:64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,64px -20px,0 0}
+    .fantasy-card-player:hover{border-color:var(--gold);box-shadow:0 0 0 1px rgba(227,188,103,.35),0 6px 18px rgba(1,4,16,.5)}
+    .fantasy-card-player:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+    .card-mono{width:30px;height:30px;flex:none;border-radius:50%;
+      background:radial-gradient(circle at 35% 32%,#22366e,#081026 72%);
+      border:1px solid var(--gold-dim);color:var(--gold);
+      font-family:var(--font-display);font-weight:700;font-size:13px;
+      display:flex;align-items:center;justify-content:center;margin-bottom:4px;letter-spacing:.03em}
+    .fantasy-card-name{font-family:var(--font-display);font-weight:700;font-size:12px;line-height:1.15;
+      text-transform:uppercase;width:100%;min-width:0;overflow-wrap:break-word;
+      -webkit-hyphens:auto;hyphens:auto;
+      display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;
+      overflow:hidden;min-height:calc(3*1.15em)}
+    .fantasy-card-band{font-size:12px;color:var(--muted);line-height:1.2;width:100%;min-width:0;
+      overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;
+      display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+      overflow:hidden;min-height:calc(2*1.2em)}
+    .card-tag{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+      color:var(--gold);line-height:1.2;width:100%;min-width:0;overflow-wrap:break-word}
+    .card-foot{margin-top:auto;padding-top:3px;width:100%;min-width:0;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:0;flex-wrap:nowrap;font-variant-numeric:tabular-nums}
+    .fantasy-card-price{font-family:var(--font-display);font-weight:700;font-size:16px;line-height:1.05;color:var(--gold)}
+    .card-pts{font-size:12px;color:var(--muted);font-weight:600;line-height:1.15;white-space:nowrap}
+    @media (min-width:641px){
+      .fantasy-card-player{padding:8px 4px 7px;min-height:104px}
+      .fantasy-card-name{font-size:14px;line-height:1.1;
+        -webkit-line-clamp:2;line-clamp:2;min-height:calc(2*1.1em)}
+      .card-foot{flex-direction:row;align-items:baseline;gap:5px;padding-top:5px}
+      .fantasy-card-price{font-size:17px}
+    }
+    .fantasy-card-player.is-picked{border-color:var(--gold);
+      background-image:var(--stars),linear-gradient(165deg,#2a3566,#16244e)}
+    .fantasy-card-player.is-taken{opacity:.45;filter:grayscale(.55) brightness(.8);
+      background-image:var(--stars),linear-gradient(165deg,#131f42,#0a1430)}
+    .fantasy-card-player.is-taken .card-tag{color:var(--bad)}
+    .fantasy-card-player.is-unaffordable{opacity:.55}
+    .fantasy-empty{grid-column:1/-1;color:var(--muted);padding:22px 4px;text-align:center;font-size:14px}
+    /* opened card */
+    .open-card{background-image:var(--stars),linear-gradient(170deg,#14245a 0%,#0a1538 55%,#050c22 100%);
+      color:var(--ink);border:2px solid var(--gold);outline:1px solid var(--gold);outline-offset:-7px;
+      border-radius:16px;padding:22px 18px 18px;text-align:center}
+    .open-card .card-mono{width:64px;height:64px;font-size:27px;margin:0 auto 10px;
+      background:radial-gradient(circle at 35% 30%,#f4ecd2,#cbbd8f 58%,#8a7a4e);color:#2a2110}
+    .oc-role{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+    .oc-name{font-family:var(--font-display);font-weight:700;font-size:36px;line-height:1.05;
+      text-transform:uppercase;margin:4px 0 6px}
+    .oc-bands{color:#b9c4e6;font-size:15px}
+    .oc-stats{display:flex;justify-content:center;gap:28px;margin:16px 0 4px;font-variant-numeric:tabular-nums}
+    .oc-stats b{display:block;font-family:var(--font-display);font-size:32px;line-height:1;color:var(--gold)}
+    .oc-stats span{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#b9c4e6}
+    .oc-status{margin-top:12px;font-weight:700;color:var(--gold)}
+    .oc-status.taken{color:var(--bad)}
+    .detail-note{color:var(--muted);font-size:15px;text-align:center;margin:14px 0 0}
+    .detail-note b{color:var(--ink)}
+    .detail-actions{display:flex;justify-content:center;margin-top:16px}
+    .add-btn{background:var(--gold);color:#1c1608;border:0;border-radius:999px;
+      padding:10px 20px;font-weight:700;font-size:15px;min-height:44px}
+    .add-btn:disabled{background:var(--chip);color:var(--muted);cursor:not-allowed}
+    /* submit + result */
+    .submit-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+    .fantasy-submit{flex:1;min-width:200px;background:var(--gold);color:#1c1608;border:1px solid var(--gold);
+      border-radius:999px;padding:13px 20px;font-family:var(--font-display);
+      font-size:21px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;min-height:52px}
+    .fantasy-submit:disabled{background:var(--chip);color:var(--muted);cursor:not-allowed;border-color:var(--line)}
+    .submit-note{color:var(--muted);font-size:14px}
+    #fantasy-status{font-size:14px;color:var(--gold);margin:10px 0 0;min-height:1.2em}
+    #fantasy-status:empty{margin:0;min-height:0}
+    .fantasy-result{margin-top:18px}
+    .fantasy-result[hidden]{display:none}
+    .fantasy-result-title{font-size:20px;font-weight:700;margin-bottom:6px}
+    .fantasy-result-body p{font-size:14px;color:var(--muted);margin-bottom:6px}
+    .fantasy-card{margin-top:14px;background-image:var(--stars),linear-gradient(170deg,#132357 0%,#0a1538 55%,#050c22 100%);
+      color:var(--ink);border-radius:14px;padding:16px;
+      border:2px solid var(--gold);outline:1px solid var(--gold);outline-offset:-7px}
+    .fantasy-card[hidden]{display:none}
+    .fantasy-card-title{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+      color:var(--gold);margin-bottom:8px}
+    .fantasy-card-text{font-size:14px;white-space:pre-wrap;margin-bottom:12px}
+    .fantasy-card-actions{display:flex;flex-wrap:wrap;gap:8px}
+    .tool-chip{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;
+      display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);
+      font-size:14px;color:var(--ink)}
+    .tool-chip:hover{border-color:var(--gold)}
+    /* rail records */
+    .rail{display:grid;gap:16px;min-width:0}
+    .panel{background-image:var(--stars),linear-gradient(165deg,#121f49 0%,#0b173a 58%,#08122e 100%);
+      border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow);min-width:0}
+    .panel[hidden]{display:none}
+    .panel h2{font-size:21px;margin-bottom:4px}
+    .panel .lede{color:var(--muted);font-size:14px;margin-bottom:12px}
+    .career{display:flex;gap:14px;align-items:center;margin-top:10px}
+    .career .big{font-family:var(--font-display);font-size:40px;font-weight:700;line-height:.9;font-variant-numeric:tabular-nums}
+    .career .big small{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+      color:var(--muted);font-family:var(--font-body);font-weight:700;margin-top:3px}
+    .career .grow{flex:1;min-width:0}
+    .career .grow p{margin-bottom:6px;font-size:14px;color:var(--muted)}
+    .career .grow p b{color:var(--ink)}
+    .pills{display:inline-flex;background:var(--chip);border-radius:999px;padding:3px;gap:2px}
+    .fantasy-board-tab{border:0;background:transparent;border-radius:999px;padding:4px 14px;min-height:28px;
+      font-size:14px;font-weight:600;color:var(--muted)}
+    .fantasy-board-tab.is-active{background:var(--gold);color:#1c1608}
+    .fantasy-board{list-style:none;margin-top:12px}
+    .fantasy-board[hidden]{display:none}
+    .fantasy-board li{display:flex;align-items:baseline;gap:10px;padding:7px 2px;
+      border-bottom:1px solid var(--line);font-size:15px;min-width:0}
     .fantasy-board li:last-child{border-bottom:0}
-    .fantasy-board .fantasy-board-empty{display:block}
-    .fantasy-board-head{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted);font-weight:700}
-    .fantasy-board-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .fantasy-board-num{text-align:right;font-variant-numeric:tabular-nums}
-    .fantasy-board .fantasy-gold-line{display:block;padding:4px 0;border-bottom:0;border-top:1px solid rgba(245,194,107,.65);color:#f5c26b;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;text-align:right}
-    .fantasy-past-game{border-bottom:1px solid rgba(255,255,255,.07)}
-    .fantasy-past-score,.fantasy-past-price{font-variant-numeric:tabular-nums}
-    .fantasy-past-price{text-align:right}
-    .fantasy-past-stamp{border-color:transparent;background:rgba(194,213,226,.12);display:inline-flex;align-items:center;gap:6px}
-    .fantasy-past-stamp::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
-    .fantasy-past-stamp.is-win{border-color:transparent}
-    .fantasy-past-stamp.is-pending{border-color:transparent;background:rgba(143,232,246,.13)}
-    .fantasy-search{border-color:rgba(225,244,255,.55)}
-    .feedback-card{border:0}
-    .feedback-field input,.feedback-field select,.feedback-field textarea{border-color:rgba(225,244,255,.55)}
+    .board-rank{font-family:var(--font-display);font-weight:700;color:var(--muted);width:22px;flex:none}
+    .board-who{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .board-who small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+    .board-sc{margin-left:auto;font-family:var(--font-display);font-weight:700;font-size:20px;
+      font-variant-numeric:tabular-nums;white-space:nowrap}
+    .board-sc.submitted{font-family:var(--font-body);font-size:13px;font-weight:700;
+      letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+    .board-wl{font-size:12px;font-weight:700;letter-spacing:.08em}
+    .board-wl.w{color:var(--gold)} .board-wl.l{color:var(--bad)}
+    .fantasy-board .fantasy-gold-line{display:block;padding:4px 0;border-bottom:0;
+      border-top:1px solid rgba(227,188,103,.65);color:var(--gold);font-size:12px;
+      letter-spacing:.08em;text-transform:uppercase;font-weight:700;text-align:right}
+    .fantasy-board-empty{color:var(--muted);font-size:14px}
+    .fantasy-past-list{list-style:none;display:grid;gap:8px}
+    .fantasy-past-game{background-image:var(--stars),linear-gradient(160deg,#17295c,#0f1e47);
+      border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+    .fantasy-past-head{display:flex;align-items:baseline;gap:10px}
+    .fantasy-past-date{font-weight:700;font-size:14px}
+    .fantasy-past-score{margin-left:auto;font-family:var(--font-display);font-weight:700;font-size:22px;
+      font-variant-numeric:tabular-nums}
+    .fantasy-past-stamp{font-size:12px;font-weight:700;letter-spacing:.1em}
+    .fantasy-past-stamp.is-win{color:var(--gold)}
+    .fantasy-past-stamp.is-loss{color:var(--bad)}
+    .fantasy-past-stamp.is-pending{color:var(--muted)}
+    .fantasy-past-picks{color:var(--muted);font-size:13px;margin-top:2px;list-style:none}
+    .fantasy-past-empty{color:var(--muted);font-size:14px}
+    .fantasy-past-empty[hidden]{display:none}
+    .arena-foot{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:8px 14px 64px;
+      text-align:center;color:var(--muted);font-size:13px;letter-spacing:.04em}
+    .arena-foot a{color:var(--muted);text-decoration:none}
+    .arena-foot a:hover{color:var(--ink)}
+    .arena-foot-link{background:none;border:none;padding:0;font:inherit;color:var(--muted);cursor:pointer}
+    .arena-foot-link:hover{color:var(--ink)}
+    /* design-border-cleanup-v1 games: popovers clear the floater;
+       inputs keep a strong border. */
+    #feedback-popover,#rules-popover,#card-popover{position:fixed;inset:0;z-index:60;
+      display:grid;place-items:center;padding:16px}
+    #feedback-popover[hidden],#rules-popover[hidden],#card-popover[hidden]{display:none}
+    .feedback-backdrop{position:absolute;inset:0;background:rgba(2,5,17,.72);backdrop-filter:blur(6px)}
+    .feedback-card{position:relative;width:min(560px,100%);max-height:min(88dvh,720px);overflow-y:auto;
+      background-image:var(--stars),linear-gradient(170deg,#12204c,#08122e);
+      border:1px solid var(--gold-dim);border-radius:20px;padding:20px;box-shadow:var(--shadow);
+      scrollbar-width:none}
+    .feedback-card::-webkit-scrollbar{display:none}
+    .feedback-close{position:absolute;top:10px;right:10px;width:36px;height:36px;border:0;background:none;
+      color:var(--muted);font-size:20px;line-height:1;cursor:pointer;border-radius:50%}
+    .feedback-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+    .feedback-title{font-family:var(--font-display);font-size:26px;font-weight:700;margin-bottom:8px;padding-right:36px}
+    .feedback-copy{color:var(--muted);font-size:14px;margin-bottom:16px}
+    .feedback-field{margin-bottom:12px}
+    .feedback-field label{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+      color:var(--muted);margin-bottom:4px}
+    .feedback-field input,.feedback-field select,.feedback-field textarea{width:100%;padding:8px 12px;
+      border:1px solid rgba(225,244,255,.55);border-radius:12px;background:rgba(255,255,255,.02);
+      color:var(--ink);font-size:14px;font-family:inherit}
+    .feedback-field textarea{min-height:6.5rem;resize:vertical}
+    .feedback-field select option{background:#0a1538;color:var(--ink)}
+    .feedback-note{font-size:12px;color:var(--muted);margin-top:4px}
+    .field-note-inline{font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:.35em}
+    .feedback-honeypot{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+    #feedback-status{font-size:14px;margin-bottom:12px;min-height:1.2em}
+    #feedback-status:empty{display:none}
+    #feedback-status.is-error{color:var(--bad)}
+    #feedback-status.is-success{color:var(--good)}
+    .feedback-submit{width:100%;min-height:52px;border-radius:999px;border:0;background:var(--gold);
+      color:#1c1608;font-weight:700;font-size:15px;cursor:pointer}
+    .feedback-submit:disabled{opacity:.6;cursor:default}
+    .fantasy-rules{font-size:15px;color:var(--muted)}
+    .fantasy-rules ol{margin:10px 0;padding-left:20px}
+    .fantasy-rules li{margin:7px 0}
+    .fantasy-rules p{margin:10px 0}
+    .fantasy-rules strong{color:var(--ink)}
+    .rules-play{width:100%;min-height:48px;border-radius:999px;border:0;background:var(--gold);
+      color:#1c1608;font-weight:700;font-size:15px;cursor:pointer;margin-top:14px}
   </style>
 </head>
 <body>
-  <!-- Hidden static form for Netlify Forms build-time discovery, same
-       pattern as Daily. Mirror any field added to the visible form here. -->
   <form name="feedback" data-netlify="true" netlify-honeypot="bot-field" hidden>
     <input type="text" name="feedback-type" />
     <textarea name="feedback-message"></textarea>
@@ -399,51 +404,60 @@
     <input type="text" name="bot-field" />
   </form>
 
-  <div class="arena">
-    <div class="arena-grid" aria-hidden="true"></div>
-
-    <header class="arena-header">
-      <div class="arena-header-inner">
-        <a class="arena-wordmark" href="/">Six Degrees of Rock</a>
-        <div class="arena-header-actions">
-          <span class="arena-player" id="arena-player" hidden></span>
-        </div>
-      </div>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="wordmark" href="/">Fantasy <span>6&deg;</span></a>
+      <div class="spacer"></div>
+      <span class="arena-player" id="arena-player" hidden></span>
+      <button class="ghost-btn" id="rules-open-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="rules-popover">Rules</button>
     </header>
 
-    <main class="arena-main">
-      <div class="arena-hero">
-        <div class="arena-degree" aria-hidden="true">6&deg;</div>
-        <div class="arena-eyebrow">Fantasy Band Game</div>
-        <p class="arena-sub">Draft five musicians under a <strong>$100 salary cap</strong>. Score on career value and on how your five connect. Beat the <strong>Gold line of 69</strong> to win the day.</p>
-        <p class="fantasy-date" id="fantasy-date"></p>
-      </div>
-
-      <div class="game-modal-card">
-        <div class="game-modal-head">
-          <h1 class="game-modal-title">Draft your band</h1>
-          <button class="tool-chip fantasy-rules-btn" id="rules-open-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="rules-popover">How to play</button>
+    <div class="layout">
+      <main class="game" aria-label="Draft your band">
+        <div class="pitch">
+          <h1>Draft five. Beat 69.</h1>
+          <p>Under the <b>$100 cap</b> &mdash; picked musicians are off the board.</p>
+          <span class="fantasy-date" id="fantasy-date"></span>
         </div>
-        <p class="game-modal-sub">One band a day. Tap a slot, then tap a player. A player picked for a second slot moves there — nobody fills two slots at once.</p>
 
-        <p class="fantasy-signin-note" id="fantasy-signin-note" hidden>Browse the pool and draft as much as you like — <a href="/?signin=game">sign in to submit your band</a> and join the leaderboard.</p>
+        <p class="fantasy-signin-note" id="fantasy-signin-note" hidden>Draft as much as you like &mdash; <a href="/?signin=game">sign in to submit your band</a> and join the leaderboard.</p>
 
-        <div class="fantasy-cap" aria-live="polite">
-          <div class="fantasy-cap-row"><span>Salary cap</span><span id="cap-text">$0 of $100 — $100 left</span></div>
-          <div class="fantasy-cap-bar"><span class="fantasy-cap-fill" id="cap-fill"></span></div>
+        <div class="meters" aria-live="polite">
+          <div class="meter">
+            <div class="row"><span>Cap</span><b id="cap-text">$0 <span class="of">/ $100</span></b></div>
+            <div class="bar"><i id="cap-fill" style="width:0%"></i></div>
+            <div class="sub" id="cap-sub">$100 left</div>
+          </div>
+          <div class="meter">
+            <div class="row"><span>Projected</span><b id="prov-total">0</b></div>
+            <div class="bar"><i id="score-fill" style="width:0%"></i><span class="tick" style="left:76.7%" title="Gold line 69"></span></div>
+            <div class="sub" id="score-sub">Gold line <b>69</b> to win</div>
+          </div>
         </div>
 
         <div class="fantasy-slots" id="fantasy-slots" role="group" aria-label="Your five draft slots"></div>
+        <ul class="links" id="fantasy-pairs" aria-live="polite"></ul>
 
-        <div class="fantasy-scores" aria-live="polite">
-          <div class="fantasy-score">Career value<strong id="prov-value">0.00</strong></div>
-          <div class="fantasy-score">Connection bonus<strong class="gold" id="prov-bonus">+0</strong></div>
-          <div class="fantasy-score">Provisional score<strong class="gold" id="prov-total">0.00</strong></div>
+        <div class="pool-head">
+          <h2>Pool <span class="for" id="pool-for">&middot; Vocalist</span></h2>
+          <span class="count" id="pool-count"></span>
+          <div class="pool-tools">
+            <input id="fantasy-search" type="search" placeholder="Search the pool" autocomplete="off" aria-label="Search the pool" />
+            <select id="fantasy-sort" aria-label="Sort pool">
+              <option value="value">Best value</option>
+              <option value="pts">Most points</option>
+              <option value="priceAsc">Cheapest</option>
+              <option value="priceDesc">Priciest</option>
+              <option value="name">Name A&ndash;Z</option>
+            </select>
+          </div>
         </div>
+        <div class="fantasy-pool" id="fantasy-pool"></div>
 
-        <ul class="fantasy-pairs" id="fantasy-pairs" aria-live="polite"></ul>
-
-        <button class="fantasy-submit" type="button" id="fantasy-submit" disabled>Fill all five slots within $100 to submit</button>
+        <div class="submit-row">
+          <button class="fantasy-submit" type="button" id="fantasy-submit" disabled>Submit band</button>
+          <span class="submit-note" id="submit-note">Fill all five slots to submit. One band a day, locked once submitted.</span>
+        </div>
         <p id="fantasy-status" role="status"></p>
 
         <div class="fantasy-result" id="fantasy-result" hidden>
@@ -458,51 +472,53 @@
             </div>
           </div>
         </div>
-      </div>
+      </main>
 
-      <section class="fantasy-career" id="fantasy-career" hidden>
-        <h2>Your career</h2>
-        <p data-career-text></p>
-        <p class="fantasy-yesterday" id="fantasy-yesterday" hidden><span data-yesterday-text></span></p>
-      </section>
+      <aside class="rail">
+        <section class="panel" id="fantasy-career" aria-label="Career" hidden>
+          <h2>Career</h2>
+          <div class="career">
+            <div class="big"><span data-career-wins>0</span><small>Wins</small></div>
+            <div class="grow"><p data-career-text></p>
+              <div class="bar"><i data-career-bar style="width:0%"></i></div>
+            </div>
+          </div>
+        </section>
 
-      <section class="arena-boards">
-        <h2>Leaderboard</h2>
-        <div class="fantasy-board-tabs">
-          <button type="button" class="fantasy-board-tab is-active" data-board-scope="daily">Today</button>
-          <button type="button" class="fantasy-board-tab" data-board-scope="weekly">This week</button>
-        </div>
-        <ol class="fantasy-board" id="board-daily"><li class="fantasy-board-empty">No drafts today yet — yours could be the first.</li></ol>
-        <ol class="fantasy-board" id="board-weekly" hidden><li class="fantasy-board-empty">No drafts this week yet.</li></ol>
-      </section>
+        <section class="panel" aria-label="Leaderboard">
+          <h2>Leaderboard</h2>
+          <p class="lede">Beat the Gold line, or top the board. Scores show once the day settles.</p>
+          <div class="pills" role="group" aria-label="Leaderboard range">
+            <button type="button" class="fantasy-board-tab is-active" data-board-scope="daily" aria-pressed="true">Today</button>
+            <button type="button" class="fantasy-board-tab" data-board-scope="weekly" aria-pressed="false">This week</button>
+          </div>
+          <ol class="fantasy-board" id="board-daily"><li class="fantasy-board-empty">No drafts today yet &mdash; yours could be the first.</li></ol>
+          <ol class="fantasy-board" id="board-weekly" hidden><li class="fantasy-board-empty">No drafts this week yet.</li></ol>
+        </section>
 
-      <section class="fantasy-past" id="fantasy-past-games" hidden>
-        <h2>Your past games</h2>
-        <ol class="fantasy-past-list" id="past-games-list"></ol>
-        <p class="fantasy-past-empty" id="past-games-empty" hidden>No past games yet — your finished days will show up here.</p>
-      </section>
+        <section class="panel" aria-label="Your past games" id="fantasy-past-games" hidden>
+          <h2>Your past games</h2>
+          <p class="lede">Most recent five.</p>
+          <ol class="fantasy-past-list" id="past-games-list"></ol>
+          <p class="fantasy-past-empty" id="past-games-empty" hidden>No past games yet &mdash; your finished days will show up here.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
 
-      <section class="arena-pool">
-        <h2>The pool — 100 musicians</h2>
-        <input class="fantasy-search" id="fantasy-search" type="search" placeholder="Search a musician or a band…" autocomplete="off" aria-label="Search the pool" />
-        <div class="fantasy-filters" id="fantasy-filters">
-          <button type="button" class="fantasy-filter is-active" data-filter="ALL">All 100</button>
-          <button type="button" class="fantasy-filter" data-filter="V">Vocalists</button>
-          <button type="button" class="fantasy-filter" data-filter="G">Guitars</button>
-          <button type="button" class="fantasy-filter" data-filter="B">Basses</button>
-          <button type="button" class="fantasy-filter" data-filter="D">Drums</button>
-          <button type="button" class="fantasy-filter" data-filter="W">Wild card</button>
-        </div>
-        <div class="fantasy-pool" id="fantasy-pool"></div>
-      </section>
+  <footer class="arena-foot">
+    <a href="/">sixdegreesofrock.com</a><br />
+    <button class="arena-foot-link" id="send-feedback-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="feedback-popover">Feedback</button>
+    &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a> &middot; <a href="https://www.facebook.com/groups/3634155073429202" target="_blank" rel="noopener">Players group</a>
+  </footer>
 
-    </main>
-
-    <footer class="arena-foot">
-      <a href="/">sixdegreesofrock.com</a><br />
-      <button class="arena-foot-link" id="send-feedback-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="feedback-popover">Feedback</button>
-      &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a> &middot; <a href="https://www.facebook.com/groups/3634155073429202" target="_blank" rel="noopener">Players group</a>
-    </footer>
+  <div id="card-popover" role="dialog" aria-modal="true" aria-labelledby="card-title" hidden>
+    <div class="feedback-backdrop" data-card-close></div>
+    <div class="feedback-card">
+      <button class="feedback-close" type="button" data-card-close aria-label="Close card">&times;</button>
+      <div class="feedback-title" id="card-title">Musician</div>
+      <div id="card-detail"></div>
+    </div>
   </div>
 
   <div id="feedback-popover" role="dialog" aria-modal="true" aria-label="Send feedback" hidden>
@@ -541,43 +557,34 @@
     </div>
   </div>
 
-  <!-- Rules ("How to play") popover — Rawkle's help-overlay pattern:
-       opens on arrival until "Don't show this again" is ticked
-       (localStorage fantasy-help-v1); the How to play button in the
-       draft card reopens it any time. Copy unchanged from the old
-       inline rules section. -->
   <div id="rules-popover" role="dialog" aria-modal="true" aria-label="How to play" hidden>
     <div class="feedback-backdrop" data-rules-close></div>
     <div class="feedback-card rules-card">
       <button class="feedback-close" type="button" data-rules-close aria-label="Close how to play">&times;</button>
-      <div class="feedback-title">How scoring works</div>
+      <div class="feedback-title">How to play</div>
       <div class="fantasy-rules">
-        <p><strong>Career value.</strong> Each musician carries a value from their career in the graph, capped at their top three bands — a fourth band adds nothing to this part.</p>
-        <p><strong>Connection bonus.</strong> +4 for each pair among your five who played together in a band, up to +16. A fully connected band earns the full +16.</p>
-        <p><strong>Crowd-split.</strong> If many players pick the same musician, that musician is worth a little less to everyone who picked them — at half strength. Nobody is ever locked out of a pick. Crowd-split applies at settle, not in your provisional score.</p>
-        <p><strong>Winning.</strong> Beat the Gold line of <strong>69</strong> and the day counts as a win. Ten wins make Gold. Twenty-five make Platinum. Ties break on connection bonus first, then earliest submission.</p>
+        <ol>
+          <li><strong>Draft five</strong> &mdash; vocals, guitar, bass, drums, and a wild card who can be anybody.</li>
+          <li><strong>Stay under $100.</strong> Stars cost star money. Cheap bandmates are how you afford them.</li>
+          <li><strong>Beat the Gold line, 69.</strong> Clear it and the day is a win. Ten wins makes Gold, 25 makes Platinum.</li>
+          <li><strong>Connection bonus:</strong> bandmates in your lineup add <strong>+4 a pair</strong>, up to +16. Three members of one band is three pairs.</li>
+          <li><strong>First come, first served:</strong> once a musician is picked today, they&rsquo;re off the board for everybody else. Picked cards stay visible and greyed out, but nobody&rsquo;s lineup is shown &mdash; so get your band in early.</li>
+          <li><strong>One band a day.</strong> Submitting locks it in. Your score is career value plus connection bonus &mdash; that&rsquo;s the whole formula.</li>
+        </ol>
+        <p>Tap a card to open it &mdash; bands, price, points, and what they connect to in your lineup &mdash; then draft them into the slot you&rsquo;re filling.</p>
         <p>Free to play. No ads, no entry fee, no real money. Fantasy value never feeds back into the Six Degrees graph.</p>
       </div>
-      <label class="rules-dontshow"><input type="checkbox" id="rules-dontshow" /> Don&rsquo;t show this again</label>
       <button class="rules-play" type="button" id="rules-play">Play</button>
     </div>
   </div>
-
   <script>
     (function () {
-      // Sign-in lives on the homepage; ?signin=game opens it there and
-      // brings the player back here once they're in. Same as Daily.
       window.openSignupPopover = function () { window.location.href = '/?signin=game'; };
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (window.__rulesOpen && typeof window.__closeRules === 'function') {
-          window.__closeRules();
-          return;
-        }
-        if (window.__feedbackOpen && typeof window.__closeFeedback === 'function') {
-          window.__closeFeedback();
-          return;
-        }
+        if (window.__cardOpen && typeof window.__closeCard === 'function') { window.__closeCard(); return; }
+        if (window.__rulesOpen && typeof window.__closeRules === 'function') { window.__closeRules(); return; }
+        if (window.__feedbackOpen && typeof window.__closeFeedback === 'function') { window.__closeFeedback(); return; }
         window.location.href = '/';
       });
     })();
@@ -585,14 +592,11 @@
   <script type="module" src="./fantasy-game.mjs"></script>
   <script type="module" src="/scripts/signup-attribution.mjs"></script>
   <script>
-    // Feedback dialog open/close + Netlify Forms submit. Mirrors Daily's
-    // contract: success shows confirmation, clears the form, auto-closes
-    // after ~2.5s; error leaves the form filled for a retry; never navigates.
+    // Feedback dialog — same Netlify Forms contract as Daily.
     (function () {
       var popover = document.getElementById('feedback-popover');
       var trigger = document.getElementById('send-feedback-btn');
       if (!popover || !trigger) return;
-
       function openFeedback() {
         popover.hidden = false;
         trigger.setAttribute('aria-expanded', 'true');
@@ -609,7 +613,6 @@
       }
       window.__closeFeedback = closeFeedback;
       window.openFeedbackPopover = openFeedback;
-
       trigger.addEventListener('click', function (event) {
         event.stopPropagation();
         if (popover.hidden) openFeedback(); else closeFeedback();
@@ -618,11 +621,9 @@
         el.addEventListener('click', closeFeedback);
       });
       popover.addEventListener('click', function (event) { event.stopPropagation(); });
-
       var form = document.getElementById('feedback-form');
       var statusEl = document.getElementById('feedback-status');
       var submitBtn = document.getElementById('feedback-submit-btn');
-
       function setStatus(kind, message) {
         if (!statusEl) return;
         statusEl.classList.remove('is-error', 'is-success');
@@ -630,7 +631,6 @@
         if (kind === 'success') statusEl.classList.add('is-success');
         statusEl.textContent = message || '';
       }
-
       if (!form) return;
       form.addEventListener('submit', async function (event) {
         event.preventDefault();
@@ -654,10 +654,7 @@
           if (!response.ok) throw new Error('HTTP ' + response.status);
           setStatus('success', 'Thanks \u2014 your feedback was sent. The maintainer will read it soon.');
           form.reset();
-          setTimeout(function () {
-            closeFeedback();
-            setStatus('', '');
-          }, 2500);
+          setTimeout(function () { closeFeedback(); setStatus('', ''); }, 2500);
         } catch (err) {
           console.error('feedback submit failed', err);
           setStatus('error',
@@ -676,32 +673,21 @@
     })();
   </script>
   <script>
-    // Rules ("How to play") popover — Rawkle's help-overlay pattern:
-    // opens on arrival until the player ticks "Don't show this again"
-    // (persisted in localStorage as fantasy-help-v1). The How to play
-    // button reopens it any time; opening it never touches game state.
+    // Rules popover: behind the Rules button only — the page lands
+    // straight on the game (Aaron, 2026-12-22). No auto-open.
     (function () {
-      var KEY = 'fantasy-help-v1';
       var popover = document.getElementById('rules-popover');
       var trigger = document.getElementById('rules-open-btn');
       if (!popover || !trigger) return;
-
       function openRules() {
         popover.hidden = false;
         trigger.setAttribute('aria-expanded', 'true');
         window.__rulesOpen = true;
         document.body.style.overflow = 'hidden';
-        // Focus the close button at the TOP of the sheet: focusing the
-        // Play button at the bottom scrolls the sheet and hides the
-        // title on first open.
         var closer = popover.querySelector('.feedback-close');
         if (closer) closer.focus();
       }
       function closeRules() {
-        var box = document.getElementById('rules-dontshow');
-        if (box && box.checked) {
-          try { localStorage.setItem(KEY, 'hide'); } catch (e) {}
-        }
         popover.hidden = true;
         trigger.setAttribute('aria-expanded', 'false');
         window.__rulesOpen = false;
@@ -709,7 +695,6 @@
       }
       window.__closeRules = closeRules;
       window.openRulesPopover = openRules;
-
       trigger.addEventListener('click', function (event) {
         event.stopPropagation();
         if (popover.hidden) openRules(); else closeRules();
@@ -720,10 +705,6 @@
       var playBtn = document.getElementById('rules-play');
       if (playBtn) playBtn.addEventListener('click', closeRules);
       popover.addEventListener('click', function (event) { event.stopPropagation(); });
-
-      var hide = false;
-      try { hide = localStorage.getItem(KEY) === 'hide'; } catch (e) {}
-      if (!hide) openRules();
     })();
   </script>
 <script type="module" src="/scripts/floater-nav.mjs"></script>
