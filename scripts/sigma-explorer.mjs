@@ -71,10 +71,13 @@ import {
   anchorLabelSide,
   landingFit,
   stretchPositionsY,
+  stretchPositionsX,
   portraitStretchFactor,
+  landscapeStretchFactor,
   rotatePositions90,
 } from './neighborhood-helpers.mjs';
 import { polygonLayout } from './polygon-layout.mjs';
+import { soundOn, setSound, playTone as sdrTone, armSavedSound } from './sdr-sound.mjs';
 import {
   POWER_USER_SATELLITES,
   POWER_USER_SATELLITE_DISPLAY_PX,
@@ -1320,6 +1323,7 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
   background:none;color:#e8e8e8;font:inherit;font-size:15px;text-align:left;text-decoration:none;cursor:pointer;min-height:0}
 #${STAGE_ID} .sigma-mobile-drawer>a:last-child,#${STAGE_ID} .sigma-mobile-drawer>button:last-child{border-bottom:0}
 #${STAGE_ID} .sigma-mobile-drawer .sigma-mobile-drawer__hint{margin-left:auto;font-size:12px;color:#9c9c9c;text-align:right}
+#${STAGE_ID} [data-sound-state].is-on{color:#ffc978;text-shadow:0 0 12px rgba(255,201,120,.55)}
 #${STAGE_ID} .sigma-game-icon{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:#c9c9c9}
 #${STAGE_ID} .sigma-game-name{display:flex;flex-direction:column;gap:1px}
 #${STAGE_ID} .sigma-game-desc{font-size:12px;color:#9c9c9c}
@@ -1672,7 +1676,7 @@ function buildStage(doc, mount) {
       <a href="https://www.instagram.com/sixdegreesofrock" target="_blank" rel="noopener noreferrer" role="menuitem">Instagram</a>
       <a href="https://www.tiktok.com/@sixdegreesofrock" target="_blank" rel="noopener noreferrer" role="menuitem">TikTok</a>
       <a href="https://www.youtube.com/@SixDegreesofRock" target="_blank" rel="noopener noreferrer" role="menuitem">YouTube</a>
-      <button type="button" data-profile-sound role="menuitem" aria-pressed="true">Sound<span class="sigma-mobile-drawer__hint" data-sound-state>On</span></button>
+      <button type="button" data-profile-sound role="menuitem" aria-pressed="false">Sound<span class="sigma-mobile-drawer__hint" data-sound-state>Off</span></button>
       <p class="sigma-profile-legal"><a href="/privacy.html">Privacy Policy</a> &middot; <a href="/terms.html">Terms</a></p>
     </div>
     <div class="sigma-mobile-toast" role="status" hidden></div>
@@ -2611,9 +2615,11 @@ export function initSigmaExplorer({
     // chrome too -- framing must clear them, not centre behind them.
     // Card hidden: only the nav claims space, graph reclaims the rest.
     // Desktop untouched (card docks to the side there).
+    // Floater claims bottom space on desktop too (Aaron, 2026-12-22):
+    // corner-to-corner fit otherwise drops bottom nodes behind the pill.
+    const nav = measure(stage.querySelector('.sigma-mobile-nav'));
+    if (nav) bottom = Math.max(bottom, Math.max(0, host.bottom - nav.top) + MARGIN);
     if (host.width > 0 && host.width <= NARROW_VIEWPORT_PX) {
-      const nav = measure(stage.querySelector('.sigma-mobile-nav'));
-      if (nav) bottom = Math.max(bottom, Math.max(0, host.bottom - nav.top) + MARGIN);
       if (nodeCardEl && nodeCardEl.classList.contains('is-open')
           && !nodeCardEl.classList.contains('node-card--nav-hidden')) {
         const card = measure(nodeCardEl);
@@ -2703,10 +2709,10 @@ export function initSigmaExplorer({
   // allowance (12% of the shorter band side, clamped 48..120px per side)
   // because label text runs past node rims and the old node-only fit
   // clipped names at the edges.
-  const LANDING_MARGIN = 0.10;
-  const LANDING_LABEL_ALLOWANCE_FRACTION = 0.12;
-  const LANDING_LABEL_ALLOWANCE_MIN_PX = 48;
-  const LANDING_LABEL_ALLOWANCE_MAX_PX = 120;
+  // Desktop corner-to-corner (Aaron, 2026-12-22): 3.5% margin with
+  // measured label widths (below) replaces the old 10% + flat 48-120px
+  // allowance that left bigger constellations compressed mid-screen.
+  const LANDING_MARGIN = 0.035;
 
   // Camera state { x, y, ratio } that frames the current view, or null when
   // the view can't be measured yet (no display data). The caller falls back
@@ -2715,7 +2721,26 @@ export function initSigmaExplorer({
   // constellation fills the frame (see stretchPositionsY).
   function stretchForPortrait(positions) {
     const rect = canvasHost.getBoundingClientRect();
-    if (!(rect.width > 0) || rect.width > NARROW_VIEWPORT_PX) return;
+    if (!(rect.width > 0)) return;
+    // Desktop corner-to-corner (Aaron, 2026-12-22): wide windows get the
+    // landscape mirror -- square/dense layouts stretch X toward the
+    // corners instead of sitting compressed height-bound mid-screen.
+    // Already-wide sparse layouts get factor 1 (unchanged).
+    if (rect.width > NARROW_VIEWPORT_PX) {
+      let dMinX = Infinity, dMinY = Infinity, dMaxX = -Infinity, dMaxY = -Infinity;
+      positions.forEach(pt => {
+        if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+        dMinX = Math.min(dMinX, pt.x); dMaxX = Math.max(dMaxX, pt.x);
+        dMinY = Math.min(dMinY, pt.y); dMaxY = Math.max(dMaxY, pt.y);
+      });
+      const dArea = safeArea();
+      const dFactor = landscapeStretchFactor({
+        minX: dMinX, minY: dMinY, maxX: dMaxX, maxY: dMaxY,
+        availW: dArea.width, availH: dArea.height,
+      });
+      stretchPositionsX(positions, dFactor);
+      return;
+    }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     positions.forEach(pt => {
       if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
@@ -2749,7 +2774,7 @@ export function initSigmaExplorer({
       const d = renderer.getNodeDisplayData(id);
       if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
       count++;
-      fitNodes.push({ id, x: d.x, y: d.y, size: d.size || 4, label: attrs.label || '' });
+      fitNodes.push({ id, x: d.x, y: d.y, size: d.size || 4, label: attrs.label || '', entityType: attrs.entityType });
       if (d.x < minX) minX = d.x;
       if (d.x > maxX) maxX = d.x;
       if (d.y < minY) minY = d.y;
@@ -2773,23 +2798,14 @@ export function initSigmaExplorer({
     // 24px vertically, with a 4% margin instead of 10%, so the
     // constellation fills the frame between title and floater.
     const narrow = area.width <= NARROW_VIEWPORT_PX;
-    const allowancePx = narrow
-      ? 44
-      : Math.min(
-        LANDING_LABEL_ALLOWANCE_MAX_PX,
-        Math.max(
-          LANDING_LABEL_ALLOWANCE_MIN_PX,
-          LANDING_LABEL_ALLOWANCE_FRACTION * Math.min(area.width, area.height)
-        )
-      );
-    // Corner-to-corner label fit (Aaron, 2026-12-22): on narrow screens
+    // Corner-to-corner label fit (Aaron, 2026-12-22): on every screen
     // expand the fit box by each label's MEASURED width on its outward
     // side, so long edge names (Fredrik Folkare, Robert Sennebäck) land
     // fully inside the frame instead of clipping, while the constellation
     // still fills the width between them. The old flat 44px allowance
     // was the earlier pull-back compromise; measured widths replace it.
     const labelSizePx = renderer.getSetting('labelSize') || 12;
-    const measureCtx = narrow ? doc.createElement('canvas').getContext('2d') : null;
+    const measureCtx = doc.createElement('canvas').getContext('2d');
     if (measureCtx) {
       measureCtx.font = `${renderer.getSetting('labelWeight') || 'normal'} ${labelSizePx}px `
         + `${renderer.getSetting('labelFont') || 'sans-serif'}`;
@@ -2801,6 +2817,12 @@ export function initSigmaExplorer({
       if (!measureCtx) return { bx0, bx1, by0, by1 };
       for (const n of fitNodes) {
         if (!n.label) continue;
+        // Band priority (Aaron, 2026-12-23): the fit reserves full
+        // measured room for BAND names (and the anchor) so they always
+        // land inside; member names yield -- placement flips them
+        // inside the viewport or blocking thins them -- instead of
+        // shrinking the whole constellation for an edge member.
+        if (n.entityType !== 'band' && n.id !== state.anchorId) continue;
         const w = measureCtx.measureText(n.label).width + n.size + 3;
         const side = labelSideFor(n.id) || (n.x < hubX ? 'left' : 'right');
         if (side === 'left') bx0 = Math.min(bx0, n.x - w * perPixelX * zoomScale);
@@ -2824,8 +2846,8 @@ export function initSigmaExplorer({
       const box = expandedBox(zoomScale);
       return landingFit({
         minX: box.bx0, minY: box.by0, maxX: box.bx1, maxY: box.by1,
-        labelUnitsX: narrow ? 0 : allowancePx * perPixelX * zoomScale,
-        labelUnitsY: narrow ? 0 : allowancePx * perPixelY * zoomScale,
+        labelUnitsX: 0,
+        labelUnitsY: 0,
         perPixelX, perPixelY,
         currentRatio,
         availW: area.width,
@@ -3556,13 +3578,15 @@ export function initSigmaExplorer({
       const point = renderer.graphToViewport({ x: attrs.x, y: attrs.y });
       pointById.set(id, point);
       if (!attrs.label) return;
-      candidates.push({ id, label: attrs.label, point, size: display.size });
+      candidates.push({ id, label: attrs.label, point, size: display.size, entityType: attrs.entityType });
     });
 
-    // Bigger nodes keep their names when two would collide -- bands outrank
-    // touring members -- and the id breaks ties so the same view always resolves
-    // the same way rather than flickering between two equally good answers.
-    candidates.sort((a, b) => b.size - a.size || (a.id < b.id ? -1 : 1));
+    // Band priority (Aaron, 2026-12-23): anchor first, then BAND nodes,
+    // then members; bigger nodes first within a tier, id breaks ties so
+    // the same view always resolves the same way. Bands are placed (and
+    // keep their names) before any member label is considered.
+    const tier = c => c.id === state.anchorId ? 0 : c.entityType === 'band' ? 1 : 2;
+    candidates.sort((a, b) => tier(a) - tier(b) || b.size - a.size || (a.id < b.id ? -1 : 1));
 
     // Thread-avoiding placement (2026-12-19): each label picks the side /
     // vertical dodge with no thread through its text, preferring today's
@@ -3571,7 +3595,7 @@ export function initSigmaExplorer({
     // rounded): panning never recomputes, zooming/dragging/travelling does.
     const anchorPoint = pointById.get(state.anchorId) || { x: 0, y: 0 };
     const placementKey = [
-      state.anchorId, size,
+      state.anchorId, size, Math.round(originBox.width), Math.round(originBox.height),
       ...candidates.map(c =>
         `${c.id}:${Math.round(c.point.x - anchorPoint.x)},${Math.round(c.point.y - anchorPoint.y)},${c.size.toFixed(1)},${c.label}`),
     ].join('|');
@@ -3597,6 +3621,7 @@ export function initSigmaExplorer({
           preferredSide: preferredLabelSideFor(candidate.id),
           segments,
           placedBoxes,
+          viewport: { width: originBox.width, height: originBox.height },
         });
         placements.set(candidate.id, { side: placement.side, offsetY: placement.offsetY });
         placedBoxes.push(placement.box);
@@ -3629,6 +3654,18 @@ export function initSigmaExplorer({
     const blocked = new Set();
     const placed = [];
     candidates.forEach(candidate => {
+      // Edge clip: a member label still running off-screen after the
+      // flip-inside placement yields (thins) rather than printing half
+      // a name; band labels are never thinned for the edge -- the fit
+      // reserved their room, and Aaron's priority keeps them readable.
+      const offscreen = candidate.box.left < -1 || candidate.box.top < -1
+        || candidate.box.right > originBox.width + 1
+        || candidate.box.bottom > originBox.height + 1;
+      if (offscreen && candidate.entityType !== 'band'
+        && candidate.id !== state.anchorId) {
+        blocked.add(candidate.id);
+        return;
+      }
       // Chrome first: no label may print across the wordmark, field or footer.
       if (zones.some(zone => hits(candidate.box, zone))) {
         blocked.add(candidate.id);
@@ -5578,31 +5615,10 @@ export function initSigmaExplorer({
         else mobileToast('Feedback form did not open — tap Send feedback again, or message @sixdegreesofrock.');
       }, 80);
     }));
-  // Sound: real UI sound engine (WebAudio, no assets). Before this the
-  // toggle only flipped localStorage + fired rbft:sound at nobody --
-  // silently failing (Aaron, 2026-12-21). Quiet ticks on floater taps,
-  // two-note chime turning on, single low note turning off.
-  let audioCtx = null;
-  const soundOn = () => { try { return win.localStorage.getItem('sdr-sound') !== 'off'; } catch (_) { return true; } };
-  function playTone(freq, at, dur, gainPeak) {
-    try {
-      const AC = win.AudioContext || win.webkitAudioContext;
-      if (!AC) return false;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const t = audioCtx.currentTime + at;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine'; osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(gainPeak, t + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(t); osc.stop(t + dur + 0.02);
-      return true;
-    } catch (_) { return false; }
-  }
-  const uiTick = () => { if (soundOn()) playTone(660, 0, 0.07, 0.015); };
+  // Sound (Aaron, 2026-12-22): loads OFF by default, user turns it on.
+  // Seamless ambient pad from sdr-sound.mjs (continuous oscillators, no
+  // loop seam). No toast popup — On goes gold, Off stays plain.
+  const uiTick = () => { if (soundOn()) sdrTone(660, 0, 0.07, 0.015); };
   stage.querySelectorAll('.sigma-mobile-nav button').forEach(btn =>
     btn.addEventListener('click', uiTick));
   const soundBtn = stage.querySelector('[data-profile-sound]');
@@ -5611,19 +5627,18 @@ export function initSigmaExplorer({
       const on = soundOn();
       soundBtn.setAttribute('aria-pressed', String(on));
       const st = soundBtn.querySelector('[data-sound-state]');
-      if (st) st.textContent = on ? 'On' : 'Off';
+      if (st) { st.textContent = on ? 'On' : 'Off'; st.classList.toggle('is-on', on); }
       stage.dispatchEvent(new CustomEvent('rbft:sound', { bubbles: true, detail: { on } }));
     };
     soundBtn.addEventListener('click', event => {
       event.stopPropagation();
       const turningOn = !soundOn();
-      try { win.localStorage.setItem('sdr-sound', turningOn ? 'on' : 'off'); } catch (_) {}
+      setSound(turningOn);
       applySound();
-      if (turningOn) { playTone(523.25, 0, 0.12, 0.03); playTone(783.99, 0.09, 0.16, 0.03); }
-      else playTone(392, 0, 0.14, 0.025);
-      mobileToast(turningOn ? 'Sound on.' : 'Sound off.');
+      if (turningOn) { sdrTone(523.25, 0, 0.12, 0.03); sdrTone(783.99, 0.09, 0.16, 0.03); }
     });
     applySound();
+    armSavedSound();
   }
   // Loudwire Jump-to (v1 search-link based): shuffled well-known bands;
   // tap jumps the graph, shuffle re-rolls. Real headline matching is the

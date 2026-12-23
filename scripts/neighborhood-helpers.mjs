@@ -2475,6 +2475,33 @@ export function rotatePositions90(positions) {
   return true;
 }
 
+/**
+ * Corner-to-corner landscape stretch factor (Aaron, 2026-12-22): the
+ * desktop mirror of portraitStretchFactor. A square/dense layout fitted
+ * into a wide window is height-bound and sits compressed mid-screen with
+ * empty sky left/right. Stretching X by sqrt(target/aspect) spreads it
+ * toward the corners; an already-wide sparse layout (Stratovarius) gets
+ * factor 1 and renders as before. Cap 1.7 keeps dense views honest.
+ */
+export function landscapeStretchFactor({ minX, minY, maxX, maxY, availW, availH } = {}) {
+  const bw = maxX - minX, bh = maxY - minY;
+  if (!(bw > 0) || !(bh > 0) || !(availW > 0) || !(availH > 0)) return 1;
+  const target = availW / availH;
+  if (target <= 1.15) return 1;
+  const aspect = Math.max(bw / bh, 0.05);
+  return Math.min(1.7, Math.max(1, Math.sqrt(target / aspect)));
+}
+
+export function stretchPositionsX(positions, factor) {
+  if (!positions || !(factor > 1)) return 1;
+  let cx = 0, n = 0;
+  positions.forEach(pt => { if (pt && Number.isFinite(pt.x)) { cx += pt.x; n++; } });
+  if (!n) return 1;
+  cx /= n;
+  positions.forEach(pt => { if (pt && Number.isFinite(pt.x)) pt.x = cx + (pt.x - cx) * factor; });
+  return factor;
+}
+
 export function stretchPositionsY(positions, factor) {
   if (!positions || !(factor > 1)) return 1;
   let cy = 0, n = 0;
@@ -2670,7 +2697,7 @@ export function segmentIntersectsBox(segment, box, pad = 2) {
  */
 export function chooseLabelPlacement({
   x, y, nodeSize, label, hubX, labelSize, measureText, preferredSide,
-  segments = [], placedBoxes = [],
+  segments = [], placedBoxes = [], viewport = null,
 } = {}) {
   const preferred = preferredSide === 'left' || preferredSide === 'right'
     ? preferredSide
@@ -2702,9 +2729,18 @@ export function chooseLabelPlacement({
     }
     let overlap = 0;
     for (const placed of placedBoxes) overlap += overlapArea(box, placed);
-    const score = threadHits * 100000 + overlap + rank;
+    // Off-screen text is the worst outcome (Aaron, 2026-12-23: Tarja
+    // Turunen / Matthias Landes clipped at the left edge). A label that
+    // would run past the viewport flips inside even across a thread;
+    // overflow pixels outweigh thread hits so the flip always wins.
+    let overflow = 0;
+    if (viewport && viewport.width > 0 && viewport.height > 0) {
+      overflow = Math.max(0, -box.left) + Math.max(0, box.right - viewport.width)
+        + Math.max(0, -box.top) + Math.max(0, box.bottom - viewport.height);
+    }
+    const score = overflow * 1000000 + threadHits * 100000 + overlap + rank;
     if (!best || score < best.score) {
-      best = { ...candidate, box, threadHits, score };
+      best = { ...candidate, box, threadHits, overflow, score };
     }
   });
   const { score, ...placement } = best;

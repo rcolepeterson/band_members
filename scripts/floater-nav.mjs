@@ -1,3 +1,4 @@
+import { soundOn, setSound, playTone as sdrTone, armSavedSound } from './sdr-sound.mjs';
 // Shared floating toolbar for game + genre-graph pages (Aaron, 2026-12-22):
 // same slim 5-button floater as the graph home, so no game is a dead end.
 // Search/Saucer/Home jump to the graph (panel param opens the right card),
@@ -42,7 +43,7 @@ export function floaterHtml(pathname = '/') {
     <a class="sdr-floater-row" href="https://www.instagram.com/sixdegreesofrock" target="_blank" rel="noopener noreferrer"><span class="sdr-floater-row-name">Instagram</span></a>
     <a class="sdr-floater-row" href="https://www.tiktok.com/@sixdegreesofrock" target="_blank" rel="noopener noreferrer"><span class="sdr-floater-row-name">TikTok</span></a>
     <a class="sdr-floater-row" href="https://www.youtube.com/@SixDegreesofRock" target="_blank" rel="noopener noreferrer"><span class="sdr-floater-row-name">YouTube</span></a>
-    <button type="button" class="sdr-floater-row sdr-floater-sound" data-sdr-profile-sound aria-pressed="true"><span class="sdr-floater-row-name">Sound</span><span class="sdr-floater-sound-state" data-sdr-sound-state>On</span></button>
+    <button type="button" class="sdr-floater-row sdr-floater-sound" data-sdr-profile-sound aria-pressed="false"><span class="sdr-floater-row-name">Sound</span><span class="sdr-floater-sound-state" data-sdr-sound-state>Off</span></button>
     <p class="sdr-floater-status" data-sdr-profile-status role="status" hidden></p>
     <div class="sdr-floater-legal"><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms</a></div>
   </div>
@@ -203,7 +204,8 @@ export const FLOATER_CSS = `
     font: inherit; text-align: left; }
   .sdr-floater-sound { flex-direction: row; align-items: center;
     justify-content: space-between; }
-  .sdr-floater-sound-state { font-size: 12.5px; color: #a7a7ad; }
+  .sdr-floater-sound-state { font-size: 12.5px; color: #a7a7ad; margin-left:auto; }
+  .sdr-floater-sound-state.is-on { color:#ffc978; text-shadow:0 0 12px rgba(255,201,120,.55); }
   .sdr-floater-status { font-size: 12.5px; color: #ffc978; margin: 0;
     padding: 6px 12px 0; }
 `;
@@ -277,43 +279,22 @@ if (typeof document !== 'undefined' && window.self === window.top
   });
   const soundBtn = document.querySelector('[data-sdr-profile-sound]');
   if (soundBtn) {
-    const soundOn = () => {
-      try { return localStorage.getItem('sdr-sound') !== 'off'; }
-      catch (_) { return true; }
-    };
-    let audioCtx = null;
-    const tone = (freq, at, dur) => {
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        if (!audioCtx) audioCtx = new AC();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const t = audioCtx.currentTime + at;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(0.03, t + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start(t); osc.stop(t + dur + 0.02);
-      } catch (_) { /* sound is enhancement, never a blocker */ }
-    };
+    // Loads OFF by default; seamless ambient pad via sdr-sound.mjs.
+    // No status popup — On goes gold, Off stays plain (Aaron 2026-12-22).
     const applySound = () => {
       const on = soundOn();
       soundBtn.setAttribute('aria-pressed', String(on));
       const st = soundBtn.querySelector('[data-sdr-sound-state]');
-      if (st) st.textContent = on ? 'On' : 'Off';
+      if (st) { st.textContent = on ? 'On' : 'Off'; st.classList.toggle('is-on', on); }
     };
     soundBtn.addEventListener('click', e => {
       e.stopPropagation();
       const turningOn = !soundOn();
-      try { localStorage.setItem('sdr-sound', turningOn ? 'on' : 'off'); } catch (_) {}
+      setSound(turningOn);
       applySound();
-      if (turningOn) { tone(523.25, 0, 0.12); tone(783.99, 0.09, 0.16); }
-      else tone(392, 0, 0.14);
-      say(turningOn ? 'Sound on.' : 'Sound off.');
+      if (turningOn) { sdrTone(523.25, 0, 0.12, 0.03); sdrTone(783.99, 0.09, 0.16, 0.03); }
     });
     applySound();
+    armSavedSound();
   }
 }
