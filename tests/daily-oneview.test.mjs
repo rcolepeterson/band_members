@@ -46,7 +46,7 @@ test('long names and practice squeeze only their own board', () => {
 });
 
 test('Rawkle tile fit subtracts row gaps and refits after first message', () => {
-  assert.ok(rawkle.includes('window.innerHeight - reserve - chrome - 46 - (MAX_TRIES - 1) * gapIn'), 'row gaps in the math');
+  assert.ok(rawkle.includes('wrap.clientHeight - chrome - (MAX_TRIES - 1) * gapIn'), 'row gaps in the math');
   const init = rawkle.slice(rawkle.indexOf('Fill every tile with a band'));
   assert.ok(init.slice(0, 220).includes('refit()'), 'two-line first-time message is measured');
   assert.ok(rawkle.includes('body:not(.ad-landing) .mark { width: 24px;'), 'short masthead, ad landing untouched');
