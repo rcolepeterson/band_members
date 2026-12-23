@@ -13,8 +13,17 @@
 // WHY IT IS CHEAP
 //
 // The score comes from the URL, so there is no database read at all (unlike
-// Daily's card, which looks up the day's two bands), and the CDN keeps each
-// card for a week: a given code always draws the same picture.
+// Daily's card, which looks up the day's two bands).
+//
+// Renders at 1x (1200x630 directly, no supersample, no downscale), like
+// Cards' card since v15f. The old 2x supersample + pure-JS downscale cost
+// ~5s a render live (measured 2026-12-01 and 2026-12-23) — past
+// Facebook's first-scrape patience, so fresh shares kept posting
+// text-only while Cards shared instantly. The preload at game-over
+// doesn't save it: the CDN never serves a hit for these function
+// responses (cache-status fwd=miss on every fetch), so the crawler
+// always pays the full render. At 1x the same drawing serves in well
+// under a second; only antialiasing softens slightly.
 //
 // Same renderer, font and never-error rule as daily_card.mjs: any failure
 // redirects to the static /rawkle-og.png card, so a share always unfurls
@@ -23,8 +32,8 @@ import { PassThrough } from 'node:stream';
 import * as PImage from 'pureimage';
 
 import {
-  WIDTH, HEIGHT, SUPER, COLORS, FONT_FAMILY,
-  ensureFont, measure, downscale2x,
+  WIDTH, HEIGHT, COLORS, FONT_FAMILY,
+  ensureFont, measure,
 } from './game_share.mjs';
 import { parseRawkleResultCode, rawkleResultTitle } from '../../scripts/rawkle-result.mjs';
 
@@ -44,10 +53,10 @@ const fallback = () =>
 
 // Squircle tile outline: superellipse n=4, matching the board's CSS
 // corner-shape: squircle. Drawn as a path, not fillRect/strokeRect —
-// pureimage's strokeRect ignores the canvas transform, so under the 2x
-// supersample the tile outlines landed half-size in the top-left corner
-// as a faint ghost grid (seen live 2026-11-28). Paths respect the
-// transform, so the outlines sit on their tiles.
+// pureimage's strokeRect ignores the canvas transform, which under the
+// old 2x supersample landed the tile outlines half-size in the top-left
+// corner as a faint ghost grid (seen live 2026-11-28). Paths sit on
+// their tiles at any scale, so the path stays.
 function squirclePath(ctx, x, y, size, n = 4) {
   const cx = x + size / 2, cy = y + size / 2, a = size / 2;
   const SEG = 96;
@@ -69,9 +78,8 @@ function centerText(ctx, text, size, y, color) {
 
 export async function renderRawkleCard({ result, host = 'sixdegreesofrock.com' } = {}) {
   if (!result || !ensureFont()) return null;
-  const img = PImage.make(WIDTH * SUPER, HEIGHT * SUPER);
+  const img = PImage.make(WIDTH, HEIGHT);
   const ctx = img.getContext('2d');
-  ctx.scale(SUPER, SUPER);
   ctx.fillStyle = '#0c1a2e'; // midnight space blue (brand), as on Daily's card
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -109,11 +117,10 @@ export async function renderRawkleCard({ result, host = 'sixdegreesofrock.com' }
   ctx.fillRect(0, stripTop, WIDTH, 62);
   centerText(ctx, `Play today's band · ${host}/rawkle`, 16, stripTop + 39, COLORS.gold);
 
-  const card = downscale2x(img);
   const chunks = [];
   const sink = new PassThrough();
   sink.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-  await PImage.encodePNGToStream(card, sink);
+  await PImage.encodePNGToStream(img, sink);
   const png = Buffer.concat(chunks);
   return png.length ? png : null;
 }

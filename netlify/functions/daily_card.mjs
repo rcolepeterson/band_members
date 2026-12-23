@@ -14,8 +14,17 @@
 // WHY IT IS CHEAP
 //
 // The score comes from the URL, so the only database read is the day's two
-// band names (two tiny queries), and the CDN keeps each card for a week: a
-// given code always draws the same picture.
+// band names (two tiny queries).
+//
+// Renders at 1x (1200x630 directly, no supersample, no downscale), like
+// Cards' card since v15f. The old 2x supersample + pure-JS downscale cost
+// ~5s a render live (measured 2026-12-01 and 2026-12-23) — past
+// Facebook's first-scrape patience, so fresh shares kept posting
+// text-only while Cards shared instantly. The preload at game-over
+// doesn't save it: the CDN never serves a hit for these function
+// responses (cache-status fwd=miss on every fetch), so the crawler
+// always pays the full render. At 1x the same drawing serves in well
+// under a second; only antialiasing softens slightly.
 //
 // Same renderer, font and never-error rule as game_share.mjs: any failure
 // redirects to the static /game card, so a share always unfurls into
@@ -26,8 +35,8 @@ import * as PImage from 'pureimage';
 import { getSql, isDbConfigured } from './_db.mjs';
 import { pacificDate } from './_daily.mjs';
 import {
-  WIDTH, HEIGHT, SUPER, COLORS, FONT_FAMILY,
-  ensureFont, measure, ellipsize, downscale2x,
+  WIDTH, HEIGHT, COLORS, FONT_FAMILY,
+  ensureFont, measure, ellipsize,
 } from './game_share.mjs';
 import { DAILY_EPOCH } from '../../scripts/six-degrees-game.mjs';
 import { parseDailyResultCode, dailyResultTitle } from '../../scripts/daily-result.mjs';
@@ -51,14 +60,31 @@ export function dailyDateForNumber(num) {
   return new Date(Date.UTC(y, m - 1, d + num - 1)).toISOString().slice(0, 10);
 }
 
+// The pick silhouette, traced from Aaron's reference image (2026-12-23):
+// a real Fender-style pick — domed top flowing into the shoulders, sides
+// tapering to a soft point. The old bezier teardrop read as a map pin
+// (Aaron, 2026-11-28). Normalized outline: x in [-1, 1] (half-widths),
+// y in [-1.15, 1.15]. The same outline draws the in-game markers
+// (pickSvg in scripts/six-degrees-game.mjs) — keep the two in step.
+const PICK_OUTLINE = [
+  [0.000,-1.150],[0.303,-1.127],[0.676,-1.012],[0.841,-0.896],[0.926,-0.792],
+  [0.977,-0.676],[1.000,-0.561],[1.000,-0.457],[0.985,-0.341],[0.957,-0.225],
+  [0.919,-0.110],[0.874,0.006],[0.830,0.110],[0.777,0.225],[0.714,0.341],
+  [0.658,0.445],[0.592,0.561],[0.523,0.676],[0.443,0.792],[0.353,0.908],
+  [0.260,1.012],[0.107,1.127],[0.000,1.150],[-0.107,1.127],[-0.260,1.012],
+  [-0.353,0.908],[-0.443,0.792],[-0.523,0.676],[-0.592,0.561],[-0.658,0.445],
+  [-0.714,0.341],[-0.777,0.225],[-0.830,0.110],[-0.874,0.006],[-0.919,-0.110],
+  [-0.957,-0.225],[-0.985,-0.341],[-1.000,-0.457],[-1.000,-0.561],[-0.977,-0.676],
+  [-0.926,-0.792],[-0.841,-0.896],[-0.676,-1.012],[-0.303,-1.127],
+];
+
 function drawPick(ctx, cx, cy, r, letter) {
-  // Guitar pick shape: rounded teardrop, point down.
   const style = STAR[letter] || STAR.s;
   ctx.beginPath();
-  // Top is wide and rounded, bottom comes to a soft point.
-  ctx.moveTo(cx, cy + r);
-  ctx.bezierCurveTo(cx - r * 1.1, cy + r * 0.3, cx - r * 0.9, cy - r, cx, cy - r);
-  ctx.bezierCurveTo(cx + r * 0.9, cy - r, cx + r * 1.1, cy + r * 0.3, cx, cy + r);
+  PICK_OUTLINE.forEach(([x, y], i) => {
+    if (i === 0) ctx.moveTo(cx + x * r, cy + y * r);
+    else ctx.lineTo(cx + x * r, cy + y * r);
+  });
   ctx.closePath();
   ctx.fillStyle = style.fill;
   ctx.fill();
@@ -75,9 +101,8 @@ function centerText(ctx, text, size, y, color) {
 
 export async function renderDailyCard({ result, start, target, host = 'sixdegreesofrock.com' } = {}) {
   if (!result || !ensureFont()) return null;
-  const img = PImage.make(WIDTH * SUPER, HEIGHT * SUPER);
+  const img = PImage.make(WIDTH, HEIGHT);
   const ctx = img.getContext('2d');
-  ctx.scale(SUPER, SUPER);
   ctx.fillStyle = '#0c1a2e'; // midnight space blue (brand) — was COLORS.background #070b10
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -106,11 +131,10 @@ export async function renderDailyCard({ result, start, target, host = 'sixdegree
   ctx.fillRect(0, stripTop, WIDTH, 62);
   centerText(ctx, `Play today’s puzzle · ${host}/game`, 16, stripTop + 39, COLORS.gold);
 
-  const card = downscale2x(img);
   const chunks = [];
   const sink = new PassThrough();
   sink.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-  await PImage.encodePNGToStream(card, sink);
+  await PImage.encodePNGToStream(img, sink);
   const png = Buffer.concat(chunks);
   return png.length ? png : null;
 }

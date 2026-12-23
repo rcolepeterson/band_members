@@ -17,9 +17,18 @@
 //
 // The score comes from the URL and the five names come from the frozen
 // 100-player pool module (./_fantasy_pool.mjs), so there is no database read
-// at all, and the CDN keeps each card for a week: a given code always draws
-// the same picture. Fantasy results spoil nothing — the band is the player's
-// own draft — so the names are on the card by design.
+// at all. Fantasy results spoil nothing — the band is the player's own
+// draft — so the names are on the card by design.
+//
+// Renders at 1x (1200x630 directly, no supersample, no downscale), like
+// Cards' card since v15f. The old 2x supersample + pure-JS downscale cost
+// ~5s a render live (measured 2026-12-01 and 2026-12-23) — past
+// Facebook's first-scrape patience, so fresh shares kept posting
+// text-only while Cards shared instantly. The preload at game-over
+// doesn't save it: the CDN never serves a hit for these function
+// responses (cache-status fwd=miss on every fetch), so the crawler
+// always pays the full render. At 1x the same drawing serves in well
+// under a second; only antialiasing softens slightly.
 //
 // Same renderer, font and never-error rule as rawkle_card.mjs: any failure
 // redirects to the static /game-og.png?v=3 card (no fantasy-specific static
@@ -35,8 +44,8 @@ import { PassThrough } from 'node:stream';
 import * as PImage from 'pureimage';
 
 import {
-  WIDTH, HEIGHT, SUPER, COLORS, FONT_FAMILY,
-  ensureFont, measure, ellipsize, downscale2x,
+  WIDTH, HEIGHT, COLORS, FONT_FAMILY,
+  ensureFont, measure, ellipsize,
 } from './game_share.mjs';
 import { parseFantasyResultCode, fantasyResultTitle } from '../../scripts/fantasy-result.mjs';
 import { poolPlayer } from './_fantasy_pool.mjs';
@@ -117,9 +126,8 @@ export function resolveCardRows(result, names) {
 
 export async function renderFantasyCard({ result, names, host = 'sixdegreesofrock.com' } = {}) {
   if (!result || !ensureFont()) return null;
-  const img = PImage.make(WIDTH * SUPER, HEIGHT * SUPER);
+  const img = PImage.make(WIDTH, HEIGHT);
   const ctx = img.getContext('2d');
-  ctx.scale(SUPER, SUPER);
   ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -178,11 +186,10 @@ export async function renderFantasyCard({ result, names, host = 'sixdegreesofroc
   hline(ctx, 64, 1136, 544, COLORS.gold, 2);
   centerText(ctx, `Play today's game · ${host}/fantasy`, 16, 600, 580, COLORS.gold);
 
-  const card = downscale2x(img);
   const chunks = [];
   const sink = new PassThrough();
   sink.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-  await PImage.encodePNGToStream(card, sink);
+  await PImage.encodePNGToStream(img, sink);
   const png = Buffer.concat(chunks);
   return png.length ? png : null;
 }
