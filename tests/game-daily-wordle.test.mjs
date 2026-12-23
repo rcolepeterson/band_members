@@ -352,8 +352,8 @@ test('practice is unmistakable: banner, amber accent, real buttons back to the d
 test('/daily installs to the home screen: manifest, icons, iOS tags', () => {
   const read = (f) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f));
   const html = read('daily/index.html').toString();
-  assert.match(html, /<link rel="manifest" href="\/game\.webmanifest" \/>/);
-  assert.match(html, /<link rel="apple-touch-icon" href="\/game-icon-180\.png" \/>/);
+  assert.match(html, /<link rel="manifest" href="\/game\.webmanifest\?v=3" \/>/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png\?v=4" sizes="180x180" \/>/);
   assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes" \/>/);
   const m = JSON.parse(read('game.webmanifest'));
   assert.equal(m.start_url, '/daily/');
