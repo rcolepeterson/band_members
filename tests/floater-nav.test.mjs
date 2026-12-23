@@ -75,7 +75,7 @@ test('games Profile sheet mirrors the graph profile card (Aaron 2026-12-22)', ()
   assert.match(nav, /clipboard\.writeText/);
   assert.match(nav, /openFeedbackPopover/);
   assert.match(nav, /mailto:aaron@sixdegreesofrock\.com/);
-  assert.match(nav, /localStorage\.getItem\('sdr-sound'\)/);
+  assert.match(nav, /from '\.\/sdr-sound\.mjs'/); // shared engine, default off
   /* Sheet fits/scrolls above the floater, never under it. */
   assert.match(FLOATER_CSS, /\.sdr-floater-profile \{ max-height: min\(78dvh, calc\(100dvh - var\(--sdr-floater-reserve\) - 14px\)\);/);
   assert.match(FLOATER_CSS, /overscroll-behavior: contain/);

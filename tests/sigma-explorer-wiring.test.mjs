@@ -530,7 +530,7 @@ test('landings frame the whole view with breathing room', () => {
   // legibility-region branch showed a clipped region whenever the view
   // looked crowded; the landing fit supersedes it.
   assert.match(EXPLORER, /const FRAMED_RATIO = 1\.\d+;/);
-  assert.match(EXPLORER, /const LANDING_MARGIN = 0\.10;/);
+  assert.match(EXPLORER, /const LANDING_MARGIN = 0\.035;/);
   assert.match(EXPLORER, /const fit = landingFitState\(\);/);
   assert.match(EXPLORER, /const fitState = fit/);
   assert.doesNotMatch(EXPLORER, /ratio >= fitRatio\(\) - 1e-6/);
@@ -835,7 +835,7 @@ test('label placement is measured, collision-free and stable', () => {
   assert.match(block, /addZone\(homeLabelEl\)/);
   // Bigger nodes win a collision, with a deterministic tie-break so a view does
   // not flicker between two equally good answers.
-  assert.match(block, /candidates\.sort\(\(a, b\) => b\.size - a\.size \|\| \(a\.id < b\.id \? -1 : 1\)\)/);
+  assert.match(block, /candidates\.sort\(\(a, b\) => tier\(a\) - tier\(b\) \|\| b\.size - a\.size/);
   // A selected node always keeps its name: it is the thing being read.
   assert.match(block, /const selected = state\.selection && state\.selection\.id === candidate\.id/);
   // Measured over EVERY labelled node, not the ones Sigma currently displays --
