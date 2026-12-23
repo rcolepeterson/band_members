@@ -173,13 +173,17 @@ export function hashString(value) {
 // nodes, so every cached view that fused them (one Amy Lee bridging
 // Evanescence and the Coral Reefer Band) is wrong with no data edit.
 // The 'people1' segment retires those views once at deploy.
+// NAMESPACE (comet-cap-v1): fan staircase offset now decays (bounded)
+// instead of growing linearly with rank, so fan positions change with
+// no data edit. The 'comet1' segment retires pre-cap cached views once
+// at deploy, same as above.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-people1-v${versionHash}-${paramsHash}`;
+  return `graph-view-people1-comet1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
