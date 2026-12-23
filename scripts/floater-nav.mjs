@@ -1,7 +1,10 @@
 // Shared floating toolbar for game + genre-graph pages (Aaron, 2026-12-22):
 // same slim 5-button floater as the graph home, so no game is a dead end.
 // Search/Saucer/Home jump to the graph (panel param opens the right card),
-// Games opens a sheet listing every game, Profile opens sign-in/claim/legal.
+// Games opens a sheet listing every game, Profile mirrors the graph
+// profile card row for row (Aaron, 2026-12-22: games card had far fewer
+// options) — Sign in, Claim, How to explore, Share, Feedback, socials,
+// Sound, legal. Share/Feedback/Sound act in place; the rest jump back.
 const GAMES = [
   ['Rawkle', '/rawkle/', 'Name the band in six tries'],
   ['Daily Chain', '/daily/', 'Connect two bands'],
@@ -29,10 +32,18 @@ export function floaterHtml(pathname = '/') {
   <div class="sdr-floater-sheet" data-sdr-sheet="games" hidden>
     <div class="sdr-floater-sheet-head">Games</div>${gameRows}
   </div>
-  <div class="sdr-floater-sheet" data-sdr-sheet="profile" hidden>
+  <div class="sdr-floater-sheet sdr-floater-profile" data-sdr-sheet="profile" hidden>
     <div class="sdr-floater-sheet-head">Profile</div>
-    <a class="sdr-floater-row" href="/?panel=profile"><span class="sdr-floater-row-name">Sign in</span><span class="sdr-floater-row-desc">On the graph home</span></a>
+    <a class="sdr-floater-row" href="/?panel=profile"><span class="sdr-floater-row-name">Sign in</span></a>
     <a class="sdr-floater-row" href="/?panel=profile"><span class="sdr-floater-row-name">Claim your node</span><span class="sdr-floater-row-desc">In a band? Add or edit your bands yourself</span></a>
+    <a class="sdr-floater-row" href="/?panel=howto"><span class="sdr-floater-row-name">How to explore</span></a>
+    <button type="button" class="sdr-floater-row" data-sdr-profile-action="share"><span class="sdr-floater-row-name">Share this game</span></button>
+    <button type="button" class="sdr-floater-row" data-sdr-profile-action="feedback"><span class="sdr-floater-row-name">Send feedback</span></button>
+    <a class="sdr-floater-row" href="https://www.instagram.com/sixdegreesofrock" target="_blank" rel="noopener noreferrer"><span class="sdr-floater-row-name">Instagram</span></a>
+    <a class="sdr-floater-row" href="https://www.tiktok.com/@sixdegreesofrock" target="_blank" rel="noopener noreferrer"><span class="sdr-floater-row-name">TikTok</span></a>
+    <a class="sdr-floater-row" href="https://www.youtube.com/@SixDegreesofRock" target="_blank" rel="noopener noreferrer"><span class="sdr-floater-row-name">YouTube</span></a>
+    <button type="button" class="sdr-floater-row sdr-floater-sound" data-sdr-profile-sound aria-pressed="true"><span class="sdr-floater-row-name">Sound</span><span class="sdr-floater-sound-state" data-sdr-sound-state>On</span></button>
+    <p class="sdr-floater-status" data-sdr-profile-status role="status" hidden></p>
     <div class="sdr-floater-legal"><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms</a></div>
   </div>
   <nav class="sdr-floater" aria-label="Six Degrees">
@@ -182,6 +193,19 @@ export const FLOATER_CSS = `
     .overlay .sheet .ex-note { font-size: 11px !important; } }
   .sdr-floater-legal { font-size: 11.5px; color: #8b8b91; padding: 10px 12px 4px; }
   .sdr-floater-legal a { color: #a7a7ad; text-decoration: none; }
+  /* Profile parity sheet: 9 rows + legal fit one phone view above the
+     floater; on short screens it scrolls inside itself, never under
+     the pill (max-height leaves the reserve + breathing room). */
+  .sdr-floater-profile { max-height: min(78dvh, calc(100dvh - var(--sdr-floater-reserve) - 14px));
+    overscroll-behavior: contain; scroll-padding-bottom: 12px; }
+  .sdr-floater-profile .sdr-floater-row { padding: 7px 12px; }
+  button.sdr-floater-row { width: 100%; background: none; border: 0; cursor: pointer;
+    font: inherit; text-align: left; }
+  .sdr-floater-sound { flex-direction: row; align-items: center;
+    justify-content: space-between; }
+  .sdr-floater-sound-state { font-size: 12.5px; color: #a7a7ad; }
+  .sdr-floater-status { font-size: 12.5px; color: #ffc978; margin: 0;
+    padding: 6px 12px 0; }
 `;
 /* Never inject inside the ad-landing iframe — the parent page carries it. */
 if (typeof document !== 'undefined' && window.self === window.top
@@ -213,4 +237,83 @@ if (typeof document !== 'undefined' && window.self === window.top
     if (!e.target.closest('.sdr-floater-sheet')) closeAll();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+  /* Profile parity actions — never silent (same rule as graph profile).
+     Share: native sheet, else clipboard, else show the link. Feedback:
+     the page's own form where one exists (Daily/Fantasy), else mailto.
+     Sound: same sdr-sound preference + chime as the graph toggle. */
+  const status = document.querySelector('[data-sdr-profile-status]');
+  const say = msg => { if (status) { status.textContent = msg; status.hidden = false; } };
+  const shareBtn = document.querySelector('[data-sdr-profile-action="share"]');
+  if (shareBtn) shareBtn.addEventListener('click', async e => {
+    e.stopPropagation();
+    const url = location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Six Degrees of Rock', url });
+        say('Shared — thank you, R A W K');
+        return;
+      }
+      throw new Error('no native share');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      try {
+        await navigator.clipboard.writeText(url);
+        say('Link copied — paste it anywhere.');
+      } catch (_) { say(`Copy this link: ${url}`); }
+    }
+  });
+  const feedbackBtn = document.querySelector('[data-sdr-profile-action="feedback"]');
+  if (feedbackBtn) feedbackBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    closeAll();
+    if (typeof window.openFeedbackPopover === 'function') {
+      window.openFeedbackPopover();
+      return;
+    }
+    const pageBtn = document.querySelector('#send-feedback-btn');
+    if (pageBtn) { pageBtn.click(); return; }
+    const game = location.pathname.split('/').filter(Boolean)[0] || 'site';
+    location.href = `mailto:aaron@sixdegreesofrock.com?subject=${encodeURIComponent(`Six Degrees ${game} feedback`)}`;
+  });
+  const soundBtn = document.querySelector('[data-sdr-profile-sound]');
+  if (soundBtn) {
+    const soundOn = () => {
+      try { return localStorage.getItem('sdr-sound') !== 'off'; }
+      catch (_) { return true; }
+    };
+    let audioCtx = null;
+    const tone = (freq, at, dur) => {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const t = audioCtx.currentTime + at;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.03, t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + dur + 0.02);
+      } catch (_) { /* sound is enhancement, never a blocker */ }
+    };
+    const applySound = () => {
+      const on = soundOn();
+      soundBtn.setAttribute('aria-pressed', String(on));
+      const st = soundBtn.querySelector('[data-sdr-sound-state]');
+      if (st) st.textContent = on ? 'On' : 'Off';
+    };
+    soundBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const turningOn = !soundOn();
+      try { localStorage.setItem('sdr-sound', turningOn ? 'on' : 'off'); } catch (_) {}
+      applySound();
+      if (turningOn) { tone(523.25, 0, 0.12); tone(783.99, 0.09, 0.16); }
+      else tone(392, 0, 0.14);
+      say(turningOn ? 'Sound on.' : 'Sound off.');
+    });
+    applySound();
+  }
 }
