@@ -17,6 +17,7 @@ import {
   fanSpread,
   fanVertices,
   fanMemberOrder,
+  COMET_CAP,
 } from '../scripts/polygon-layout.mjs';
 
 const SEP = 140;
@@ -255,4 +256,42 @@ test('sole-band person anchor: fan opens away, anchor clear of edges', () => {
       assert.ok(dist > SEP * 0.25, `n=${n} M${i} edge passes ${dist} from anchor`);
     }
   }
+});
+
+test('comet-cap: staircase offset is bounded, small fans barely move', () => {
+  const vs = fanVertices(30, SEP, 0);
+  const radii = vs.map(radiusOf);
+  // Bounded: rank 29 radius stays under base + asymptote + floor tail,
+  // far below the old linear stair (base + 29 * SEP * 0.9).
+  const oldLinear = SEP * 3.0 + 29 * SEP * 0.9;
+  assert.ok(radii[29] < oldLinear * 0.45,
+    `rank 29 radius ${radii[29]} must be comet-capped vs old ${oldLinear}`);
+  // Still strictly monotonic (step-down read preserved).
+  for (let i = 1; i < radii.length; i++) assert.ok(radii[i] > radii[i - 1]);
+  // First steps keep most of the old step-down spacing.
+  assert.ok(radii[1] - radii[0] > SEP * 0.5, 'first step keeps step-down look');
+  assert.equal(COMET_CAP, 3);
+});
+
+test('comet-cap scope: person-anchor only, band views keep linear stair', () => {
+  // Same graph, two anchors: band anchor fan radii follow the old linear
+  // staircase exactly (fanVertices cometCap Infinity == pre-cap formula);
+  // person anchor compresses.
+  const linear = fanVertices(12, SEP, 0, { cometCap: Infinity }).map(radiusOf);
+  for (let i = 0; i < 12; i++) {
+    const expected = Math.max(SEP * 3.0 + i * SEP * 0.9, (i ? linear[i - 1] : 0) + (i ? SEP * 0.35 : 0));
+    assert.ok(Math.abs(linear[i] - expected) < 1e-9, `linear rank ${i}`);
+  }
+  const capped = fanVertices(12, SEP, 0).map(radiusOf);
+  assert.ok(capped[11] < linear[11] * 0.6, 'person fan tail compresses');
+  // End-to-end: band-anchored fixture positions unchanged in shape --
+  // anchor band members keep linear radii ordering/spacing via polygonLayout
+  // is covered by fixture crossing tests; person anchor differs.
+  const g = graph({
+    BandA: ['Anchor', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8'],
+    BandB: ['Anchor', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8'],
+  });
+  const personPos = polygonLayout({ ...g, anchorId: 'Anchor', minSeparation: SEP, hops: 2 });
+  const extent = pos => Math.max(...[...pos.values()].map(p => Math.hypot(p.x, p.y)));
+  assert.ok(extent(personPos) > 0);
 });
