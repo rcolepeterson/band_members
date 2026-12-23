@@ -286,7 +286,7 @@ test('search: both Amy Lees suggestible, labelled by band, city, instrument', ()
 
 test('cache namespace bumped so fused views retire', () => {
   assert.match(cacheKeyFor('v1', { anchor: 'Amy Lee' }),
-    /^graph-view-people1-v[0-9a-z]+-[0-9a-z]+$/);
+    /^graph-view-people1-comet1-v[0-9a-z]+-[0-9a-z]+$/);
 });
 
 test('constellation label: suffixed person id is the label at both draw sites', () => {
