@@ -1263,8 +1263,9 @@ function initGameUI() {
     return `<svg class="sd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE_ICONS[name] || ''}</svg>`;
   }
   // The guitar pick, outlined, as an icon (the game-over headline).
+  // Same traced silhouette as pickSvg below.
   function pickIcon() {
-    return '<svg class="sd-ico" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c-5.2 0-9.5 4-9.5 9.3 0 6 5.2 11.6 8.6 14.2.5.4 1.3.4 1.8 0 3.4-2.6 8.6-8.2 8.6-14.2C21.5 6.5 17.2 2.5 12 2.5z"/></svg>';
+    return '<svg class="sd-ico" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12.0 1.9L15.2 2.2L19.1 3.4L20.8 4.6L21.7 5.7L22.3 6.9L22.5 8.1L22.5 9.2L22.3 10.4L22.0 11.6L21.7 12.8L21.2 14.1L20.7 15.2L20.2 16.4L19.5 17.6L18.9 18.7L18.2 19.9L17.5 21.1L16.7 22.3L15.7 23.5L14.7 24.6L13.1 25.8L12.0 26.1L10.9 25.8L9.3 24.6L8.3 23.5L7.3 22.3L6.5 21.1L5.8 19.9L5.1 18.7L4.5 17.6L3.8 16.4L3.3 15.2L2.8 14.1L2.3 12.8L2.0 11.6L1.7 10.4L1.5 9.2L1.5 8.1L1.7 6.9L2.3 5.7L3.2 4.6L4.9 3.4L8.8 2.2Z"/></svg>';
   }
   // Icon + text, built safely (text never parsed as HTML).
   function iconText(iconHtml, text) {
@@ -1275,8 +1276,11 @@ function initGameUI() {
   function pickSvg(color, cls) {
     const hex = DAILY_PICK_HEX[color] || DAILY_PICK_HEX.black;
     const stroke = color === 'black' ? '#555' : 'rgba(0,0,0,.25)';
+    // Traced Fender-style pick silhouette (Aaron's reference, 2026-12-23);
+    // same outline as PICK_OUTLINE in netlify/functions/daily_card.mjs —
+    // keep the two in step. The old bezier teardrop read as a map pin.
     return `<svg class="${cls}" viewBox="0 0 24 28" aria-hidden="true">` +
-      `<path d="M12 2.5c-5.2 0-9.5 4-9.5 9.3 0 6 5.2 11.6 8.6 14.2.5.4 1.3.4 1.8 0 3.4-2.6 8.6-8.2 8.6-14.2C21.5 6.5 17.2 2.5 12 2.5z" ` +
+      `<path d="M12.0 1.9L15.2 2.2L19.1 3.4L20.8 4.6L21.7 5.7L22.3 6.9L22.5 8.1L22.5 9.2L22.3 10.4L22.0 11.6L21.7 12.8L21.2 14.1L20.7 15.2L20.2 16.4L19.5 17.6L18.9 18.7L18.2 19.9L17.5 21.1L16.7 22.3L15.7 23.5L14.7 24.6L13.1 25.8L12.0 26.1L10.9 25.8L9.3 24.6L8.3 23.5L7.3 22.3L6.5 21.1L5.8 19.9L5.1 18.7L4.5 17.6L3.8 16.4L3.3 15.2L2.8 14.1L2.3 12.8L2.0 11.6L1.7 10.4L1.5 9.2L1.5 8.1L1.7 6.9L2.3 5.7L3.2 4.6L4.9 3.4L8.8 2.2Z" ` +
       `fill="${hex}" stroke="${stroke}" stroke-width="1"/></svg>`;
   }
 
