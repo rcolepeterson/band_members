@@ -198,6 +198,27 @@ test('chooseLabelPlacement: threads both sides dodge one line', () => {
   assert.notEqual(placement.offsetY, 0, 'dodged vertically');
 });
 
+test('chooseLabelPlacement: edge label flips inside viewport (Tarja clip)', () => {
+  // Node near left edge, label prefers left and would clip; viewport
+  // penalty flips it right even with a thread through the right side.
+  const placement = chooseLabelPlacement({
+    x: 60, y: 200, nodeSize: 6, label: 'Tarja Turunen', hubX: 300,
+    labelSize: 14, measureText,
+    segments: [{ x1: 60, y1: 200, x2: 390, y2: 200 }],
+    placedBoxes: [], viewport: { width: 390, height: 844 },
+  });
+  assert.equal(placement.side, 'right');
+  assert.ok(placement.box.left >= 0 && placement.box.right <= 390);
+  assert.equal(placement.overflow, 0);
+});
+
+test('band priority: anchor, bands, then members; fit reserves band labels', () => {
+  assert.match(explorer, /const tier = c => c\.id === state\.anchorId \? 0 : c\.entityType === 'band' \? 1 : 2;/);
+  assert.match(explorer, /if \(n\.entityType !== 'band' && n\.id !== state\.anchorId\) continue;/);
+  assert.match(explorer, /viewport: \{ width: originBox\.width, height: originBox\.height \}/);
+  assert.match(explorer, /offscreen && candidate\.entityType !== 'band'/);
+});
+
 // --- wiring ----------------------------------------------------------------
 
 test('opening card: no card on landing; reset/travel still open anchor card', () => {
