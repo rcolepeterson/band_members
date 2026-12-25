@@ -26,6 +26,19 @@
 // today or a future date (the day must be over), and never touches any
 // graph table (fantasy lives in its own tables; see fantasy-migration-v1.sql).
 //
+// SELF-HEALING CATCH-UP (2026-12-25): the scheduled run settles yesterday
+// AND every earlier Pacific date that still has unsettled lineups, oldest
+// first (settleFantasyCatchUp). A missed or failed night therefore heals
+// itself on the next run instead of leaving a band "pending" forever —
+// Scott Smith's 2026-12-24 band is the case this exists for. One bad day
+// does not block the rest: failures are collected, later days still
+// settle, and the cron then throws so the failure is loud, never silent.
+//
+// A stored pick whose member_id is not in the frozen pool should be
+// impossible (fantasy_play validates against the pool at submit). If it
+// ever happens, settleFantasyDay throws a clear error naming the lineup
+// and writes nothing for that day — it never silently scores the pick 0.
+//
 // Manual runs: fantasy_settle_trigger.mjs (POST /api/cron-fantasy-settle,
 // admin token, ?date=YYYY-MM-DD, ?dry=1) imports settleFantasyDay from
 // here, so the cron and the manual path are the same code — the
@@ -35,7 +48,6 @@ import { getSql, isDbConfigured } from './_db.mjs';
 import { pacificDate, validChainDate } from './_daily.mjs';
 import { poolPlayer } from './_fantasy_pool.mjs';
 import {
-  GOLD_LINE,
   finalScoreFor,
   isWin,
   previousPacificDate,
@@ -44,11 +56,16 @@ import {
 // Settle one Pacific date. Returns a summary; with { dryRun: true } it
 // computes everything and writes nothing. Throws on a bad date or on
 // trying to settle a day that is not over yet — the caller turns that
-// into the HTTP error.
-export async function settleFantasyDay(sql, date, { dryRun = false, settledBy = 'cron' } = {}) {
+// into the HTTP error. `today` is injectable for tests and so the
+// catch-up run judges every day against the same Pacific date.
+export async function settleFantasyDay(
+  sql,
+  date,
+  { dryRun = false, settledBy = 'cron', today = pacificDate() } = {},
+) {
   const day = validChainDate(date);
   if (!day) throw new Error('settle needs a YYYY-MM-DD date');
-  if (day >= pacificDate()) throw new Error('cannot settle a day that is not over yet');
+  if (day >= today) throw new Error('cannot settle a day that is not over yet');
 
   const lineups = await sql`
     select * from fantasy_lineups where play_date = ${day} order by submitted_at asc
@@ -69,6 +86,36 @@ export async function settleFantasyDay(sql, date, { dryRun = false, settledBy = 
   }
 
   const shares = {}; // crowd-split retired: no shares are computed
+
+  // Parse the stored lineups back into scoring picks. fantasy_play stores
+  // picks as [{slot, member_id, name, V, price}]; scoring wants
+  // [{slot, player}] with the player's V, price, and bands for the
+  // connection bonus — all from the frozen pool, never the stored
+  // snapshot, so settle scores exactly what submit validated. A
+  // member_id outside the pool should be impossible; if one ever shows
+  // up, fail the whole day loudly naming the lineup rather than
+  // silently scoring that pick 0 (the day stays unsettled and the
+  // catch-up retries it every night until a human looks).
+  const parsed = lineups.map((row) => {
+    const stored = Array.isArray(row.picks) ? row.picks : [];
+    const picks = stored.map((pick) => {
+      const player = pick && pick.member_id ? poolPlayer(pick.member_id) : null;
+      if (!player) {
+        throw new Error(
+          `fantasy settle ${day}: lineup ${row.id} (user ${row.user_id}) has a pick `
+          + `not in the frozen pool: ${(pick && pick.member_id) || '(missing member_id)'}`,
+        );
+      }
+      return { slot: pick.slot, player };
+    });
+    if (picks.length !== 5) {
+      throw new Error(
+        `fantasy settle ${day}: lineup ${row.id} (user ${row.user_id}) has `
+        + `${picks.length} stored picks, expected 5`,
+      );
+    }
+    return { row, picks };
+  });
 
   // Score every lineup, then rank for the winner.
   const scored = parsed.map(({ row, picks }) => {
@@ -122,15 +169,61 @@ export async function settleFantasyDay(sql, date, { dryRun = false, settledBy = 
 
 export const config = { schedule: '5 8 * * *' };
 
+// The scheduled run: yesterday, plus every earlier Pacific date that
+// still has unsettled lineups (a missed/failed night heals itself),
+// oldest first. Yesterday is always included — even with zero lineups —
+// so fantasy_days keeps its one-row-per-day audit record exactly as the
+// old yesterday-only cron wrote it. Today and future dates are never
+// touched (settleFantasyDay refuses them anyway). A day that throws is
+// collected into `failures` and the run continues with the next day;
+// the caller rethrows so the cron failure stays loud.
+export async function settleFantasyCatchUp(
+  sql,
+  { today = pacificDate(), dryRun = false, settledBy = 'cron' } = {},
+) {
+  const day = validChainDate(today);
+  if (!day) throw new Error('settle needs a YYYY-MM-DD date');
+  const yesterday = previousPacificDate(day);
+
+  const unsettled = await sql`
+    select distinct play_date from fantasy_lineups
+     where play_date < ${day} and settled_at is null
+     order by play_date asc
+  `;
+  const dates = new Set([yesterday]);
+  for (const row of unsettled || []) {
+    const playDate = row.play_date instanceof Date
+      ? row.play_date.toISOString().slice(0, 10)
+      : String(row.play_date);
+    if (validChainDate(playDate) && playDate < day) dates.add(playDate);
+  }
+
+  const settled = [];
+  const failures = [];
+  for (const date of [...dates].sort()) {
+    try {
+      settled.push(await settleFantasyDay(sql, date, { dryRun, settledBy, today: day }));
+    } catch (err) {
+      failures.push({ date, error: (err && err.message) || String(err) });
+    }
+  }
+  return { today: day, settled, failures };
+}
+
 export default async () => {
   if (!isDbConfigured()) {
     console.log('[cron:fantasy-settle] db not configured, skipping');
     return;
   }
-  const yesterday = previousPacificDate(pacificDate());
   try {
-    const summary = await settleFantasyDay(getSql(), yesterday);
+    const summary = await settleFantasyCatchUp(getSql());
     console.log(`[cron:fantasy-settle] complete: ${JSON.stringify(summary)}`);
+    if (summary.failures.length) {
+      throw new Error(
+        `fantasy settle failed for ${summary.failures.map((f) => f.date).join(', ')}: `
+        + summary.failures.map((f) => f.error).join('; '),
+      );
+    }
   } catch (err) {
     console.error('[cron:fantasy-settle] failed:', err && err.message);
     throw err;
