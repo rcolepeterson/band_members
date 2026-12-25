@@ -17,10 +17,13 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+import { PGlite } from '@electric-sql/pglite';
+
 import { DB_URL_ENV } from '../netlify/functions/_db.mjs';
 import fantasyPlay from '../netlify/functions/fantasy_play.mjs';
 import fantasyLeaderboard from '../netlify/functions/fantasy_leaderboard.mjs';
 import fantasySettleTrigger from '../netlify/functions/fantasy_settle_trigger.mjs';
+import { settleFantasyDay, settleFantasyCatchUp } from '../netlify/functions/fantasy_settle.mjs';
 import {
   GOLD_LINE,
   GOLD_WINS,
@@ -540,4 +543,253 @@ test('page: today rows say Submitted, past games slice to five, guests stay clea
   assert.ok(client.includes('history.slice(0, 5)'), 'client also caps past games at five');
   assert.ok(client.includes('loadPublicBoards'), 'guests get public boards, no error state');
   assert.ok(!client.includes('yesterdayWinner'), 'no winner reveal on the page');
+});
+
+// --- Nightly settle against a real Postgres -------------------------------------
+// Regression (2026-12-25, Scott Smith): the overhaul's crowd-split removal
+// deleted the block that built `parsed` in settleFantasyDay, but the scoring
+// step still read it — every day WITH a lineup threw ReferenceError and
+// nothing settled, while zero-lineup days settled fine and hid it. These
+// tests run a real lineup through settleFantasyDay end to end (the gap the
+// overhaul tests left: finalScoreFor units + zero-lineup days only).
+
+async function makeFantasySql() {
+  const db = new PGlite();
+  await db.exec(`
+    create table users (id uuid primary key);
+    create table fantasy_lineups (
+      id uuid primary key,
+      user_id uuid not null references users(id) on delete cascade,
+      play_date text not null,
+      slots jsonb not null,
+      picks jsonb not null default '[]'::jsonb,
+      price_total integer not null check (price_total between 0 and 100),
+      value_sum numeric(8,2) not null,
+      connection_bonus integer not null default 0 check (connection_bonus between 0 and 16),
+      pairs jsonb not null default '[]'::jsonb,
+      provisional_score numeric(8,2) not null,
+      final_score numeric(8,2),
+      won boolean,
+      shares jsonb not null default '{}'::jsonb,
+      submitted_at timestamptz not null default now(),
+      settled_at timestamptz,
+      unique (user_id, play_date)
+    );
+    create table fantasy_days (
+      play_date text primary key,
+      lineups integer not null default 0,
+      settled_at timestamptz,
+      settled_by text,
+      shares jsonb not null default '{}'::jsonb,
+      winner_user_id uuid references users(id) on delete set null,
+      winner_score numeric(8,2),
+      created_at timestamptz not null default now()
+    );
+  `);
+  const sql = async (strings, ...values) => {
+    const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ''), '');
+    return (await db.query(text, values)).rows;
+  };
+  sql.db = db;
+  return sql;
+}
+
+function slotsByName(names) {
+  const byName = (n) => {
+    const p = POOL.find((x) => x.name === n);
+    assert.ok(p, `pool has ${n}`);
+    return p.member_id;
+  };
+  return { V: byName(names[0]), G: byName(names[1]), B: byName(names[2]), D: byName(names[3]), W: byName(names[4]) };
+}
+
+// Queen-heavy: value 57.77 + capped +16 connection bonus = 73.77, $90 — a win.
+// Cheapest five: 33.80 + 4 = 37.80, $50 — a loss.
+const WINNING_SLOTS = () => slotsByName(
+  ['Freddie Mercury', 'Brian May', 'John Deacon', 'Roger Taylor (Queen)', 'Lindsey Buckingham'],
+);
+
+// Insert a lineup exactly as fantasy_play stores it: slots {V..W: member_id},
+// picks [{slot, member_id, name, V, price}], provisional from scoreLineup.
+async function insertLineup(sql, { id, userId, date, slots, submittedAt }) {
+  const check = validateSlots(slots);
+  assert.equal(check.ok, true, check.error);
+  const scored = scoreLineup(check.picks);
+  const picksJson = check.picks.map(({ slot, player }) => ({
+    slot, member_id: player.member_id, name: player.name, V: player.V, price: player.price,
+  }));
+  await sql`insert into users (id) values (${userId}) on conflict (id) do nothing`;
+  await sql`
+    insert into fantasy_lineups
+      (id, user_id, play_date, slots, picks, price_total, value_sum,
+       connection_bonus, pairs, provisional_score, submitted_at)
+    values (${id}, ${userId}, ${date},
+            ${JSON.stringify(slots)}::jsonb, ${JSON.stringify(picksJson)}::jsonb,
+            ${check.capTotal}, ${scored.valueSum}, ${scored.connectionBonus},
+            ${JSON.stringify(scored.pairs)}::jsonb, ${scored.provisional},
+            ${submittedAt})
+  `;
+  return scored;
+}
+
+test('settleFantasyDay settles a day WITH lineups: final, won, settled_at, winner', async () => {
+  const sql = await makeFantasySql();
+  try {
+    const winnerId = '11111111-1111-4111-8111-111111111111';
+    const loserId = '22222222-2222-4222-8222-222222222222';
+    const winLineupId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const loseLineupId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    await insertLineup(sql, {
+      id: winLineupId, userId: winnerId, date: '2026-12-24',
+      slots: WINNING_SLOTS(), submittedAt: '2026-12-24T18:00:00Z',
+    });
+    await insertLineup(sql, {
+      id: loseLineupId, userId: loserId, date: '2026-12-24',
+      slots: sampleLineup(), submittedAt: '2026-12-24T19:00:00Z',
+    });
+
+    const summary = await settleFantasyDay(sql, '2026-12-24', { today: '2026-12-25' });
+    assert.equal(summary.date, '2026-12-24');
+    assert.equal(summary.lineups, 2);
+    assert.equal(summary.wins, 1);
+    assert.equal(summary.winner.userId, winnerId);
+    assert.equal(summary.winner.score, 73.77);
+
+    const rows = await sql`select * from fantasy_lineups order by submitted_at asc`;
+    assert.equal(Number(rows[0].final_score), 73.77);
+    assert.equal(rows[0].won, true);
+    assert.ok(rows[0].settled_at, 'winner settled_at written');
+    assert.deepEqual(rows[0].shares, {});
+    assert.equal(Number(rows[1].final_score), 37.8);
+    assert.equal(rows[1].won, false);
+    assert.ok(rows[1].settled_at, 'loser settled_at written');
+
+    const days = await sql`select * from fantasy_days where play_date = ${'2026-12-24'}`;
+    assert.equal(days.length, 1);
+    assert.equal(days[0].lineups, 2);
+    assert.equal(days[0].winner_user_id, winnerId);
+    assert.equal(Number(days[0].winner_score), 73.77);
+    assert.ok(days[0].settled_at);
+
+    // Idempotent: a re-run recomputes the same finals, never double-counts.
+    await settleFantasyDay(sql, '2026-12-24', { today: '2026-12-25' });
+    const again = await sql`select final_score, won from fantasy_lineups order by submitted_at asc`;
+    assert.deepEqual(again.map((r) => [Number(r.final_score), r.won]), [[73.77, true], [37.8, false]]);
+  } finally {
+    await sql.db.close();
+  }
+});
+
+test('settleFantasyDay refuses a pick outside the frozen pool, naming the lineup', async () => {
+  const sql = await makeFantasySql();
+  try {
+    const userId = '33333333-3333-4333-8333-333333333333';
+    const lineupId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const bogusId = '99999999-9999-4999-8999-999999999999';
+    const slots = WINNING_SLOTS();
+    await insertLineup(sql, {
+      id: lineupId, userId, date: '2026-12-24', slots,
+      submittedAt: '2026-12-24T18:00:00Z',
+    });
+    // Corrupt one stored pick to a member_id the pool has never heard of.
+    const rows = await sql`select picks from fantasy_lineups where id = ${lineupId}`;
+    const picks = rows[0].picks;
+    picks[0] = { ...picks[0], member_id: bogusId };
+    await sql`update fantasy_lineups set picks = ${JSON.stringify(picks)}::jsonb where id = ${lineupId}`;
+
+    await assert.rejects(
+      settleFantasyDay(sql, '2026-12-24', { today: '2026-12-25' }),
+      new RegExp(`lineup ${lineupId}.*not in the frozen pool: ${bogusId}`),
+    );
+    // Nothing was written: never a silent 0, the day stays pending.
+    const after = await sql`select final_score, won, settled_at from fantasy_lineups where id = ${lineupId}`;
+    assert.equal(after[0].final_score, null);
+    assert.equal(after[0].won, null);
+    assert.equal(after[0].settled_at, null);
+    const days = await sql`select * from fantasy_days`;
+    assert.equal(days.length, 0);
+  } finally {
+    await sql.db.close();
+  }
+});
+
+test('catch-up settles an older unsettled day and yesterday, oldest first, never today', async () => {
+  const sql = await makeFantasySql();
+  try {
+    // Scott's case, generalized: a Dec 24 band still pending on the
+    // Dec 25 run, plus an even older missed day. Today's band must
+    // stay pending — the day is not over.
+    await insertLineup(sql, {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      userId: '44444444-4444-4444-8444-444444444444',
+      date: '2026-12-20', slots: sampleLineup(), submittedAt: '2026-12-20T18:00:00Z',
+    });
+    await insertLineup(sql, {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      userId: '55555555-5555-4555-8555-555555555555',
+      date: '2026-12-24', slots: WINNING_SLOTS(), submittedAt: '2026-12-24T18:00:00Z',
+    });
+    await insertLineup(sql, {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      userId: '66666666-6666-4666-8666-666666666666',
+      date: '2026-12-25', slots: sampleLineup(), submittedAt: '2026-12-25T18:00:00Z',
+    });
+
+    const summary = await settleFantasyCatchUp(sql, { today: '2026-12-25' });
+    assert.deepEqual(summary.failures, []);
+    assert.deepEqual(summary.settled.map((s) => s.date), ['2026-12-20', '2026-12-24']);
+
+    const rows = await sql`
+      select play_date, final_score, won, settled_at from fantasy_lineups order by play_date asc
+    `;
+    assert.equal(Number(rows[0].final_score), 37.8);
+    assert.equal(rows[0].won, false);
+    assert.ok(rows[0].settled_at, 'older missed day settled');
+    assert.equal(Number(rows[1].final_score), 73.77);
+    assert.equal(rows[1].won, true);
+    assert.ok(rows[1].settled_at, "yesterday's pending band settled");
+    assert.equal(rows[2].final_score, null, 'today never settles early');
+    assert.equal(rows[2].settled_at, null);
+
+    const days = await sql`select play_date, winner_score from fantasy_days order by play_date asc`;
+    assert.deepEqual(days.map((d) => d.play_date), ['2026-12-20', '2026-12-24']);
+    assert.equal(Number(days[1].winner_score), 73.77);
+  } finally {
+    await sql.db.close();
+  }
+});
+
+test('catch-up reports a bad day but still settles the rest, incl. a zero-lineup yesterday', async () => {
+  const sql = await makeFantasySql();
+  try {
+    const badLineupId = '12121212-1212-4121-8121-121212121212';
+    await insertLineup(sql, {
+      id: badLineupId,
+      userId: '77777777-7777-4777-8777-777777777777',
+      date: '2026-12-20', slots: WINNING_SLOTS(), submittedAt: '2026-12-20T18:00:00Z',
+    });
+    const rows = await sql`select picks from fantasy_lineups where id = ${badLineupId}`;
+    const picks = rows[0].picks;
+    picks[2] = { ...picks[2], member_id: '99999999-9999-4999-8999-999999999999' };
+    await sql`update fantasy_lineups set picks = ${JSON.stringify(picks)}::jsonb where id = ${badLineupId}`;
+
+    // Yesterday (2026-12-24) has zero lineups: it must still get its
+    // fantasy_days audit row, and the bad older day must not block it.
+    const summary = await settleFantasyCatchUp(sql, { today: '2026-12-25' });
+    assert.deepEqual(summary.settled.map((s) => s.date), ['2026-12-24']);
+    assert.equal(summary.settled[0].lineups, 0);
+    assert.equal(summary.failures.length, 1);
+    assert.equal(summary.failures[0].date, '2026-12-20');
+    assert.match(summary.failures[0].error, new RegExp(`lineup ${badLineupId}`));
+
+    const days = await sql`select play_date, lineups, winner_user_id from fantasy_days`;
+    assert.equal(days.length, 1);
+    assert.equal(days[0].play_date, '2026-12-24');
+    assert.equal(days[0].lineups, 0);
+    assert.equal(days[0].winner_user_id, null);
+    const bad = await sql`select settled_at from fantasy_lineups where id = ${badLineupId}`;
+    assert.equal(bad[0].settled_at, null, 'bad day stays pending for a human, not silently scored');
+  } finally {
+    await sql.db.close();
+  }
 });
