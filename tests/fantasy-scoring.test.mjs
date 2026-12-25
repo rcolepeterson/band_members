@@ -9,7 +9,8 @@ import {
   GOLD_LINE, SALARY_CAP,
   connectionPairs, connectionBonus, provisionalScore, finalScore,
   isWin, capTotal, movePick, removePick, canFillSlot, validateDraft,
-  canSubmit, sortLeaderboard, normalizeLeaderboard, playsLine, displayBands, tierFor,
+  canSubmit, sortLeaderboard, normalizeLeaderboard, playsLine, displayBands, leadBand,
+  miniBandLine, tierFor,
   winsToNextTier, SLOTS, initials, sortPool, sinkTaken,
 } from '../fantasy/fantasy-game.mjs';
 
@@ -256,6 +257,56 @@ test('displayBands does not duplicate an own band already in the top 3', () => {
 test('displayBands appends an own band for exactly one player in the pool', () => {
   const appended = pool.filter((p) => displayBands(p).length > (p.top3 || []).length).map((p) => p.name);
   assert.deepEqual(appended, ['Jason Newsted']);
+});
+
+// Aaron, 2026-12-25: Cornell's mini card read "Alice Mudgarden"
+// (all_bands is alphabetical) while the opened card leads with
+// Soundgarden. "SG should be the main band on the small card. MG
+// was a one off." The mini face leads with the big card's band.
+test('mini lead band is the main band, not the alphabetical first', () => {
+  assert.equal(miniBandLine(pick('Chris Cornell')), 'Soundgarden +3');
+  assert.equal(miniBandLine(pick('Layne Staley')), 'Alice in Chains +6');
+  assert.equal(miniBandLine(pick('Kurt Cobain')), 'Nirvana +6');
+  assert.equal(miniBandLine(pick('Robert Plant')), 'Led Zeppelin +11');
+});
+
+test('mini lead band matches the opened card lead for every player', () => {
+  for (const p of pool) {
+    const bigLead = displayBands(p)[0].replace(/ \([^)]*\)$/, '');
+    assert.equal(leadBand(p), bigLead, `${p.name}: mini lead must match big-card lead`);
+    assert.ok(miniBandLine(p).startsWith(bigLead), `${p.name}: mini line starts with ${bigLead}`);
+  }
+  // The alphabetical-first bug misled most of the pool; pin the
+  // scale so a data reorder can't quietly bring it back.
+  const changed = pool.filter((p) => leadBand(p) !== (p.all_bands || [])[0]);
+  assert.equal(changed.length, 74);
+});
+
+// Aaron's rulings, 2026-12-25: "Flea - RHCP, Mike - PJ, Sammy -
+// VH." Their top3 order in pool.json puts the ruled band first, so
+// the mini card and the opened card lead with the same band. It is
+// display order only: V, price, and all_bands (the connection
+// bonus input) are pinned unchanged.
+test("Aaron's lead-band rulings: Flea RHCP, McCready Pearl Jam, Hagar Van Halen", () => {
+  const rulings = [
+    ['Flea', 'Red Hot Chili Peppers +5', 'Red Hot Chili Peppers (Member)', 21.38, 35],
+    ['Mike McCready', 'Pearl Jam +8', 'Pearl Jam (Founder)', 36.16, 50],
+    ['Sammy Hagar', 'Van Halen +5', 'Van Halen (Member)', 17.38, 30],
+  ];
+  for (const [name, mini, big, v, price] of rulings) {
+    const p = pick(name);
+    assert.equal(miniBandLine(p), mini, `${name} mini card`);
+    assert.equal(displayBands(p)[0], big, `${name} opened card`);
+    assert.equal(p.V, v, `${name} value unchanged`);
+    assert.equal(p.price0, price, `${name} price unchanged`);
+  }
+});
+
+test('renderPool uses miniBandLine, never all_bands[0]', () => {
+  const game = readFileSync(new URL('../fantasy/fantasy-game.mjs', import.meta.url), 'utf8');
+  const poolBody = game.slice(game.indexOf('function renderPool()'), game.indexOf('function connectionNote'));
+  assert.ok(poolBody.includes('band.textContent = miniBandLine(p)'), 'mini face shows the main band');
+  assert.ok(!poolBody.includes('bands[0]'), 'alphabetical first band is gone from the mini face');
 });
 
 // --- tiers ------------------------------------------------------------------
