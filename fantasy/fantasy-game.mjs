@@ -188,6 +188,33 @@ export function displayBands(player) {
   return lines;
 }
 
+// The player's main band: the band the opened big card leads with
+// (displayBands()[0], i.e. top3[0] — top3 is ordered by band value
+// and founder/member weight). all_bands is alphabetical, so its
+// first entry is often a one-off side project: Chris Cornell's mini
+// card read "Alice Mudgarden" while his big card leads with
+// Soundgarden (Aaron, 2026-12-25: "SG should be the main band on
+// the small card. MG was a one off."). The mini face must lead with
+// this band, never all_bands[0]. Three top3 orders in pool.json are
+// Aaron's explicit rulings, not formula order (2026-12-25): Flea
+// leads Red Hot Chili Peppers, Mike McCready Pearl Jam, Sammy Hagar
+// Van Halen — display order only, no value or price moves with it.
+export function leadBand(player) {
+  const top = (player.top3 || [])[0];
+  if (top && top[1]) return top[1];
+  return (player.all_bands || [])[0] || null;
+}
+
+// Mini-card band line: main band + "+N" for the remaining bands in
+// all_bands. Falls back to the plays line when a player has no
+// bands at all (none in the v1 pool).
+export function miniBandLine(player) {
+  const lead = leadBand(player);
+  if (!lead) return playsLine(player);
+  const total = (player.all_bands || []).length;
+  return total > 1 ? `${lead} +${total - 1}` : lead;
+}
+
 export function tierFor(wins) {
   if (wins >= WINS_PLATINUM) return 'Platinum';
   if (wins >= WINS_GOLD) return 'Gold';
@@ -580,14 +607,13 @@ async function initFantasyPage() {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = `fantasy-card-player${inBand ? ' is-picked' : ''}${taken ? ' is-taken' : ''}${!afford && !inBand && !taken ? ' is-unaffordable' : ''}`;
-      card.setAttribute('aria-label', `${p.name}, ${(p.all_bands || []).slice(0, 2).join(', ')}, $${p.price0}, ${p.V} points${taken ? '. Already picked, unavailable.' : inBand ? '. In your band.' : '. Tap to open.'}`);
+      card.setAttribute('aria-label', `${p.name}, ${miniBandLine(p)}, $${p.price0}, ${p.V} points${taken ? '. Already picked, unavailable.' : inBand ? '. In your band.' : '. Tap to open.'}`);
       const name = document.createElement('span');
       name.className = 'fantasy-card-name';
       name.textContent = p.name;
       const band = document.createElement('span');
       band.className = 'fantasy-card-band';
-      const bands = p.all_bands || [];
-      band.textContent = bands.length ? bands[0] + (bands.length > 1 ? ` +${bands.length - 1}` : '') : playsLine(p);
+      band.textContent = miniBandLine(p);
       card.append(name, band);
       const tagText = inBand ? 'In your band' : taken ? 'Picked' : !afford ? 'Over cap' : '';
       if (tagText) {

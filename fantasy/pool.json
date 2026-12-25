@@ -280,13 +280,13 @@
   "top3": [
    [
     6.0,
-    "Montrose",
+    "Van Halen",
     "Member",
     2
    ],
    [
     6.0,
-    "Van Halen",
+    "Montrose",
     "Member",
     2
    ],
@@ -1189,13 +1189,13 @@
   "top3": [
    [
     10.0,
-    "Mad Season",
+    "Pearl Jam",
     "Founder",
     1
    ],
    [
     10.0,
-    "Pearl Jam",
+    "Mad Season",
     "Founder",
     1
    ],
@@ -1564,16 +1564,16 @@
   "price0": 35,
   "top3": [
    [
-    10.0,
-    "Jane's Addiction",
-    "Founder",
-    1
-   ],
-   [
     6.0,
     "Red Hot Chili Peppers",
     "Member",
     2
+   ],
+   [
+    10.0,
+    "Jane's Addiction",
+    "Founder",
+    1
    ],
    [
     1.2,
