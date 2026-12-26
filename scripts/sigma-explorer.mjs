@@ -5926,7 +5926,7 @@ export function initSigmaExplorer({
   // initialHopsForAnchor; starting at the default 2 hops made /?anchor=<band>
   // draw a big view and then snap to the small one (Cole, 2026-10-11).
   state.maxHops = initialHopsForAnchor(resolved.anchorId);
-  state.openingCardPending = false; // landing: constellation visible, no card auto-open (Aaron, 2026-12-21); tap/search/travel open cards
+  state.openingCardPending = true; // landing: opening band card auto-opens with the constellation (Aaron, 2026-12-26; reverses 2026-12-21 suppression)
   if (skipFirstPaint) {
     // Governor boot: do NOT paint a local view. The caller (bootFromPage)
     // applies the server view via setGovernorView immediately after init,
@@ -5940,7 +5940,7 @@ export function initSigmaExplorer({
       maxNodes: NEIGHBORHOOD_BUDGET.LANDING_MAX_NODES,
       animate: false,
     });
-    // No card on landing (Aaron, 2026-12-21).
+    // renderNeighborhood consumes openingCardPending and opens the card.
   }
   // The one and only write: canonicalise the link this visit arrived on. From
   // here the address bar stays put, so a refresh returns to this view.
