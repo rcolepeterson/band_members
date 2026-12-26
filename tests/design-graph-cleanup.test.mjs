@@ -61,6 +61,15 @@ test('node card: no box border, 24px groups, background shifts, 7% row lines', (
   }
   assert.doesNotMatch(rule(INDEX, '.node-card__chip-years {'), /border-left/,
     'no vertical divider inside a tenure chip');
+  // Member pill collisions (Aaron, 2026-12-26): name one line, long
+  // tenure wraps inside the pill / own line, pill never wider than card.
+  assert.match(rule(INDEX, '.node-card__chip {'), /max-width: 100%;/);
+  assert.match(rule(INDEX, '.node-card__chip--with-tenure {'), /flex-wrap: wrap;/);
+  assert.match(rule(INDEX, '.node-card__chip-name {'), /white-space: nowrap;/);
+  const years = rule(INDEX, '.node-card__chip-years {');
+  assert.match(years, /white-space: normal;/);
+  assert.match(years, /min-width: 0;/);
+  assert.doesNotMatch(years, /white-space: nowrap;/);
   // Borders mean state: focus outlines survive the cleanup.
   for (const sel of ['.node-card__chip:focus-visible', '.social-badge:focus-visible',
                      '.node-card__follow:focus-visible']) {
