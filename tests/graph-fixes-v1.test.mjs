@@ -259,3 +259,32 @@ test('label placement is shared by draw, hover, blocker and hit test', () => {
   const offsetUses = explorer.match(/labelOffsetY: labelOffsetYFor\(/g) || [];
   assert.ok(offsetUses.length >= 4, `draw/hover/blocker/hit share the placement, got ${offsetUses.length}`);
 });
+
+test('chooseLabelPlacement: overlap outweighs thread (SYL 3deg cull)', () => {
+  // Placed label covers the preferred spot; a thread crosses the other
+  // side. Old thread-heaviest score kept the overlapped spot and the
+  // blocker culled the name. Now it flips across the thread instead.
+  const placed = [{ left: 511, right: 600, top: 190, bottom: 210 }];
+  const placement = chooseLabelPlacement({
+    x: 500, y: 200, nodeSize: 8, label: 'Gene Hoglan', hubX: 300,
+    labelSize: 12, measureText,
+    segments: [{ x1: 500, y1: 200, x2: 100, y2: 200 }],
+    placedBoxes: placed,
+  });
+  const overlap = Math.max(0, Math.min(placement.box.right, 600) - Math.max(placement.box.left, 511))
+    * Math.max(0, Math.min(placement.box.bottom, 210) - Math.max(placement.box.top, 190));
+  assert.equal(overlap, 0, 'label does not sit on the placed label');
+});
+
+test('chooseLabelPlacement: two-line dodge escapes a packed fan', () => {
+  // Placed labels block node height and one line both ways; two lines
+  // up/down is clear and must be reachable.
+  const placed = [
+    { left: 400, right: 700, top: 180, bottom: 220 },
+  ];
+  const placement = chooseLabelPlacement({
+    x: 500, y: 200, nodeSize: 8, label: 'Fear Factory', hubX: 300,
+    labelSize: 12, measureText, segments: [], placedBoxes: placed,
+  });
+  assert.ok(Math.abs(placement.offsetY) >= 34, `dodged two lines, got ${placement.offsetY}`);
+});
