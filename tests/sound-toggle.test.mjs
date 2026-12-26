@@ -11,11 +11,15 @@ test('sound loads OFF by default, only explicit saved on counts', () => {
   assert.match(sigma, /data-profile-sound role="menuitem" aria-pressed="false"/);
   assert.match(floater, /data-sdr-profile-sound aria-pressed="false"/);
 });
-test('seamless ambient: continuous oscillators, no loop file, fade in/out', () => {
-  assert.match(engine, /createOscillator/);
-  assert.match(engine, /exponentialRampToValueAtTime\(0\.04, t \+ 2\.5\)/);
+test('ambient is the Spallation intro loop, not the synth pad (Aaron 2026-12-25)', () => {
+  assert.match(engine, /spallation-intro\.mp3/);
+  assert.match(engine, /LOOP_START = 0\.5, LOOP_END = 22\.4, LOOP_FADE = 0\.35/);
+  assert.match(engine, /createBufferSource/);
+  assert.doesNotMatch(engine, /110\.0|164\.81|createBiquadFilter/);
+  assert.match(engine, /exponentialRampToValueAtTime\(LEVEL, t \+ 2\.5\)/);
   assert.doesNotMatch(engine, /\.loop\s*=|new Audio\(/);
   assert.match(engine, /already running/);
+  assert.match(engine, /visibilitychange/);
 });
 test('no toast/status popup; On gold, Off plain, both surfaces', () => {
   assert.doesNotMatch(sigma, /Sound on\.|Sound off\./);
