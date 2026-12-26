@@ -3621,6 +3621,7 @@ export function initSigmaExplorer({
           preferredSide: preferredLabelSideFor(candidate.id),
           segments,
           placedBoxes,
+          nodes: candidates.map(c => ({ x: c.point.x, y: c.point.y, r: c.size })),
           viewport: { width: originBox.width, height: originBox.height },
         });
         placements.set(candidate.id, { side: placement.side, offsetY: placement.offsetY });

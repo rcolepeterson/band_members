@@ -2683,10 +2683,16 @@ export function segmentIntersectsBox(segment, box, pad = 2) {
  * "band names are on the left and a thread goes right through them").
  *
  * Candidates, in preference order: preferred side at node height, other
- * side at node height, then preferred/other side dodged one line up/down.
- * Each candidate is scored by how many thread segments pass through its
- * box (the fault being fixed, weighted heaviest), overlap with already
- * placed label boxes, and its preference rank. Lowest score wins; ties
+ * side at node height, then preferred/other side dodged one, then two
+ * lines up/down (Strapping Young Lad 3deg, Aaron 2026-12-26: 80 nodes,
+ * 16 labels culled -- one line of dodge was not enough room in the fan).
+ * Each candidate is scored by overlap with already placed label boxes
+ * and other nodes' discs (weighted heaviest: an overlapped label is
+ * culled by the blocker and the name is GONE, while a thread through
+ * text is merely ugly), then thread segments through its box, then its
+ * preference rank. The old thread-heaviest score chose thread-free
+ * spots on top of placed labels and let the blocker delete the name.
+ * Lowest score wins; ties
  * keep the earlier (more outward, less dodged) candidate, so a label with
  * no thread through it never moves from today's outward spot. Label-only:
  * no node moves, so the 1-2 degree layout lock is untouched.
@@ -2697,7 +2703,7 @@ export function segmentIntersectsBox(segment, box, pad = 2) {
  */
 export function chooseLabelPlacement({
   x, y, nodeSize, label, hubX, labelSize, measureText, preferredSide,
-  segments = [], placedBoxes = [], viewport = null,
+  segments = [], placedBoxes = [], viewport = null, nodes = [],
 } = {}) {
   const preferred = preferredSide === 'left' || preferredSide === 'right'
     ? preferredSide
@@ -2711,6 +2717,10 @@ export function chooseLabelPlacement({
     { side: preferred, offsetY: dodge },
     { side: other, offsetY: -dodge },
     { side: other, offsetY: dodge },
+    { side: preferred, offsetY: -2 * dodge },
+    { side: preferred, offsetY: 2 * dodge },
+    { side: other, offsetY: -2 * dodge },
+    { side: other, offsetY: 2 * dodge },
   ];
   const overlapArea = (a, b) => {
     const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
@@ -2729,6 +2739,16 @@ export function chooseLabelPlacement({
     }
     let overlap = 0;
     for (const placed of placedBoxes) overlap += overlapArea(box, placed);
+    // Other nodes' discs under the text (the label's own node sits at
+    // x,y and is excluded by position): a name printed across a node
+    // reads as that node's name.
+    let nodeHits = 0;
+    for (const node of nodes) {
+      if (Math.abs(node.x - x) < 0.01 && Math.abs(node.y - y) < 0.01) continue;
+      const cx = Math.max(box.left, Math.min(node.x, box.right));
+      const cy = Math.max(box.top, Math.min(node.y, box.bottom));
+      if (Math.hypot(node.x - cx, node.y - cy) < (node.r || 0)) nodeHits += 1;
+    }
     // Off-screen text is the worst outcome (Aaron, 2026-12-23: Tarja
     // Turunen / Matthias Landes clipped at the left edge). A label that
     // would run past the viewport flips inside even across a thread;
@@ -2738,9 +2758,9 @@ export function chooseLabelPlacement({
       overflow = Math.max(0, -box.left) + Math.max(0, box.right - viewport.width)
         + Math.max(0, -box.top) + Math.max(0, box.bottom - viewport.height);
     }
-    const score = overflow * 1000000 + threadHits * 100000 + overlap + rank;
+    const score = overflow * 10000000 + overlap * 100 + nodeHits * 500 + threadHits * 10 + rank;
     if (!best || score < best.score) {
-      best = { ...candidate, box, threadHits, overflow, score };
+      best = { ...candidate, box, threadHits, nodeHits, overflow, score };
     }
   });
   const { score, ...placement } = best;
