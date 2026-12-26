@@ -1,16 +1,30 @@
-// Six Degrees ambient sound (Aaron, 2026-12-22): page loads OFF by
-// default; user turns it on from Profile. Seamless by construction —
-// continuous WebAudio oscillators, no audio file, no loop point, no
-// stop/refresh seam. Quiet premium pad: low root + fifth + soft ninth
-// through a slowly breathing lowpass. Starts only on a user gesture
-// (toggle tap, or first tap when a saved "on" preference exists —
-// browsers block audio before any gesture). No toast: the On state
-// itself goes gold, Off stays plain.
+// Six Degrees ambient sound (Aaron, 2026-12-25): the intro to
+// "Spallation" by Black Box Recovery Unit (Aaron's band) loops quietly
+// under the graph and games, replacing the synth pad — Aaron heard the
+// pad as "a fog horn in the distance" and asked for the Spallation
+// intro he'd expected. Same loop the splash hub already runs
+// (0.5s–22.4s, 0.35s crossfade back into the near-silent swell), at
+// background level instead of splash level. Page loads OFF by
+// default; user turns it on from Profile. Starts only on a user
+// gesture (toggle tap, or first tap when a saved "on" preference
+// exists — browsers block audio before any gesture). No toast: the
+// On state itself goes gold, Off stays plain. Band-card music links
+// are external and untouched; the loop pauses while the tab is
+// hidden so it never doubles up behind another tab's music.
 const KEY = 'sdr-sound';
+const LOOP_SRC = '/cards/audio/spallation-intro.mp3';
+const LOOP_START = 0.5, LOOP_END = 22.4, LOOP_FADE = 0.35;
+const LOOP_LEN = LOOP_END - LOOP_START;
+const LEVEL = 0.14; // background: splash runs this loop at 0.3
 let ctx = null;
 let master = null;
-let nodes = [];
+let buffer = null;
+let loading = null;
+let sources = [];
+let loopTimer = null;
+let generation = 0; // bumped on stop; stale schedules/fetch check it
 let armed = false;
+let visibilityWired = false;
 
 export function soundOn() {
   try { return localStorage.getItem(KEY) === 'on'; } catch (_) { return false; }
@@ -26,57 +40,78 @@ function ensureCtx() {
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
+function loadBuffer(ac) {
+  if (buffer) return Promise.resolve(buffer);
+  if (!loading) {
+    loading = fetch(LOOP_SRC)
+      .then((r) => { if (!r.ok) throw new Error('loop fetch ' + r.status); return r.arrayBuffer(); })
+      .then((buf) => ac.decodeAudioData(buf))
+      .then((decoded) => { buffer = decoded; return decoded; })
+      .catch((err) => { loading = null; throw err; });
+  }
+  return loading;
+}
+function scheduleLoop(ac, at, gen) {
+  if (gen !== generation || !master || !buffer) return;
+  const src = ac.createBufferSource();
+  src.buffer = buffer;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(1, at + LOOP_FADE);
+  g.gain.setValueAtTime(1, at + LOOP_LEN - LOOP_FADE);
+  g.gain.linearRampToValueAtTime(0, at + LOOP_LEN);
+  src.connect(g); g.connect(master);
+  src.start(at, LOOP_START, LOOP_LEN);
+  sources.push(src);
+  src.onended = () => { sources = sources.filter((s) => s !== src); };
+  const nextAt = at + LOOP_LEN - LOOP_FADE;
+  loopTimer = setTimeout(() => scheduleLoop(ac, nextAt, gen),
+    Math.max(0, (nextAt - ac.currentTime) * 1000 - 60));
+}
 export function startAmbient() {
   if (master) return true; // already running — never restart, no seam
   const ac = ensureCtx();
   if (!ac) return false;
+  const gen = generation;
   const t = ac.currentTime;
   master = ac.createGain();
   master.gain.setValueAtTime(0.0001, t);
-  master.gain.exponentialRampToValueAtTime(0.04, t + 2.5); // slow fade-in
-  const filter = ac.createBiquadFilter();
-  filter.type = 'lowpass'; filter.frequency.value = 520; filter.Q.value = 0.4;
-  filter.connect(master); master.connect(ac.destination);
-  // A2 root, E3 fifth, B3 ninth, A3 octave shimmer — open, unresolved,
-  // constellation-quiet. Slight detune pairs keep it alive, not static.
-  const voices = [
-    [110.0, 'sine', 0.50], [110.0, 'sine', 0.30, 4],
-    [164.81, 'sine', 0.32], [164.81, 'triangle', 0.10, -5],
-    [220.0, 'sine', 0.16], [246.94, 'sine', 0.12],
-    [329.63, 'sine', 0.05],
-  ];
-  nodes = [master, filter];
-  for (const [freq, type, level, detune = 0] of voices) {
-    const osc = ac.createOscillator();
-    osc.type = type; osc.frequency.value = freq; osc.detune.value = detune;
-    const g = ac.createGain(); g.gain.value = level;
-    osc.connect(g); g.connect(filter); osc.start(t);
-    nodes.push(osc, g);
-  }
-  // Breathing: filter + master LFOs at incommensurate rates so the
-  // swell never repeats on a perceptible cycle.
-  for (const [rate, depth, param, base] of [
-    [0.05, 140, filter.frequency, 520],
-    [0.037, 0.008, master.gain, 0.04],
-  ]) {
-    const lfo = ac.createOscillator(); lfo.frequency.value = rate;
-    const lg = ac.createGain(); lg.gain.value = depth;
-    lfo.connect(lg); lg.connect(param); lfo.start(t);
-    nodes.push(lfo, lg);
-  }
+  master.gain.exponentialRampToValueAtTime(LEVEL, t + 2.5); // slow fade-in
+  master.connect(ac.destination);
+  wireVisibility();
+  loadBuffer(ac).then(() => {
+    if (gen !== generation || !master) return; // toggled off mid-load
+    scheduleLoop(ac, ac.currentTime + 0.05, gen);
+  }).catch(() => { if (gen === generation) stopAmbient(); });
   return true;
 }
 export function stopAmbient() {
-  if (!ctx || !master) { master = null; nodes = []; return; }
+  generation++;
+  if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
+  if (!ctx || !master) { master = null; sources = []; return; }
   const t = ctx.currentTime;
-  const dying = nodes; const m = master;
-  master = null; nodes = [];
+  const dying = sources; const m = master;
+  master = null; sources = [];
   try {
     m.gain.cancelScheduledValues(t);
     m.gain.setValueAtTime(Math.max(m.gain.value, 0.0001), t);
     m.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
   } catch (_) {}
-  setTimeout(() => { for (const n of dying) { try { n.stop && n.stop(); } catch (_) {} try { n.disconnect(); } catch (_) {} } }, 1000);
+  setTimeout(() => {
+    for (const s of dying) { try { s.stop(); } catch (_) {} try { s.disconnect(); } catch (_) {} }
+    try { m.disconnect(); } catch (_) {}
+  }, 1000);
+}
+// Hidden tab: suspend so the loop never plays behind a band-card
+// link's music in another tab; visible again + still On: resume.
+function wireVisibility() {
+  if (visibilityWired) return;
+  visibilityWired = true;
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx || !master) return;
+    if (document.hidden) ctx.suspend();
+    else if (soundOn()) ctx.resume();
+  });
 }
 export function playTone(freq, at = 0, dur = 0.12, peak = 0.025) {
   if (!soundOn()) return;
