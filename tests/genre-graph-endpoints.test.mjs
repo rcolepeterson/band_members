@@ -447,7 +447,7 @@ test('FOLD_INS resolves long-tail genres through chains, rock and roll to rock',
   const m = page.match(/var FOLD_INS = (\{[^;]*\});/);
   assert.ok(m, 'FOLD_INS literal present');
   const fold = JSON.parse(m[1]);
-  assert.equal(Object.keys(fold).length, 295);
+  assert.equal(Object.keys(fold).length, 293);
   const dataMatch = page.match(/var DATA = (\{.*?\});\n/);
   assert.ok(dataMatch, 'DATA literal present');
   const tax = new Set(JSON.parse(dataMatch[1]).genres.map((g) => g[0]));
@@ -466,6 +466,8 @@ test('FOLD_INS resolves long-tail genres through chains, rock and roll to rock',
     return cur && tax.has(cur) ? cur : null;
   };
   assert.equal(resolve('grunge'), 'grunge');
+  assert.equal(tax.size, 176);
+  for (const g of ['old time', 'gospel', 'cajun', 'kwaito', 'trip hop', 'blackgaze']) assert.equal(resolve(g), g);
   assert.equal(resolve('rock and roll'), 'rock');
   assert.equal(resolve('horror punk post hardcore'), 'punk rock');
   assert.equal(resolve('totally made up genre'), null);
