@@ -67,7 +67,7 @@ function jsonResponse(status, body) {
 
 async function findBand(sql, id) {
   const byId = await sql`
-    select id, name, city, state, country, genre, years_active, label, albums, bio, created_at, added_by
+    select id, name, city, state, country, genre, years_active, label, albums, bio, to_jsonb(bands) ->> 'bio_source' as bio_source, to_jsonb(bands) ->> 'bio_source_url' as bio_source_url, to_jsonb(bands) ->> 'bio_license' as bio_license, to_jsonb(bands) ->> 'bio_attributed_at' as bio_attributed_at, created_at, added_by
     from bands
     where id = ${id}
     limit 1
@@ -75,7 +75,7 @@ async function findBand(sql, id) {
   if (byId && byId.length) return byId[0];
   // Plain-name fallback, deterministic on collision (see header note).
   const byName = await sql`
-    select id, name, city, state, country, genre, years_active, label, albums, bio, created_at, added_by
+    select id, name, city, state, country, genre, years_active, label, albums, bio, to_jsonb(bands) ->> 'bio_source' as bio_source, to_jsonb(bands) ->> 'bio_source_url' as bio_source_url, to_jsonb(bands) ->> 'bio_license' as bio_license, to_jsonb(bands) ->> 'bio_attributed_at' as bio_attributed_at, created_at, added_by
     from bands
     where name = ${id}
     order by id asc
@@ -87,6 +87,10 @@ async function findBand(sql, id) {
 async function findMember(sql, id) {
   const byId = await sql`
     select id, name, city, state, country, instrument1, instrument2, years_active, bio,
+           to_jsonb(band_members) ->> 'bio_source' as bio_source,
+           to_jsonb(band_members) ->> 'bio_source_url' as bio_source_url,
+           to_jsonb(band_members) ->> 'bio_license' as bio_license,
+           to_jsonb(band_members) ->> 'bio_attributed_at' as bio_attributed_at,
            coalesce(popularity_score, 0) as popularity_score
     from band_members
     where id = ${id}
@@ -95,6 +99,10 @@ async function findMember(sql, id) {
   if (byId && byId.length) return byId[0];
   const byName = await sql`
     select id, name, city, state, country, instrument1, instrument2, years_active, bio,
+           to_jsonb(band_members) ->> 'bio_source' as bio_source,
+           to_jsonb(band_members) ->> 'bio_source_url' as bio_source_url,
+           to_jsonb(band_members) ->> 'bio_license' as bio_license,
+           to_jsonb(band_members) ->> 'bio_attributed_at' as bio_attributed_at,
            coalesce(popularity_score, 0) as popularity_score
     from band_members
     where name = ${id}

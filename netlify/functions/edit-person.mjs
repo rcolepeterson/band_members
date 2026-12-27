@@ -125,8 +125,8 @@ export default async (req) => {
     }
 
     const existingRows = UUID_RE.test(personId)
-      ? await sql`select id, name, bio from band_members where id = ${personId}::uuid limit 1`
-      : await sql`select id, name, bio from band_members where lower(name) = lower(${personId}) limit 1`;
+      ? await sql`select * from band_members where id = ${personId}::uuid limit 1`
+      : await sql`select * from band_members where lower(name) = lower(${personId}) limit 1`;
 
     if (!existingRows.length) return notFound('no musician with that id');
     const existing = existingRows[0];
@@ -138,7 +138,12 @@ export default async (req) => {
     };
 
     const [updatedRows] = await sql.transaction([
-      sql`update band_members set bio = ${bio || null} where id = ${existing.id} returning id, name, bio`,
+      // license-attribution-v1: rewritten bio = contributor text;
+      // reset attribution so no stale third-party credit survives.
+      // Column check keeps pre-migration deploys working.
+      'bio_source' in existing
+        ? sql`update band_members set bio = ${bio || null}, bio_source = 'user', bio_source_url = null, bio_license = null, bio_attributed_at = now() where id = ${existing.id} returning id, name, bio`
+        : sql`update band_members set bio = ${bio || null} where id = ${existing.id} returning id, name, bio`,
       sql`
         insert into contributions (user_id, action, band_id, band_name, metadata)
         values (${user.id}, 'edit_person_bio', ${null}, ${existing.name}, ${JSON.stringify(metadata)}::jsonb)

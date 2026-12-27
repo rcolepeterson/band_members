@@ -51,7 +51,7 @@ export default async (req) => {
   // The full graph payload, byte-for-byte what this endpoint served before
   // the Blobs version cache (2026-10-10). Extracted unchanged into a builder
   // so serveCachedGraph can run it only when the data version changed.
-  const buildPayload = async () => {
+  const buildPayloadWithAttribution = async () => {
     // Three independent selects rather than one big join: the client wants
     // nodes (bands, members) and edges (memberships) as separate arrays
     // anyway (see normalizeNeonToRows() in index.html), and keeping them
@@ -63,8 +63,13 @@ export default async (req) => {
       // clause: the client already holds the whole graph in memory and
       // filters scene/genre/search there, so a server-side window would give
       // it a graph it couldn't un-filter without a second round trip.
+      // license-attribution-v1: bio attribution fields ride the same
+      // payload (read-only, no user data). If the Neon migration has
+      // not run yet the columns do not exist; the catch below retries
+      // without them so deploy order can never break /api/bands.
       sql`
         select id, name, city, state, country, genre, years_active, label, albums, bio, csv_origin, created_at,
+               bio_source, bio_source_url, bio_license, bio_attributed_at,
                -- Phase 3: creator id, so the edit panel can show the link
                -- fields only to the band's creator (server still enforces).
                added_by
@@ -73,6 +78,7 @@ export default async (req) => {
       `,
       sql`
         select id, name, city, state, country, instrument1, instrument2, years_active, bio,
+               bio_source, bio_source_url, bio_license, bio_attributed_at,
                coalesce(popularity_score, 0) as popularity_score
         from band_members
         order by name
@@ -98,6 +104,24 @@ export default async (req) => {
       `,
     ]);
     return { ok: true, bands, members, memberships, band_links, member_links };
+  };
+
+  const buildPayload = async () => {
+    try {
+      return await buildPayloadWithAttribution();
+    } catch (err) {
+      const msg = String((err && err.message) || err || '');
+      if (!/bio_source|bio_license|bio_attributed/.test(msg)) throw err;
+      console.warn('bands_neon: attribution columns missing, serving without them', msg);
+      const [bands, members, memberships, band_links, member_links] = await Promise.all([
+        sql`select id, name, city, state, country, genre, years_active, label, albums, bio, csv_origin, created_at, added_by from bands order by name`,
+        sql`select id, name, city, state, country, instrument1, instrument2, years_active, bio, coalesce(popularity_score, 0) as popularity_score from band_members order by name`,
+        sql`select id, band_id, member_id, tenure, weight, relation from memberships`,
+        sql`select band_id, platform, url from band_links`,
+        sql`select member_id, platform, url from member_links`,
+      ]);
+      return { ok: true, bands, members, memberships, band_links, member_links };
+    }
   };
 
   const toResponse = (payload) => new Response(JSON.stringify(payload), {

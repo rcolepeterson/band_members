@@ -298,6 +298,15 @@ export default async (req, context) => {
     // the notify audience). Admin-token-only requests carry no user, so
     // they leave edited_by untouched rather than nulling it.
     if (user) setFragments.push(sql`edited_by = ${user.id}`);
+    // license-attribution-v1: a rewritten bio is contributor text now;
+    // stale third-party credit must not survive the edit. Column
+    // presence check keeps this safe before the Neon migration runs.
+    if ('bio' in changes && 'bio_source' in existing) {
+      setFragments.push(sql`bio_source = 'user'`);
+      setFragments.push(sql`bio_source_url = null`);
+      setFragments.push(sql`bio_license = null`);
+      setFragments.push(sql`bio_attributed_at = now()`);
+    }
 
     // sql.unsafe is part of the Neon serverless driver's tagged-template API
     // for exactly this "safe because it's from a fixed allowlist" case. If
