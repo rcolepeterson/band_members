@@ -14473,7 +14473,7 @@ function downloadPngBlob(blob) {
     // (resolveOpeningPick); the classic script reaches it via dynamic
     // import() because that module is dependency-free — never a hand-synced
     // inline copy.
-    const OPENING_FETCH_TIMEOUT_MS = 8000;
+    const OPENING_FETCH_TIMEOUT_MS = 5000;
     let openingPickPromise = null;
 
     async function fetchOpeningPick({ advanceCycle = true } = {}) {
