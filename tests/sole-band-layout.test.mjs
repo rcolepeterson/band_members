@@ -148,7 +148,7 @@ test('duplicate membership links do not flip an even band odd', () => {
 test('wiring: server and client pass hops, cache namespace retired', () => {
   const server = readFileSync(new URL('../netlify/functions/_graph_view.mjs', import.meta.url), 'utf8');
   const client = readFileSync(new URL('../scripts/sigma-explorer.mjs', import.meta.url), 'utf8');
-  assert.match(server, /hops: params\.hops,\s*\n\s*\}\);/);
-  assert.match(server, /graph-view-people1-comet1-untangle1-v/);
+  assert.match(server, /hops: params\.hops,[\s\S]*?budgetMs: 3000,[\s\S]*?\}\);/);
+  assert.match(server, /graph-view-people1-comet1-untangle1-fast1-v/);
   assert.match(client, /hops: state\.maxHops,/);
 });

@@ -386,3 +386,22 @@ test('untangle leaves a clean constellation untouched', () => {
   assert.equal(reduced, 0);
   assert.deepEqual([...pos.entries()], [...before.entries()]);
 });
+
+// Hard budget (fast-layout-v1, Aaron 2026-12-26: max 5s load): a large
+// tangled view must return a complete valid layout inside its budget
+// instead of blocking on refine/untangle (SYL 3deg was 8.1s local, 30s+
+// governor sync compute, degree pill showing a view that never landed).
+test('polygonLayout honors its hard time budget on a large tangled view', () => {
+  const bands = { AnchorBand: [] };
+  for (let m = 0; m < 6; m++) bands.AnchorBand.push('Member' + m);
+  for (let b = 0; b < 18; b++) {
+    bands['Band' + b] = ['Member' + (b % 6), 'Member' + ((b + 1) % 6),
+      'Leaf' + b + 'a', 'Leaf' + b + 'b', 'Leaf' + ((b + 7) % 18) + 'a'];
+  }
+  const g = graph(bands);
+  const t0 = Date.now();
+  const pos = polygonLayout({ ...g, anchorId: 'AnchorBand', minSeparation: SEP, hops: 3, budgetMs: 900 });
+  const ms = Date.now() - t0;
+  assert.equal(pos.size, g.nodes.length, 'every node placed');
+  assert.ok(ms < 2500, `layout returned in ${ms}ms (budget 900ms, placement overhead allowed)`);
+});

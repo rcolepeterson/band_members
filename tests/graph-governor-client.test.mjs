@@ -29,7 +29,10 @@ function loadGovernorSection() {
     `${section}; return { GOVERNOR_DEFAULT, governorFromSearch, governorLandingParams, ` +
       'governorViewUrl, governorSearchUrl, governorCardUrl, governorGroupsUrl, ' +
       'governorExpandParams, governorOtherGroups, governorChromeText, ' +
-      'governorViewPayloadOk, governorFailureKind, governorRetryMessage, governorDrawKind };'
+      'governorViewPayloadOk, governorFailureKind, governorRetryMessage, governorDrawKind, ' +
+      'GOVERNOR_VIEW_BUDGET_MS, GOVERNOR_VIEW_FETCH_TIMEOUT_MS, ' +
+      'GOVERNOR_COMPUTING_POLL_DELAY_MS, GOVERNOR_SEARCH_FETCH_TIMEOUT_MS, ' +
+      'governorViewAttemptTimeoutMs };'
   );
   return factory();
 }
@@ -384,10 +387,69 @@ test('setGovernorView applies the local post-passes in local order (cluster, the
   assert.match(body, /viewGraph\.clear\(\)/);
 });
 
-test('governor view fetches use an 8s timeout and never fall back to /api/bands', () => {
-  assert.match(EXPLORER, /AbortSignal\.timeout\(8000\)/);
-  const governorBody = EXPLORER.slice(EXPLORER.indexOf('function governorLoadView'));
-  assert.doesNotMatch(governorBody.slice(0, 2000), /api\/bands/);
+test('governor view wait budget: 5s total, 4.5s per attempt, 0 when spent', () => {
+  assert.equal(G.GOVERNOR_VIEW_BUDGET_MS, 5000);
+  assert.equal(G.GOVERNOR_VIEW_FETCH_TIMEOUT_MS, 4500);
+  assert.equal(G.governorViewAttemptTimeoutMs(0), 4500);
+  assert.equal(G.governorViewAttemptTimeoutMs(300), 4500);
+  // A 202 poll late in the budget gets only what remains.
+  assert.equal(G.governorViewAttemptTimeoutMs(3800), 1200);
+  assert.equal(G.governorViewAttemptTimeoutMs(5000), 0);
+  assert.equal(G.governorViewAttemptTimeoutMs(9000), 0);
+  assert.equal(G.governorViewAttemptTimeoutMs('nope'), 4500);
+  // The poll delay itself must leave room for the poll to run.
+  assert.ok(G.GOVERNOR_COMPUTING_POLL_DELAY_MS < G.GOVERNOR_VIEW_BUDGET_MS);
+  assert.ok(G.GOVERNOR_SEARCH_FETCH_TIMEOUT_MS < G.GOVERNOR_VIEW_BUDGET_MS,
+    'search hop leaves budget for the view fetch it leads to');
+});
+
+test('governor view fetches use the budget timeout and never fall back to /api/bands', () => {
+  const load = EXPLORER.slice(
+    EXPLORER.indexOf('async function governorLoadView('),
+    EXPLORER.indexOf('function governorRetry() {'),
+  );
+  assert.match(load, /AbortSignal\.timeout\(timeoutMs\)/);
+  assert.doesNotMatch(load, /AbortSignal\.timeout\(8000\)/, 'the old 8s abort is gone');
+  assert.doesNotMatch(load, /api\/bands/);
+  // One automatic poll, only on an explicit 202 computing answer; a
+  // timeout/failure goes straight to the retry state (fail()).
+  assert.match(load, /for \(let attempt = 0; attempt < 2; attempt \+= 1\)/);
+  assert.match(load, /if \(response\.status !== 202 \|\| attempt > 0\) break;/);
+  assert.match(load, /GOVERNOR_COMPUTING_POLL_DELAY_MS/);
+});
+
+test('degree pill truth: no caller writes maxHops/maxNodes before a governor fetch', () => {
+  // 2026-12-26 (SYL): optimistic writes made the pill claim 2/3 degrees
+  // over a rendered 1-degree view while the fetch crawled, and nothing
+  // reverted it on timeout. state.maxHops/maxNodes are written only by
+  // setGovernorView, from the landed payload.
+  const expand = EXPLORER.slice(
+    EXPLORER.indexOf('async function governorExpand()'),
+    EXPLORER.indexOf('async function governorGoHome('),
+  );
+  assert.doesNotMatch(expand, /state\.maxHops =/);
+  assert.doesNotMatch(expand, /state\.maxNodes =/);
+  const degree = EXPLORER.slice(
+    EXPLORER.indexOf('function setMobileDegree('),
+    EXPLORER.indexOf('function mobileGoBack()'),
+  );
+  const governorBranch = degree.slice(
+    degree.indexOf('if (state.governor) {'),
+    degree.indexOf('state.maxHops = deg;'),
+  );
+  assert.doesNotMatch(governorBranch, /state\.maxHops =|state\.maxNodes =/,
+    'the governor branch writes no optimistic degree (local branch still does)');
+  // Pending mark instead: target pulses, aria-pressed stays rendered,
+  // failure clears the mark and repaints from the rendered state.
+  assert.match(EXPLORER, /function setDegreePending\(hops, token, anchorId\)/);
+  assert.match(EXPLORER, /button\.classList\.toggle\('is-pending', pending\)/);
+  assert.match(EXPLORER, /\.sigma-mobile-expand button\.is-pending\{/);
+  const retry = EXPLORER.slice(
+    EXPLORER.indexOf('function governorShowRetry('),
+    EXPLORER.indexOf('async function governorLoadView('),
+  );
+  assert.match(retry, /if \(state\.view\) updateMobileNav\(\);/,
+    'retry repaints the pill from the rendered degree');
 });
 
 test('governor navigation branches exist without touching the local render path', () => {
@@ -569,7 +631,7 @@ test('governor hub groups: cycle function, footer row, and hubGroup fetch param'
 test('opening pick: the page fetches /api/game-daily once and resolves the pick from it', () => {
   assert.match(INDEX_HTML, /async function fetchOpeningPick\(\{ advanceCycle = true \} = \{\}\)/);
   assert.match(INDEX_HTML, /fetch\('\/api\/game-daily'/);
-  assert.match(INDEX_HTML, /OPENING_FETCH_TIMEOUT_MS = 8000/);
+  assert.match(INDEX_HTML, /OPENING_FETCH_TIMEOUT_MS = 5000/);
   // Memoised: the governor and local boots share one request per load.
   assert.match(INDEX_HTML, /if \(openingPickPromise\) return openingPickPromise;/);
   // The pure pick logic is reached by dynamic import, never an inline copy.
