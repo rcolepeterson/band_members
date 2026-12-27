@@ -326,7 +326,7 @@ test('occasional line: Members, Add it, Next group -- conditional, above home', 
   // Conditional wiring: Members only past one hub group, Add it only on
   // a band island, Next group only on an island or a filtered scene.
   assert.match(EXPLORER, /if \(!hubGroupsEl \|\| !info \|\| !info\.groupCount \|\| info\.groupCount <= 1\) \{/);
-  assert.match(EXPLORER, /hubGroupsBtn\.textContent = `Members \$\{info\.group \+ 1\}\/\$\{info\.groupCount\}`;/);
+  assert.match(EXPLORER, /hubGroupsBtn\.textContent = hubGroupButtonLabel\(info, NEIGHBORHOOD_BUDGET\.HUB_SATELLITE_CAP\);/);
   assert.match(EXPLORER, /if \(islandBtn\) islandBtn\.hidden = !currentIsland;/);
   assert.equal(
     (EXPLORER.match(/otherGroupsBtn\.hidden = !\(\(currentExpandMessage && currentExpandMessage\.kind === 'island'\) \|\| graphFiltersActive\(\)\);/g) || []).length,

@@ -23,7 +23,7 @@ test('counts panel collapsed by default, remembered, exact sentences inside', ()
 test('home words are nav only, Expand never leaves, Expand out of the burger', () => {
   assert.match(EXPLORER, /expandBtn\.hidden = false;/); // footer-home-v1: Expand stays home
   assert.match(EXPLORER, /currentExpandMessage\.kind === 'island'/);
-  assert.match(EXPLORER, /Members \$\{info\.group \+ 1\}\/\$\{info\.groupCount\}/);
+  assert.match(EXPLORER, /hubGroupButtonLabel\(info, NEIGHBORHOOD_BUDGET\.HUB_SATELLITE_CAP\)/);
   assert.match(EXPLORER, /'Show next members'/);
   assert.match(EXPLORER, /'Show next group'/);
   assert.match(EXPLORER, /aria-label="Know a connection\? Add it"/);
