@@ -442,41 +442,101 @@ function scoreCountryField(ours, mbArtist) {
   return result;
 }
 
-function scoreCityField(ours, mbArtist, wikiPage) {
-  const oursCity = typeof ours === 'string' ? ours.trim() : '';
-  if (!oursCity) return null; // no data on our side
+// city-formation-v1 (Aaron, Dec 27): primary city = known-for/home
+// city; formation city is first-class too. A source city matching
+// EITHER scores full and the breakdown names which matched; an
+// also-city (real relocation) match scores partial (50); no match 0.
+// Symmetry: home and formation are treated equally in both directions.
+export function bandCityPlaces(band) {
+  const places = [];
+  const push = (city, state, country, role) => {
+    const c = typeof city === 'string' ? city.trim() : '';
+    if (!c) return;
+    if (places.some(p => p.city.toLowerCase() === c.toLowerCase() && p.role === role)) return;
+    places.push({ city: c, state: state || '', country: country || '', role });
+  };
+  push(band && band.city, band && band.state, band && band.country, 'home');
+  push(band && band.formed_in_city, band && band.formed_in_state, band && band.formed_in_country, 'formation');
+  const also = Array.isArray(band && band.also_cities) ? band.also_cities : [];
+  also.forEach(c => push(c && c.city, c && c.state, c && c.country, 'also'));
+  return places;
+}
+
+export function scoreCityMatch(band, sourceCity) {
+  const src = typeof sourceCity === 'string' ? sourceCity.trim().toLowerCase() : '';
+  if (!src) return null;
+  const places = bandCityPlaces(band);
+  for (const role of ['home', 'formation', 'also']) {
+    const hit = places.find(p => p.role === role && src.includes(p.city.toLowerCase()));
+    if (hit) {
+      return {
+        score: role === 'also' ? 50 : 100,
+        matched: role === 'home' ? `home city (${hit.city})`
+          : role === 'formation' ? `formation city (${hit.city})`
+          : `also-city (${hit.city})`,
+        role,
+        city: hit.city,
+      };
+    }
+  }
+  return { score: 0, matched: null, role: null, city: null };
+}
+
+function scoreCityField(band, mbArtist, wikiPage) {
+  const places = bandCityPlaces(band);
+  if (!places.length) return null; // no data on our side
 
   const mbAreaName = mbArtist && mbArtist['begin-area'] && mbArtist['begin-area'].name
     ? mbArtist['begin-area'].name
     : (mbArtist && mbArtist.area && mbArtist.area.name ? mbArtist.area.name : null);
 
-  const result = { ours: oursCity, musicbrainz: mbAreaName || null, wikipedia_mentions: null, notes: '' };
+  const home = places.find(p => p.role === 'home');
+  const formed = places.find(p => p.role === 'formation');
+  const also = places.filter(p => p.role === 'also');
+  const detailParts = [];
+  if (home) detailParts.push(`${home.city} (home)`);
+  if (formed) detailParts.push(`formed in ${formed.city}`);
+  also.forEach(p => detailParts.push(`also ${p.city}`));
+  const result = {
+    ours: home ? home.city : places[0].city,
+    ours_detail: detailParts.join(' \u00b7 '),
+    musicbrainz: mbAreaName || null,
+    wikipedia_mentions: null,
+    matched: null,
+    notes: '',
+  };
 
-  if (mbAreaName && mbAreaName.toLowerCase().includes(oursCity.toLowerCase())) {
-    result.score = 100;
-    result.notes = `our city appears in MusicBrainz area "${mbAreaName}"`;
-    return result;
-  }
-
-  if (wikiPage && wikiPage.extract) {
-    const mentioned = wikiPage.extract.toLowerCase().includes(oursCity.toLowerCase());
-    result.wikipedia_mentions = mentioned;
-    if (mentioned) {
-      result.score = 80;
-      result.notes = 'our city is mentioned in the Wikipedia extract (weaker signal)';
+  if (mbAreaName) {
+    const m = scoreCityMatch(band, mbAreaName);
+    if (m && m.score > 0) {
+      result.score = m.score;
+      result.matched = m.matched;
+      result.notes = `MusicBrainz area "${mbAreaName}" matches our ${m.matched}`;
       return result;
     }
   }
 
-  // We had comparable data (MB area name or a Wikipedia extract) but no
-  // match found in either -> score 0, still contributes.
+  if (wikiPage && wikiPage.extract) {
+    const extract = wikiPage.extract.toLowerCase();
+    const hit = places.find(p => extract.includes(p.city.toLowerCase()));
+    result.wikipedia_mentions = Boolean(hit);
+    if (hit) {
+      result.score = hit.role === 'also' ? 50 : 80;
+      result.matched = hit.role === 'home' ? `home city (${hit.city})`
+        : hit.role === 'formation' ? `formation city (${hit.city})`
+        : `also-city (${hit.city})`;
+      result.notes = `our ${result.matched} is mentioned in the Wikipedia extract (weaker signal)`;
+      return result;
+    }
+  }
+
   if (mbAreaName || (wikiPage && wikiPage.extract)) {
     result.score = 0;
-    result.notes = 'our city was not found in MusicBrainz area or Wikipedia extract';
+    result.notes = 'none of our home/formation/also cities found in MusicBrainz area or Wikipedia extract';
     return result;
   }
 
-  return null; // both external sources gave nothing usable -> skip
+  return null;
 }
 
 function scoreGenreField(ours, mbArtist, wikiPage) {
@@ -608,7 +668,7 @@ export function scoreVerification(band, mbArtist, wikiPage) {
   const country = scoreCountryField(band.country, mbArtist);
   if (country) breakdown.country = country;
 
-  const city = scoreCityField(band.city, mbArtist, wikiPage);
+  const city = scoreCityField(band, mbArtist, wikiPage);
   if (city) breakdown.city = city;
 
   const genre = scoreGenreField(band.genre, mbArtist, wikiPage);
