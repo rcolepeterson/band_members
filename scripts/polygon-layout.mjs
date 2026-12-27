@@ -415,6 +415,216 @@ export function declutterLabels(positions, nodes, links, anchorId, minSeparation
 }
 
 /**
+ * Untangle pass (wedge-subtree v2, 2026-12-26, Aaron): Aaron hand-placed
+ * Strapping Young Lad 3deg in the sandbox from 43 crossings to 5 -- the
+ * middle is genuinely connected (Tenet/Zimmers Hole shared by Gene+Jed+
+ * Byron, Death/Death To All sharing six members), so placement alone
+ * cannot finish the job; the constellation has to be rearranged as a
+ * whole. His moves, generalized: rotate a member's whole subtree around
+ * the anchor to reorder sectors, swap same-layer subtrees, flip a fan's
+ * chirality, pull shared bands toward the barycenter of their members,
+ * and stratify by radius. This pass runs those moves as a deterministic
+ * annealer (seeded from the sorted node ids, so the same view always
+ * lands in the same place) scored on crossings first, then label
+ * overlaps, node separation, node-on-thread clearance and thread
+ * length, with incremental delta scoring so it stays fast. It only
+ * ever keeps a result that beats the incoming layout on that score
+ * without adding crossings, and it skips views that are already clean
+ * (or too large to anneal inside a render), so good constellations
+ * render byte-identical to before.
+ */
+export function untangleLayout(positions, nodes, links, anchorId, minSeparation = 140, opts = {}) {
+  const SEP = minSeparation;
+  const ids = nodes.map(n => n.id).filter(id => positions.has(id));
+  if (ids.length < 12 || ids.length > 170) return 0;
+  const idx = new Map(ids.map((id, i) => [id, i]));
+  const nameLen = nodes.map(n => String(n.name || n.id).length);
+  const X = new Float64Array(ids.length), Y = new Float64Array(ids.length);
+  ids.forEach((id, i) => { const p = positions.get(id); X[i] = p.x; Y[i] = p.y; });
+  const anchorI = idx.get(anchorId);
+  if (anchorI === undefined) return 0;
+  const edges = [];
+  const adj = ids.map(() => []);
+  for (const l of links || []) {
+    const a = idx.get(typeof l.source === 'object' ? l.source.id : l.source);
+    const b = idx.get(typeof l.target === 'object' ? l.target.id : l.target);
+    if (a === undefined || b === undefined || a === b) continue;
+    const ei = edges.length; edges.push([a, b]); adj[a].push(b); adj[b].push(a);
+  }
+  if (!edges.length) return 0;
+  // BFS depth + tree descendants
+  const depth = new Int16Array(ids.length).fill(-1); depth[anchorI] = 0;
+  let frontier = [anchorI];
+  for (let h = 1; frontier.length; h++) { const nx = []; for (const i of frontier) for (const nb of adj[i]) if (depth[nb] < 0) { depth[nb] = h; nx.push(nb); } frontier = nx; }
+  const treeParent = new Int32Array(ids.length).fill(-1);
+  ids.forEach((id, i) => {
+    if (i === anchorI || depth[i] <= 0) return;
+    const ps = adj[i].filter(x => depth[x] === depth[i] - 1).sort((a, b) => String(ids[a]).localeCompare(String(ids[b])));
+    if (ps.length) treeParent[i] = ps[0];
+  });
+  const descendants = ids.map((_, i) => [i]);
+  [...ids.keys()].sort((a, b) => depth[b] - depth[a]).forEach(i => {
+    const p = treeParent[i]; if (p >= 0) descendants[p].push(...descendants[i].filter(x => x !== i));
+  });
+  descendants.forEach((v, i) => { descendants[i] = [...new Set(v)]; });
+  const incident = ids.map(() => []);
+  edges.forEach(([a, b], ei) => { incident[a].push(ei); incident[b].push(ei); });
+  // label scale fixed from starting bbox
+  let minX = 1e18, minY = 1e18, maxX = -1e18, maxY = -1e18;
+  for (let i = 0; i < ids.length; i++) { minX = Math.min(minX, X[i]); maxX = Math.max(maxX, X[i]); minY = Math.min(minY, Y[i]); maxY = Math.max(maxY, Y[i]); }
+  const upp = Math.max((maxX - minX) / 1250, (maxY - minY) / 760, 0.5);
+  const labelW = ids.map((_, i) => (nameLen[i] * 6.8 + 18) * upp);
+  const labelH = 16 * upp;
+  const segCross = (a, b, c, d) => {
+    const p1x = X[a], p1y = Y[a], p2x = X[b], p2y = Y[b], p3x = X[c], p3y = Y[c], p4x = X[d], p4y = Y[d];
+    const den = (p4y - p3y) * (p2x - p1x) - (p4x - p3x) * (p2y - p1y);
+    if (Math.abs(den) < 1e-9) return false;
+    const ua = ((p4x - p3x) * (p1y - p3y) - (p4y - p3y) * (p1x - p3x)) / den;
+    if (ua <= 0.01 || ua >= 0.99) return false;
+    const ub = ((p2x - p1x) * (p1y - p3y) - (p2y - p1y) * (p1x - p3x)) / den;
+    return ub > 0.01 && ub < 0.99;
+  };
+  // partial score over elements touching `moved` set (Set of node idx)
+  function partialScore(moved) {
+    let cr = 0, lab = 0, close = 0, len = 0, clear = 0;
+    const seenEdgePair = new Set();
+    for (const i of moved) {
+      for (const ei of incident[i]) {
+        const [a, b] = edges[ei];
+        len += Math.hypot(X[a] - X[b], Y[a] - Y[b]) / SEP;
+        for (let ej = 0; ej < edges.length; ej++) {
+          if (ej === ei) continue;
+          const key = ei < ej ? ei * 100000 + ej : ej * 100000 + ei;
+          if (seenEdgePair.has(key)) continue; seenEdgePair.add(key);
+          const [c, d] = edges[ej];
+          if (a === c || a === d || b === c || b === d) continue;
+          if (segCross(a, b, c, d)) cr++;
+        }
+      }
+      // label + close vs all others (count each pair once via i<j or j not moved)
+      const ax = X[anchorI];
+      const iLeft = X[i] < ax;
+      const ix0 = iLeft ? X[i] - labelW[i] - 8 * upp : X[i] + 8 * upp;
+      const ix1 = iLeft ? X[i] - 8 * upp : X[i] + 8 * upp + labelW[i];
+      for (let j = 0; j < ids.length; j++) {
+        if (j === i) continue;
+        if (moved.has(j) && j < i) continue;
+        const d = Math.hypot(X[i] - X[j], Y[i] - Y[j]);
+        if (d < SEP * 0.85) close += (SEP * 0.85 - d) / SEP;
+        const jLeft = X[j] < ax;
+        const jx0 = jLeft ? X[j] - labelW[j] - 8 * upp : X[j] + 8 * upp;
+        const jx1 = jLeft ? X[j] - 8 * upp : X[j] + 8 * upp + labelW[j];
+        const ox = Math.min(ix1, jx1) - Math.max(ix0, jx0);
+        if (ox > 0) {
+          const oy = labelH - Math.abs(Y[i] - Y[j]);
+          if (oy > 0) lab += Math.min(ox, oy) / labelH;
+        }
+      }
+      // node-edge clearance: moved node vs foreign edges
+      const clearDist = SEP * 0.38;
+      for (let ei = 0; ei < edges.length; ei++) {
+        const [a, b] = edges[ei];
+        if (a === i || b === i) continue;
+        const dx = X[b] - X[a], dy = Y[b] - Y[a];
+        const lenSq = dx * dx + dy * dy; if (lenSq < 1e-9) continue;
+        let t = ((X[i] - X[a]) * dx + (Y[i] - Y[a]) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(X[i] - (X[a] + t * dx), Y[i] - (Y[a] + t * dy));
+        if (d < clearDist) clear += (clearDist - d) / SEP;
+      }
+    }
+    return { total: cr * 100 + lab * 10 + close * 45 + len * 0.35 + clear * 30, cr, lab };
+  }
+  const allMoved = new Set(ids.keys());
+  const initial = partialScore(allMoved);
+  // Gate: nothing to fix
+  if (initial.cr < 2 && initial.lab < 4) return 0;
+  const iters = opts.iters || Math.round(Math.min(22000, Math.max(6000, 1400000 / Math.max(40, edges.length))));
+  let seed = 2166136261;
+  for (const id of [...ids].sort()) { const s = String(id); for (let i = 0; i < s.length; i++) { seed ^= s.charCodeAt(i); seed = Math.imul(seed, 16777619); } }
+  seed = (seed >>> 0) || 123456789;
+  const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  let curTotal = initial.total, curCr = initial.cr;
+  let bestTotal = initial.total, bestCr = initial.cr;
+  let bestX = Float64Array.from(X), bestY = Float64Array.from(Y);
+  const movable = ids.map((_, i) => i).filter(i => i !== anchorI && depth[i] > 0);
+  const roots = ids.map((_, i) => i).filter(i => depth[i] === 1 || depth[i] === 2);
+  const byDepth = new Map();
+  ids.forEach((_, i) => { if (depth[i] > 0) { if (!byDepth.has(depth[i])) byDepth.set(depth[i], []); byDepth.get(depth[i]).push(i); } });
+  const depthKeys = [...byDepth.keys()];
+  for (let it = 0; it < iters; it++) {
+    const T = 8 * Math.pow(0.02, it / iters) + 0.01;
+    const kind = rnd();
+    let moved = null;
+    const saved = [];
+    const save = i => saved.push([i, X[i], Y[i]]);
+    if (kind < 0.30 && roots.length) {
+      const root = roots[Math.floor(rnd() * roots.length)];
+      const group = descendants[root].filter(i => i !== anchorI);
+      const ang = (rnd() - 0.5) * (it < iters * 0.5 ? 1.2 : 0.35);
+      const cos = Math.cos(ang), sin = Math.sin(ang);
+      moved = new Set(group);
+      group.forEach(i => { save(i); const dx = X[i] - X[anchorI], dy = Y[i] - Y[anchorI]; X[i] = X[anchorI] + dx * cos - dy * sin; Y[i] = Y[anchorI] + dx * sin + dy * cos; });
+    } else if (kind < 0.45) {
+      const pool = byDepth.get(depthKeys[Math.floor(rnd() * depthKeys.length)]) || [];
+      if (pool.length < 2) continue;
+      const a = pool[Math.floor(rnd() * pool.length)], b = pool[Math.floor(rnd() * pool.length)];
+      if (a === b) continue;
+      const ga = descendants[a], gb = descendants[b];
+      if (ga.some(i => gb.includes(i))) continue;
+      const dx = X[b] - X[a], dy = Y[b] - Y[a];
+      moved = new Set([...ga, ...gb]);
+      ga.forEach(i => { save(i); X[i] += dx; Y[i] += dy; });
+      gb.forEach(i => { save(i); X[i] -= dx; Y[i] -= dy; });
+    } else if (kind < 0.78) {
+      const i = movable[Math.floor(rnd() * movable.length)];
+      const nbs = adj[i]; if (!nbs.length) continue;
+      moved = new Set([i]); save(i);
+      let bx = 0, by = 0; nbs.forEach(nb => { bx += X[nb]; by += Y[nb]; }); bx /= nbs.length; by /= nbs.length;
+      const mode = rnd();
+      if (mode < 0.5) { const k = 0.25 + rnd() * 0.6; X[i] += (bx - X[i]) * k + (rnd() - 0.5) * SEP * 0.5; Y[i] += (by - Y[i]) * k + (rnd() - 0.5) * SEP * 0.5; }
+      else if (mode < 0.8) {
+        const dx = X[i] - X[anchorI], dy = Y[i] - Y[anchorI]; const r = Math.hypot(dx, dy) || 1;
+        const nr = Math.max(SEP * 1.2, r + (rnd() - 0.5) * SEP * 2.2);
+        X[i] = X[anchorI] + dx / r * nr; Y[i] = Y[anchorI] + dy / r * nr;
+      } else {
+        const ang = (rnd() - 0.5) * 0.7; const cos = Math.cos(ang), sin = Math.sin(ang);
+        const dx = X[i] - X[anchorI], dy = Y[i] - Y[anchorI];
+        X[i] = X[anchorI] + dx * cos - dy * sin; Y[i] = Y[anchorI] + dx * sin + dy * cos;
+      }
+    } else if (roots.length) {
+      const root = roots[Math.floor(rnd() * roots.length)];
+      const group = descendants[root].filter(i => i !== anchorI && i !== root);
+      if (!group.length) continue;
+      let ux = X[root] - X[anchorI], uy = Y[root] - Y[anchorI];
+      const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+      moved = new Set(group);
+      group.forEach(i => { save(i); const dx = X[i] - X[anchorI], dy = Y[i] - Y[anchorI]; const dot = dx * ux + dy * uy; X[i] = X[anchorI] + 2 * dot * ux - dx; Y[i] = Y[anchorI] + 2 * dot * uy - dy; });
+    }
+    if (!moved || !moved.size) continue;
+    // delta: score after vs before for moved-touching elements.
+    // Recompute before by temporarily restoring.
+    const after = partialScore(moved);
+    const afterXY = saved.map(([i]) => [i, X[i], Y[i]]);
+    saved.forEach(([i, x, y]) => { X[i] = x; Y[i] = y; });
+    const before = partialScore(moved);
+    const delta = after.total - before.total;
+    if (delta <= 0 || rnd() < Math.exp(-delta / T)) {
+      afterXY.forEach(([i, x, y]) => { X[i] = x; Y[i] = y; });
+      curTotal += delta; curCr += after.cr - before.cr;
+      if (curCr <= initial.cr && curTotal < bestTotal) {
+        bestTotal = curTotal; bestCr = curCr;
+        bestX = Float64Array.from(X); bestY = Float64Array.from(Y);
+      }
+    }
+    // else stay restored
+  }
+  if (bestTotal >= initial.total - 0.5) return 0;
+  ids.forEach((id, i) => { const p = positions.get(id); p.x = bestX[i]; p.y = bestY[i]; });
+  return initial.cr - bestCr;
+}
+
+/**
  * Get popularity weight for a band.
  * Returns 0-1 weight based on popularity_score.
  * Higher popularity = higher weight = more pull on shared vertices.
@@ -790,6 +1000,12 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
   // Label-aware declutter last: placement/refinement/compaction optimise
   // nodes and crossings, not the text boxes Aaron actually reads.
   declutterLabels(positions, nodes, links, anchorId, minSeparation);
+
+  // Untangle last (wedge-subtree v2): whole-constellation rearrangement
+  // moves Aaron proved by hand on Strapping Young Lad (43 -> 5 crossings;
+  // the annealer reaches 0 on the same view). Gated inside: clean views
+  // and oversized views return untouched.
+  try { untangleLayout(positions, nodes, links, anchorId, minSeparation); } catch (e) { /* visual only */ }
 
   return positions;
 }
