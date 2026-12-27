@@ -199,11 +199,13 @@ test('governor fetch: token first, stars stop before retry, draw before crossfad
   assert.match(load, /if \(thinkingToken !== null && !thinking\.isCurrent\(thinkingToken\)\) return 'superseded';/);
   assert.ok(load.indexOf('thinking.restore(token);') < load.indexOf('governorShowRetry(pending, status);'),
     'stars stop before the retry state paints');
-  assert.ok(load.indexOf('setGovernorView(view, { animate })') < load.indexOf('thinking.succeed(token);'),
+  assert.ok(load.indexOf('setGovernorView(view, { animate, fallbackHops: hops, fallbackMaxNodes: maxNodes })')
+      < load.indexOf('thinking.succeed(token);'),
     'the real constellation is drawn, then crossfaded in');
-  assert.match(load, /AbortSignal\.timeout\(8000\)/, 'the 8s timeout is the same error path');
-  assert.equal((load.match(/return 'superseded';/g) || []).length, 4,
-    'stale at entry, after fetch, after json, and in fail()');
+  assert.match(load, /AbortSignal\.timeout\(timeoutMs\)/,
+    'the budget timeout is the same error path (5s total, 202 poll only)');
+  assert.equal((load.match(/return 'superseded';/g) || []).length, 5,
+    'stale at entry, after fetch, after the 202 poll wait, after json, and in fail()');
   // Callers: a superseded travel/search fires no card side effects.
   assert.match(EXPLORER, /if \(moved === 'superseded'\) return;\s*\n\s*stage\.dispatchEvent\(/);
   assert.match(EXPLORER, /if \(moved === 'superseded'\) return \{ ok: false, reason: 'superseded' \};/);
@@ -215,8 +217,10 @@ test('submitted search thinks from the submit; typeahead never does', () => {
     EXPLORER.indexOf('async function governorOpenSearchResult('),
   );
   assert.match(search, /const token = thinking\.begin\(\);/);
-  assert.match(search, /return governorOpenSearchResult\(match, token\);/,
-    'one beat for both fetches, not a fresh 300ms for the view');
+  assert.match(search, /return governorOpenSearchResult\(match, token, waitStartedAt\);/,
+    'one beat and one 5s wait budget for both fetches, not a fresh 300ms for the view');
+  assert.match(search, /AbortSignal\.timeout\(GOVERNOR_SEARCH_FETCH_TIMEOUT_MS\)/,
+    'the search hop is capped so it cannot starve the view fetch');
   assert.equal((search.match(/thinking\.restore\(token\);/g) || []).length, 3,
     'unavailable, picker, and miss all bring the sky back at once');
   // Exactly two begins in the explorer: the view fetch and the submit.

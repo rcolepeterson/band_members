@@ -105,6 +105,39 @@ test('cards: games descriptions, Daily Connect, profile claim + legal', () => {
     'legal line under Sound');
 });
 
+test('degree tap collapses the search card so the view lands in the open', () => {
+  // 2026-12-26 (SYL): the segments live in the opaque search sheet, the
+  // camera fit reserves no space for it, and the degree change landed
+  // centred behind the card -- it only "rendered" once Aaron closed the
+  // card by hand. A degree tap is a view change, like the Jump-to chips:
+  // collapse first, then fetch/render.
+  const degree = EXPLORER.slice(
+    EXPLORER.indexOf('function setMobileDegree('),
+    EXPLORER.indexOf('function mobileGoBack()'),
+  );
+  const closeAt = degree.indexOf('closeMobileDrawers();');
+  assert.ok(closeAt >= 0, 'degree change closes the drawers');
+  assert.ok(closeAt < degree.indexOf('void governorLoadView({'),
+    'card collapses before the fetch, so stars/arrival/retry are visible');
+  assert.ok(closeAt < degree.indexOf('renderNeighborhood({ anchorId: state.anchorId, maxNodes'),
+    'local path collapses too');
+  // No-change taps keep the card: already-there toast and the island
+  // explanation return before the collapse.
+  assert.ok(degree.indexOf('Already ${deg} degree') < closeAt);
+  assert.ok(degree.indexOf('toggleExpandNote(); return;') < closeAt);
+  // Pending segment pulses while aria-pressed stays on the rendered
+  // degree; reduced motion parks the pulse.
+  assert.match(EXPLORER, /button\.is-pending\{[^}]*animation:sigma-degree-pending/);
+  assert.match(EXPLORER, /@media \(prefers-reduced-motion:reduce\)\{#\$\{STAGE_ID\} \.sigma-mobile-expand button\.is-pending\{animation:none/);
+  // Search-result travel from inside the card collapses it too; the
+  // exact-multiples picker (which needs the card) never reaches there.
+  const open = EXPLORER.slice(
+    EXPLORER.indexOf('async function governorOpenSearchResult('),
+    EXPLORER.indexOf('async function governorTravelTo('),
+  );
+  assert.match(open, /closeMobileDrawers\(\);/);
+});
+
 test('floater both viewports; clean title; no top search bar', () => {
   assert.match(EXPLORER, /\.sigma-mobile-nav\{position:absolute;left:50%/);
   assert.match(EXPLORER, /width:min\(372px,94vw\)/, 'floater capped width');
