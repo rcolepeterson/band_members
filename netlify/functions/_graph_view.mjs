@@ -181,13 +181,16 @@ export function hashString(value) {
 // and the untangle pass rearranges whole constellations, so positions
 // change with no data edit. The 'untangle1' segment retires pre-wedge
 // cached views once at deploy, same as above.
+// NAMESPACE (fast-layout-v1): delta-scored refine + hard budget change
+// positions on large views; 'fast1' retires untangle1 views (some cached
+// at 26 crossings after 30s computes) once at deploy.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-people1-comet1-untangle1-v${versionHash}-${paramsHash}`;
+  return `graph-view-people1-comet1-untangle1-fast1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
@@ -517,8 +520,10 @@ export function componentNodeCount(adjacency, anchorId) {
   if (!adjacency || !anchorId || !adjacency.has(anchorId)) return 0;
   const seen = new Set([anchorId]);
   const queue = [anchorId];
-  while (queue.length) {
-    const current = queue.shift();
+  // Index pointer, not queue.shift(): shift() is O(n) per pop, which made
+  // this BFS quadratic over a ~31k-node component on every view compute.
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head];
     for (const neighbor of adjacency.get(current) || []) {
       if (!seen.has(neighbor)) {
         seen.add(neighbor);
@@ -543,9 +548,20 @@ function sortedObjectFromMap(map) {
 // a ~180s layout. Returned `nodes` carry `role` (roleForNode vs the anchor,
 // full master links) and `kind` (classifyNode, full master adjacency) so the
 // client need not hold the full corpus to render identically.
+const masterMemo = new WeakMap();
+function masterAndAdjacency(payload) {
+  let hit = masterMemo.get(payload);
+  if (!hit) {
+    const master = buildMasterFromPayload(payload);
+    hit = { master, adjacency: buildAdjacency(master.nodes, master.links) };
+    masterMemo.set(payload, hit);
+  }
+  return hit;
+}
+
 export function buildViewNodes(payload, rawParams) {
   const params = normalizeViewParams(rawParams);
-  const master = buildMasterFromPayload(payload);
+  const { master, adjacency } = masterAndAdjacency(payload);
   const anchorId = resolveAnchorId(master.nodes, params.anchor, master.anchorAliases);
   const empty = {
     anchor: params.anchor,
@@ -559,10 +575,9 @@ export function buildViewNodes(payload, rawParams) {
     totalNodes: master.nodes.length,
     currentComponentNodeCount: 0,
     master,
-    adjacency: buildAdjacency(master.nodes, master.links),
+    adjacency,
   };
   if (!anchorId) return empty;
-  const adjacency = buildAdjacency(master.nodes, master.links);
   const view = getNeighborhood({
     nodes: master.nodes,
     links: master.links,
@@ -653,6 +668,10 @@ export function layoutView(viewNodes, rawParams) {
       anchorId: viewNodes.anchorId,
       minSeparation: params.minSeparation,
       hops: params.hops,
+      // Hard budget (Aaron 2026-12-26: max 5s load). Sync compute must
+      // finish well inside the client timeout; layout phases return the
+      // best valid layout they have when the budget runs out.
+      budgetMs: 3000,
     });
   } else {
     positionsMap = radialLayout({
@@ -735,16 +754,28 @@ export async function buildApiBandsPayload(sql) {
 // Load the api-bands payload for a data version: prefer the Blobs copy
 // (keyed by the caller via _graph_cache.blobKeyFor), fall back to Neon.
 // `store` may be null (Blobs unavailable) -> straight to Neon.
+// Warm-instance payload memo (fast-layout-v1): the api-bands payload is
+// ~32MB of JSON; re-reading and re-parsing it from Blobs on every view
+// cache-miss cost seconds before layout even started (fresh SYL/Anthem
+// computes measured 7-20s live, Aaron's budget is 5s). One entry, keyed
+// by the versioned bandsKey, so a data edit naturally misses and reloads.
+let payloadMemo = { key: null, payload: null };
 export async function loadApiBandsPayload({ sql, store, bandsKey }) {
+  if (bandsKey && payloadMemo.key === bandsKey && payloadMemo.payload) {
+    return payloadMemo.payload;
+  }
+  let payload = null;
   if (store && bandsKey) {
     try {
       const cached = await store.get(bandsKey, { type: 'json' });
-      if (cached && Array.isArray(cached.bands)) return cached;
+      if (cached && Array.isArray(cached.bands)) payload = cached;
     } catch {
       // Blob read error -> fall through to Neon.
     }
   }
-  return buildApiBandsPayload(sql);
+  if (!payload) payload = await buildApiBandsPayload(sql);
+  if (bandsKey) payloadMemo = { key: bandsKey, payload };
+  return payload;
 }
 
 // --- Background trigger ------------------------------------------------------
