@@ -358,6 +358,10 @@ export function buildMasterFromPayload(payload = {}) {
         city: band.city || '',
         state: band.state || '',
         country: band.country || '',
+        formedInCity: band.formed_in_city || '',
+        formedInState: band.formed_in_state || '',
+        formedInCountry: band.formed_in_country || '',
+        alsoCities: Array.isArray(band.also_cities) ? band.also_cities : [],
         genre: band.genre || '',
       });
     }
@@ -373,6 +377,10 @@ export function buildMasterFromPayload(payload = {}) {
         city: member.city || '',
         state: member.state || '',
         country: member.country || '',
+        originCity: member.origin_city || '',
+        originState: member.origin_state || '',
+        originCountry: member.origin_country || '',
+        alsoCities: Array.isArray(member.also_cities) ? member.also_cities : [],
         instrument1: member.instrument1 || '',
         instrument2: member.instrument2 || '',
         popularity_score: member.popularity_score != null ? Number(member.popularity_score) : 0,
@@ -407,6 +415,10 @@ export function buildMasterFromPayload(payload = {}) {
       city: band.city || '',
       state: band.state || '',
       country: band.country || '',
+      formedInCity: band.formed_in_city || '',
+      formedInState: band.formed_in_state || '',
+      formedInCountry: band.formed_in_country || '',
+      alsoCities: Array.isArray(band.also_cities) ? band.also_cities : [],
       genre: band.genre || '',
     });
   }
@@ -425,6 +437,10 @@ export function buildMasterFromPayload(payload = {}) {
       city: member.city || '',
       state: member.state || '',
       country: member.country || '',
+      originCity: member.origin_city || '',
+      originState: member.origin_state || '',
+      originCountry: member.origin_country || '',
+      alsoCities: Array.isArray(member.also_cities) ? member.also_cities : [],
       instrument1: member.instrument1 || '',
       instrument2: member.instrument2 || '',
       popularity_score: member.popularity_score != null ? Number(member.popularity_score) : 0,

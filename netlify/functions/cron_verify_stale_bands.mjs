@@ -91,7 +91,12 @@ function buildSources(mbArtist, wikiPage) {
 // been checked are prioritized over ones merely due for a refresh.
 export async function selectStaleBands(sql, limit) {
   return sql`
-    select b.id, b.name, b.city, b.country, b.genre, b.years_active, v.verified_at
+    select b.id, b.name, b.city, b.state, b.country, b.genre, b.years_active,
+           to_jsonb(b) ->> 'formed_in_city' as formed_in_city,
+           to_jsonb(b) ->> 'formed_in_state' as formed_in_state,
+           to_jsonb(b) ->> 'formed_in_country' as formed_in_country,
+           coalesce(to_jsonb(b) -> 'also_cities', '[]'::jsonb) as also_cities,
+           v.verified_at
     from bands b
     left join verifications v on v.band_id = b.id
     where v.verified_at is null

@@ -68,7 +68,7 @@ const BLOCKED_LINK_RE = /(?:https?:\/\/|www\.|[a-z0-9-]+\.(?:com|net|org|io|co|f
 // Fields the client may PATCH, and how to normalize each. Sparse body: only
 // keys present in the request are considered — this drives both the diff
 // computation and the UPDATE's SET clause.
-const EDITABLE_FIELDS = ['name', 'city', 'state', 'country', 'genre', 'years_active', 'label', 'albums', 'bio'];
+const EDITABLE_FIELDS = ['name', 'city', 'state', 'country', 'formed_in_city', 'formed_in_state', 'formed_in_country', 'also_cities', 'genre', 'years_active', 'label', 'albums', 'bio'];
 
 function asTrimmedString(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -122,6 +122,23 @@ function normalizeField(field, rawValue, pendingCountry) {
       const v = normalizeStateCode(rawValue, pendingCountry);
       if (v.length > LIMITS.state) throw { error: 'state must be a 2-letter USPS code', field: 'state' };
       return v;
+    }
+    case 'formed_in_city':
+      return asTrimmedString(rawValue).slice(0, LIMITS.city);
+    case 'formed_in_country':
+      return normalizeCountryCode(rawValue);
+    case 'formed_in_state':
+      return normalizeStateCode(rawValue, pendingCountry);
+    case 'also_cities': {
+      // Sparse relocation list: [{city, state, country, years?}], max 5.
+      // Evidence-only by policy; endpoint just validates shape.
+      if (!Array.isArray(rawValue)) throw { error: 'also_cities must be an array', field };
+      return rawValue.slice(0, 5).map((c) => ({
+        city: asTrimmedString(c && c.city).slice(0, LIMITS.city),
+        state: normalizeStateCode(c && c.state, normalizeCountryCode(c && c.country)),
+        country: normalizeCountryCode(c && c.country),
+        ...(c && c.years ? { years: asTrimmedString(c.years).slice(0, 40) } : {}),
+      })).filter((c) => c.city);
     }
     case 'genre':
       return asTrimmedString(rawValue).slice(0, LIMITS.genre);
@@ -219,7 +236,14 @@ export default async (req, context) => {
       }
       const oldValue = existing[field] ?? '';
       const newValue = normalized ?? '';
-      if (oldValue !== newValue) {
+      const differs = field === 'also_cities'
+        ? JSON.stringify(oldValue || []) !== JSON.stringify(newValue || [])
+        : oldValue !== newValue;
+      // Pre-migration safety: silently skip formation fields if the
+      // columns do not exist yet (deploy order cannot break edits).
+      if (['formed_in_city', 'formed_in_state', 'formed_in_country', 'also_cities'].includes(field)
+          && !(field in existing)) continue;
+      if (differs) {
         changes[field] = { old: existing[field] ?? null, new: normalized || null };
       }
       if (field === 'name') normalizedName = normalized;
@@ -292,6 +316,7 @@ export default async (req, context) => {
     // interpolating the field name into the query text is safe.
     const setFragments = Object.keys(changes).map(field => {
       const value = changes[field].new;
+      if (field === 'also_cities') return sql`also_cities = ${JSON.stringify(value || [])}::jsonb`;
       return sql`${sql.unsafe(field)} = ${value}`;
     });
     // Attribution: a signed-in editor becomes edited_by (which also feeds

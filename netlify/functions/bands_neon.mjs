@@ -69,6 +69,7 @@ export default async (req) => {
       // without them so deploy order can never break /api/bands.
       sql`
         select id, name, city, state, country, genre, years_active, label, albums, bio, csv_origin, created_at,
+               formed_in_city, formed_in_state, formed_in_country, also_cities,
                bio_source, bio_source_url, bio_license, bio_attributed_at,
                -- Phase 3: creator id, so the edit panel can show the link
                -- fields only to the band's creator (server still enforces).
@@ -78,6 +79,7 @@ export default async (req) => {
       `,
       sql`
         select id, name, city, state, country, instrument1, instrument2, years_active, bio,
+               origin_city, origin_state, origin_country, also_cities,
                bio_source, bio_source_url, bio_license, bio_attributed_at,
                coalesce(popularity_score, 0) as popularity_score
         from band_members
@@ -111,7 +113,7 @@ export default async (req) => {
       return await buildPayloadWithAttribution();
     } catch (err) {
       const msg = String((err && err.message) || err || '');
-      if (!/bio_source|bio_license|bio_attributed/.test(msg)) throw err;
+      if (!/bio_source|bio_license|bio_attributed|formed_in|origin_|also_cities/.test(msg)) throw err;
       console.warn('bands_neon: attribution columns missing, serving without them', msg);
       const [bands, members, memberships, band_links, member_links] = await Promise.all([
         sql`select id, name, city, state, country, genre, years_active, label, albums, bio, csv_origin, created_at, added_by from bands order by name`,
