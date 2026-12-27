@@ -3336,6 +3336,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   color: var(--color-text); font-size: var(--text-xs); font-weight: 600;
   text-align: left; cursor: pointer;
 }
+.node-card__verify-toggle.node-card__provenance-badge[hidden] { display: none; }
 .node-card__provenance-badge .provenance-grade-dot {
   flex: none; width: 10px; height: 10px; border-radius: 50%;
   background: #9aa3ad;
@@ -5188,6 +5189,14 @@ main.layout { padding: 0 !important; gap: 0 !important; }
                     target.bioSourceUrl = entity.bio_source_url || '';
                     target.bioLicense = entity.bio_license || '';
                     target.bioAttributedAt = entity.bio_attributed_at || '';
+                    // city-formation-v1: formation/origin + also-cities ride graph-card.
+                    target.formedInCity = entity.formed_in_city || '';
+                    target.formedInState = entity.formed_in_state || '';
+                    target.formedInCountry = entity.formed_in_country || '';
+                    target.originCity = entity.origin_city || '';
+                    target.originState = entity.origin_state || '';
+                    target.originCountry = entity.origin_country || '';
+                    target.alsoCities = Array.isArray(entity.also_cities) ? entity.also_cities : [];
                   }
                   const memberships = Array.isArray(payload.memberships) ? payload.memberships : [];
                   const seenLinks = new Set(master.links.map(link => {
@@ -7341,6 +7350,55 @@ function downloadPngBlob(blob) {
       return city || country || '';
     }
 
+    // city-formation-v1 (Aaron, Dec 27): primary city = known-for/home
+    // city (identity + scene); formation city is first-class too, listed
+    // explicitly when it differs; also-cities are real relocations only.
+    // Symmetry: search/scene/verifier treat home and formation equally;
+    // members mirror with origin (hometown/birthplace, evidence only).
+    function alsoCitiesOf(node) {
+      const raw = node && node.alsoCities;
+      const arr = Array.isArray(raw) ? raw : [];
+      return arr.filter(c => c && (c.city || c.state || c.country));
+    }
+    function formedInLabel(node) {
+      if (!node || !node.formedInCity) return '';
+      return locationLabel({ city: node.formedInCity, state: node.formedInState, country: node.formedInCountry });
+    }
+    function originLabel(node) {
+      if (!node || !node.originCity) return '';
+      return locationLabel({ city: node.originCity, state: node.originState, country: node.originCountry });
+    }
+    function samePlaceLabel(a, b) {
+      return Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+    }
+    // Every place a node belongs to, for search + scene symmetry:
+    // home, formation/origin, and also-cities, each with its role.
+    function nodePlaces(node) {
+      const places = [];
+      const home = locationLabel(node);
+      if (home) places.push({ key: locationKey(node), label: home, role: node.type === 'band' ? 'home' : 'based' });
+      const formed = node.type === 'band' ? formedInLabel(node) : originLabel(node);
+      if (formed && !samePlaceLabel(formed, home)) {
+        const src = node.type === 'band'
+          ? { city: node.formedInCity, state: node.formedInState, country: node.formedInCountry }
+          : { city: node.originCity, state: node.originState, country: node.originCountry };
+        places.push({ key: locationKey(src), label: formed, role: node.type === 'band' ? 'formed' : 'origin' });
+      }
+      alsoCitiesOf(node).forEach(c => {
+        const label = locationLabel(c);
+        if (label && !places.some(p => samePlaceLabel(p.label, label))) {
+          places.push({ key: locationKey(c), label, role: 'also' });
+        }
+      });
+      return places;
+    }
+    function nodeMatchesScene(node, sceneKey) {
+      return nodePlaces(node).some(p => p.key && p.key === sceneKey);
+    }
+    function nodePlacesSearchText(node) {
+      return nodePlaces(node).map(p => p.label).join(' ');
+    }
+
     const LEGACY_COUNTRY_ALIASES = {
       'NZ': 'NZL',
       'AU': 'AUS',
@@ -7739,7 +7797,7 @@ function downloadPngBlob(blob) {
           // suffix when several bands share one name (see
           // normalizeNeonToRows), so titles stay clean while ids stay unique.
           const bandDisplayName = (row.bandName || '').trim() || source;
-          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, genre, yearsActive: bandYearsActive, bio: bandBio, bioSource: row.bandBioSource || '', bioSourceUrl: row.bandBioSourceUrl || '', bioLicense: row.bandBioLicense || '', bioAttributedAt: row.bandBioAttributedAt || '', createdAt: bandCreatedAt, uuid: (row.bandUuid || '').trim() });
+          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, formedInCity: normalizeLocationField(row.bandFormedInCity), formedInState: normalizeState(row.bandFormedInState, normalizeCountry(row.bandFormedInCountry)), formedInCountry: normalizeCountry(row.bandFormedInCountry), alsoCities: Array.isArray(row.bandAlsoCities) ? row.bandAlsoCities : [], genre, yearsActive: bandYearsActive, bio: bandBio, bioSource: row.bandBioSource || '', bioSourceUrl: row.bandBioSourceUrl || '', bioLicense: row.bandBioLicense || '', bioAttributedAt: row.bandBioAttributedAt || '', createdAt: bandCreatedAt, uuid: (row.bandUuid || '').trim() });
         } else {
           const existingBand = nodeMap.get(source);
           if (genre && !existingBand.genre) existingBand.genre = genre;
@@ -7754,9 +7812,17 @@ function downloadPngBlob(blob) {
             existingBand.bioAttributedAt = row.bandBioAttributedAt || '';
           }
           if (bandCreatedAt && !existingBand.createdAt) existingBand.createdAt = bandCreatedAt;
+          if (row.bandFormedInCity && !existingBand.formedInCity) {
+            existingBand.formedInCity = normalizeLocationField(row.bandFormedInCity);
+            existingBand.formedInState = normalizeState(row.bandFormedInState, normalizeCountry(row.bandFormedInCountry));
+            existingBand.formedInCountry = normalizeCountry(row.bandFormedInCountry);
+          }
+          if (Array.isArray(row.bandAlsoCities) && row.bandAlsoCities.length && !(existingBand.alsoCities || []).length) {
+            existingBand.alsoCities = row.bandAlsoCities;
+          }
         }
         if (!nodeMap.has(personId)) {
-          nodeMap.set(personId, { id: personId, name: target, type: 'person', city: memberCity, state: memberState, country: memberCountry, instrument1, instrument2, bio, bioSource: row.memberBioSource || '', bioSourceUrl: row.memberBioSourceUrl || '', bioLicense: row.memberBioLicense || '', bioAttributedAt: row.memberBioAttributedAt || '', yearsActive: personYearsActive, uuid: (row.memberUuid || '').trim(), popularity_score: Number(row.memberPopularity) || 0 });
+          nodeMap.set(personId, { id: personId, name: target, type: 'person', city: memberCity, state: memberState, country: memberCountry, originCity: normalizeLocationField(row.memberOriginCity), originState: normalizeState(row.memberOriginState, normalizeCountry(row.memberOriginCountry)), originCountry: normalizeCountry(row.memberOriginCountry), alsoCities: Array.isArray(row.memberAlsoCities) ? row.memberAlsoCities : [], instrument1, instrument2, bio, bioSource: row.memberBioSource || '', bioSourceUrl: row.memberBioSourceUrl || '', bioLicense: row.memberBioLicense || '', bioAttributedAt: row.memberBioAttributedAt || '', yearsActive: personYearsActive, uuid: (row.memberUuid || '').trim(), popularity_score: Number(row.memberPopularity) || 0 });
         } else {
           const existing = nodeMap.get(personId);
           if (!existing.instrument1 && instrument1) existing.instrument1 = instrument1;
@@ -7771,6 +7837,14 @@ function downloadPngBlob(blob) {
           if (personYearsActive && !existing.yearsActive) existing.yearsActive = personYearsActive;
           if (!existing.uuid && row.memberUuid) existing.uuid = String(row.memberUuid).trim();
           if (!existing.city && memberCity) { existing.city = memberCity; existing.state = memberState; existing.country = memberCountry; }
+          if (row.memberOriginCity && !existing.originCity) {
+            existing.originCity = normalizeLocationField(row.memberOriginCity);
+            existing.originState = normalizeState(row.memberOriginState, normalizeCountry(row.memberOriginCountry));
+            existing.originCountry = normalizeCountry(row.memberOriginCountry);
+          }
+          if (Array.isArray(row.memberAlsoCities) && row.memberAlsoCities.length && !(existing.alsoCities || []).length) {
+            existing.alsoCities = row.memberAlsoCities;
+          }
         }
 
         links.push({
@@ -7973,6 +8047,14 @@ function downloadPngBlob(blob) {
           yearsActive: band.years_active || '',
           bio: band.bio || '',
           memberBio: member.bio || '',
+          bandFormedInCity: band.formed_in_city || '',
+          bandFormedInState: band.formed_in_state || '',
+          bandFormedInCountry: band.formed_in_country || '',
+          bandAlsoCities: Array.isArray(band.also_cities) ? band.also_cities : [],
+          memberOriginCity: member.origin_city || '',
+          memberOriginState: member.origin_state || '',
+          memberOriginCountry: member.origin_country || '',
+          memberAlsoCities: Array.isArray(member.also_cities) ? member.also_cities : [],
           bandBioSource: band.bio_source || '',
           bandBioSourceUrl: band.bio_source_url || '',
           bandBioLicense: band.bio_license || '',
@@ -9250,7 +9332,7 @@ function downloadPngBlob(blob) {
           const targetCountry = currentScene.slice('country:'.length);
           sceneIds = new Set(nodes.filter(node => normalizeCountry(node.country) === targetCountry).map(node => node.id));
         } else {
-          sceneIds = new Set(nodes.filter(node => locationKey(node) === currentScene).map(node => node.id));
+          sceneIds = new Set(nodes.filter(node => nodeMatchesScene(node, currentScene)).map(node => node.id));
         }
         nodes = nodes.filter(node => sceneIds.has(node.id));
         links = links.filter(link => sceneIds.has(link.source) && sceneIds.has(link.target));
@@ -9285,7 +9367,7 @@ function downloadPngBlob(blob) {
         const term = foldDiacritics(currentSearch).toLowerCase();
         const matchedNodes = nodes.filter(node => {
           const instruments = [node.instrument1, node.instrument2].filter(Boolean).join(' ');
-          return foldDiacritics(nodeName(node)).toLowerCase().includes(term) || foldDiacritics(instruments).toLowerCase().includes(term) || foldDiacritics(locationLabel(node)).toLowerCase().includes(term);
+          return foldDiacritics(nodeName(node)).toLowerCase().includes(term) || foldDiacritics(instruments).toLowerCase().includes(term) || foldDiacritics(nodePlacesSearchText(node)).toLowerCase().includes(term);
         });
         const matchedIds = new Set(matchedNodes.map(node => node.id));
         const keepIds = new Set(matchedIds);
@@ -9858,6 +9940,19 @@ function downloadPngBlob(blob) {
       unverified: { label: 'Source unverified', licenseBadge: null, licenseUrl: null, thirdParty: false },
     };
     const WIKI_SUFFIX_RE = /\s*source:\s*wikipedia\.?\s*$/i;
+    // city-formation-v1 cosmetic fix: the in-text source sentence can sit
+    // mid-bio (Blue \u00d6yster Cult: "Source: Wikipedia." then a More
+    // Cowbell paragraph) or name extra sources ("Source: Wikipedia and
+    // Discogs."). When the credit line renders, strip that whole sentence
+    // wherever it sits; surrounding text is untouched. Render-time only.
+    const WIKI_SOURCE_SENTENCE_RE = /[ \t]*source:\s*wikipedia\b[^.\n]*\.?[ \t]*/gi;
+    function stripWikiSourceSentence(bio) {
+      return String(bio || '')
+        .replace(WIKI_SOURCE_SENTENCE_RE, ' ')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
     // Explicit bio_source wins; the only inference allowed is the bio's
     // own in-text "Source: Wikipedia" suffix. Unknown stays unverified.
     function effectiveAttribution(node) {
@@ -9865,7 +9960,7 @@ function downloadPngBlob(blob) {
       if (source && source !== 'unverified') {
         return { source, sourceUrl: node.bioSourceUrl || null, attributedAt: node.bioAttributedAt || null };
       }
-      if (node && WIKI_SUFFIX_RE.test(node.bio || '')) {
+      if (node && /source:\s*wikipedia\b/i.test(node.bio || '')) {
         return { source: 'wikipedia', sourceUrl: node.bioSourceUrl || null, attributedAt: node.bioAttributedAt || null };
       }
       return { source: 'unverified', sourceUrl: null, attributedAt: null };
@@ -9882,7 +9977,7 @@ function downloadPngBlob(blob) {
     function makeBioRow(node) {
       const credit = bioCreditLine(node);
       const rawBio = node.bio || '';
-      const displayBio = credit ? rawBio.replace(WIKI_SUFFIX_RE, '').trim() : rawBio;
+      const displayBio = credit ? stripWikiSourceSentence(rawBio) : rawBio;
       if (!displayBio) return;
       const k = document.createElement('div');
       k.className = 'k';
@@ -9998,7 +10093,11 @@ function downloadPngBlob(blob) {
         if (node.genre) subParts.push(node.genre);
         const loc = locationLabel(node);
         if (loc) subParts.push(loc);
-        nodeCardSub.textContent = subParts.join(' · ');
+        const formed = formedInLabel(node);
+        if (formed && !samePlaceLabel(formed, loc)) subParts.push(`formed in ${formed}`);
+        nodeCardSub.textContent = subParts.join(' \u00b7 ');
+        const alsoLabels = alsoCitiesOf(node).map(c => locationLabel(c)).filter(Boolean);
+        if (alsoLabels.length) makeCardRow('Also', alsoLabels.join(' \u00b7 '));
 
         // Band's overall lifespan — always show, em-dash when missing.
         makeCardRow('Years active', node.yearsActive || '', { alwaysShow: true });
@@ -10024,6 +10123,8 @@ function downloadPngBlob(blob) {
         const subParts = [];
         if (instruments) subParts.push(instruments);
         if (loc) subParts.push(loc);
+        const origin = originLabel(node);
+        if (origin && !samePlaceLabel(origin, loc)) subParts.push(`from ${origin}`);
         // Same-name loser (same-name-people-v1): when instrument/location
         // are missing, the id's differentiator is the only thing telling
         // her card from her twin's -- surface it in the subtitle.
@@ -10033,6 +10134,8 @@ function downloadPngBlob(blob) {
         }
         nodeCardSub.textContent = subParts.join(' · ');
 
+        const personAlso = alsoCitiesOf(node).map(c => locationLabel(c)).filter(Boolean);
+        if (personAlso.length) makeCardRow('Also', personAlso.join(' \u00b7 '));
         // Person's overall career — always show, em-dash when missing.
         makeCardRow('Years active', node.yearsActive || '', { alwaysShow: true });
         makeBioRow(node);
@@ -10356,6 +10459,7 @@ function downloadPngBlob(blob) {
       container.className = 'verify-fields';
 
       Object.entries(breakdown || {}).forEach(([key, field]) => {
+        const oursText = key === 'city' && field.ours_detail ? field.ours_detail : field.ours;
         const label = VERIFY_FIELD_LABELS[key] || key;
         const scoreText = typeof field.score === 'number' ? String(field.score) : EM_DASH_VERIFY;
         const scoreClass = verifyScoreClass(field.score);
@@ -10367,7 +10471,8 @@ function downloadPngBlob(blob) {
             <span class="verify-field__label">${escapeVerifyText(label)}</span>
             <span class="${scoreClass}">${scoreText}</span>
           </div>
-          <div class="verify-field__row"><span class="verify-field__src">Ours</span><span class="verify-field__val">${escapeVerifyText(field.ours)}</span></div>
+          <div class="verify-field__row"><span class="verify-field__src">Ours</span><span class="verify-field__val">${escapeVerifyText(oursText)}</span></div>
+          ${key === 'city' && field.matched ? `<div class="verify-field__row"><span class="verify-field__src">Matched</span><span class="verify-field__val">${escapeVerifyText(field.matched)}</span></div>` : ''}
           <div class="verify-field__row"><span class="verify-field__src">MusicBrainz</span><span class="verify-field__val">${escapeVerifyText(musicbrainzCellText(field))}</span></div>
           <div class="verify-field__row"><span class="verify-field__src">Wikipedia</span><span class="verify-field__val">${escapeVerifyText(wikipediaCellText(field))}</span></div>
         `;
@@ -10457,7 +10562,7 @@ function downloadPngBlob(blob) {
       const label = pending
         ? 'Verifying\u2026'
         : verification
-          ? `Verified \u00b7 ${grade}${count ? ` \u00b7 ${count} source${count === 1 ? '' : 's'}` : ''}`
+          ? `${count ? 'Verified' : 'Checked'} \u00b7 ${grade}${count ? ` \u00b7 ${count} source${count === 1 ? '' : 's'}` : ' \u00b7 no sources'}`
           : 'Provenance';
       nodeCardVerifyToggle.innerHTML =
         `<span class="provenance-grade-dot" aria-hidden="true"></span>` +
@@ -14933,10 +15038,11 @@ function downloadPngBlob(blob) {
       const seenLocationKeys = new Set();
       const scenes = [];
       master.nodes.forEach(node => {
-        const key = locationKey(node);
-        if (!key || seenLocationKeys.has(key)) return;
-        seenLocationKeys.add(key);
-        scenes.push({ key, label: locationLabel(node) });
+        nodePlaces(node).forEach(place => {
+          if (!place.key || seenLocationKeys.has(place.key)) return;
+          seenLocationKeys.add(place.key);
+          scenes.push({ key: place.key, label: place.label });
+        });
       });
       scenes.sort((a, b) => a.label.localeCompare(b.label));
       scenes.forEach(scene => {
@@ -15024,10 +15130,11 @@ function downloadPngBlob(blob) {
           if (!graphState || !graphState.master) return [];
           const counts = new Map();
           graphState.master.nodes.forEach(node => {
-            const key = locationKey(node);
-            if (!key) return;
-            if (!counts.has(key)) counts.set(key, { key, label: locationLabel(node), count: 0 });
-            counts.get(key).count += 1;
+            nodePlaces(node).forEach(place => {
+              if (!place.key) return;
+              if (!counts.has(place.key)) counts.set(place.key, { key: place.key, label: place.label, count: 0 });
+              counts.get(place.key).count += 1;
+            });
           });
           return Array.from(counts.values())
             .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
