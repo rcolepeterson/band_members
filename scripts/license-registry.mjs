@@ -71,14 +71,21 @@ export const LICENSE_REGISTRY = {
 export const BIO_SOURCES = Object.keys(LICENSE_REGISTRY);
 
 const WIKI_SUFFIX_RE = /\s*source:\s*wikipedia\.?\s*$/i;
+// city-formation-v1: source sentence may sit mid-bio or name extra
+// sources; strip the whole sentence wherever it sits (render-time).
+const WIKI_SOURCE_SENTENCE_RE = /[ \t]*source:\s*wikipedia\b[^.\n]*\.?[ \t]*/gi;
 
 export function hasWikiSuffix(bio) {
-  return WIKI_SUFFIX_RE.test(String(bio || ''));
+  return /source:\s*wikipedia\b/i.test(String(bio || ''));
 }
 
 // Render-time only: stored bios are never destructively edited in v1.
 export function stripBioSuffix(bio) {
-  return String(bio || '').replace(WIKI_SUFFIX_RE, '').trim();
+  return String(bio || '')
+    .replace(WIKI_SOURCE_SENTENCE_RE, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 // Effective attribution for a node/row. An explicit bio_source wins.
