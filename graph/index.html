@@ -3323,6 +3323,46 @@ main.layout { padding: 0 !important; gap: 0 !important; }
   background: none; border: none; color: var(--color-primary-hover);
   cursor: pointer; padding: var(--space-2) 0; font-size: var(--text-xs);
 }
+/* license-attribution-v1: ONE verification/provenance badge pinned at
+   the card bottom (replaces the 'Show verification details' text
+   link). Fixed min-height so the badge never changes height across
+   Solid/Good/Provisional/Conflict grades. Grey/charcoal card language
+   retained; grade is a quiet dot + word, never a badge farm. */
+.node-card__verify-toggle.node-card__provenance-badge {
+  display: flex; align-items: center; gap: var(--space-2);
+  width: 100%; min-height: 44px; box-sizing: border-box;
+  margin-top: 24px; padding: 10px 14px;
+  background: var(--cleanup-shift); border: 0; border-radius: 12px;
+  color: var(--color-text); font-size: var(--text-xs); font-weight: 600;
+  text-align: left; cursor: pointer;
+}
+.node-card__provenance-badge .provenance-grade-dot {
+  flex: none; width: 10px; height: 10px; border-radius: 50%;
+  background: #9aa3ad;
+}
+.node-card__provenance-badge[data-grade="Solid"] .provenance-grade-dot { background: #7cc57c; }
+.node-card__provenance-badge[data-grade="Good"] .provenance-grade-dot { background: #a8c686; }
+.node-card__provenance-badge[data-grade="Provisional"] .provenance-grade-dot { background: #d4b46a; }
+.node-card__provenance-badge[data-grade="Conflict"] .provenance-grade-dot { background: #d47474; }
+.node-card__provenance-badge .provenance-badge__chev { margin-left: auto; color: var(--color-text-muted); }
+.bio-credit-line {
+  margin-top: 6px; font-size: 12px; line-height: 1.4;
+  color: var(--color-text-muted);
+}
+.bio-credit-line a { color: var(--color-primary-hover); text-decoration: none; }
+.bio-credit-line a:hover { text-decoration: underline; }
+.verify-license-row {
+  margin-top: 12px; padding: 12px; border-radius: 12px;
+  background: var(--cleanup-shift);
+  font-size: var(--text-xs); line-height: 1.5; color: var(--color-text-muted);
+}
+.verify-license-row a { color: var(--color-primary-hover); text-decoration: none; }
+.verify-license-row a:hover { text-decoration: underline; }
+.verify-license-badge {
+  display: inline-block; padding: 1px 8px; border-radius: var(--radius-full);
+  background: rgba(192, 192, 192, 0.16); color: var(--color-text);
+  font-weight: 600;
+}
 /* PR 4b: stacked-list layout for the verification details panel.
    Each field is a small block: a header line with the field name +
    colored score, then three source rows (Ours / MusicBrainz /
@@ -4885,7 +4925,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
         scoreVerification). The toggle button's own click handler just
         flips `hidden` -- standard progressive disclosure, no re-fetching.
       -->
-      <button type="button" class="node-card__verify-toggle" id="node-card-verify-toggle" hidden>Show verification details</button>
+      <button type="button" class="node-card__verify-toggle node-card__provenance-badge" id="node-card-verify-toggle" aria-expanded="false" hidden></button>
       <div class="node-card__verify-details" id="node-card-verify-details" hidden></div>
       <!--
         Signed-out discoverability hint, retired 2026-11-04: the pencil
@@ -5143,6 +5183,11 @@ main.layout { padding: 0 !important; gap: 0 !important; }
                       if (entity[field] != null) target[field] = entity[field];
                     });
                     if (entity.years_active != null) target.yearsActive = entity.years_active;
+                    // license-attribution-v1: attribution rides graph-card.
+                    target.bioSource = entity.bio_source || '';
+                    target.bioSourceUrl = entity.bio_source_url || '';
+                    target.bioLicense = entity.bio_license || '';
+                    target.bioAttributedAt = entity.bio_attributed_at || '';
                   }
                   const memberships = Array.isArray(payload.memberships) ? payload.memberships : [];
                   const seenLinks = new Set(master.links.map(link => {
@@ -7694,7 +7739,7 @@ function downloadPngBlob(blob) {
           // suffix when several bands share one name (see
           // normalizeNeonToRows), so titles stay clean while ids stay unique.
           const bandDisplayName = (row.bandName || '').trim() || source;
-          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, genre, yearsActive: bandYearsActive, bio: bandBio, createdAt: bandCreatedAt, uuid: (row.bandUuid || '').trim() });
+          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, genre, yearsActive: bandYearsActive, bio: bandBio, bioSource: row.bandBioSource || '', bioSourceUrl: row.bandBioSourceUrl || '', bioLicense: row.bandBioLicense || '', bioAttributedAt: row.bandBioAttributedAt || '', createdAt: bandCreatedAt, uuid: (row.bandUuid || '').trim() });
         } else {
           const existingBand = nodeMap.get(source);
           if (genre && !existingBand.genre) existingBand.genre = genre;
@@ -7702,15 +7747,27 @@ function downloadPngBlob(blob) {
           if (bandYearsActive && !existingBand.yearsActive) existingBand.yearsActive = bandYearsActive;
           // First non-empty band bio wins; later rows don't overwrite.
           if (bandBio && !existingBand.bio) existingBand.bio = bandBio;
+          if (row.bandBioSource && !existingBand.bioSource) {
+            existingBand.bioSource = row.bandBioSource;
+            existingBand.bioSourceUrl = row.bandBioSourceUrl || '';
+            existingBand.bioLicense = row.bandBioLicense || '';
+            existingBand.bioAttributedAt = row.bandBioAttributedAt || '';
+          }
           if (bandCreatedAt && !existingBand.createdAt) existingBand.createdAt = bandCreatedAt;
         }
         if (!nodeMap.has(personId)) {
-          nodeMap.set(personId, { id: personId, name: target, type: 'person', city: memberCity, state: memberState, country: memberCountry, instrument1, instrument2, bio, yearsActive: personYearsActive, uuid: (row.memberUuid || '').trim(), popularity_score: Number(row.memberPopularity) || 0 });
+          nodeMap.set(personId, { id: personId, name: target, type: 'person', city: memberCity, state: memberState, country: memberCountry, instrument1, instrument2, bio, bioSource: row.memberBioSource || '', bioSourceUrl: row.memberBioSourceUrl || '', bioLicense: row.memberBioLicense || '', bioAttributedAt: row.memberBioAttributedAt || '', yearsActive: personYearsActive, uuid: (row.memberUuid || '').trim(), popularity_score: Number(row.memberPopularity) || 0 });
         } else {
           const existing = nodeMap.get(personId);
           if (!existing.instrument1 && instrument1) existing.instrument1 = instrument1;
           if (!existing.instrument2 && instrument2) existing.instrument2 = instrument2;
           if (!existing.bio && bio) existing.bio = bio;
+          if (row.memberBioSource && !existing.bioSource) {
+            existing.bioSource = row.memberBioSource;
+            existing.bioSourceUrl = row.memberBioSourceUrl || '';
+            existing.bioLicense = row.memberBioLicense || '';
+            existing.bioAttributedAt = row.memberBioAttributedAt || '';
+          }
           if (personYearsActive && !existing.yearsActive) existing.yearsActive = personYearsActive;
           if (!existing.uuid && row.memberUuid) existing.uuid = String(row.memberUuid).trim();
           if (!existing.city && memberCity) { existing.city = memberCity; existing.state = memberState; existing.country = memberCountry; }
@@ -7916,6 +7973,14 @@ function downloadPngBlob(blob) {
           yearsActive: band.years_active || '',
           bio: band.bio || '',
           memberBio: member.bio || '',
+          bandBioSource: band.bio_source || '',
+          bandBioSourceUrl: band.bio_source_url || '',
+          bandBioLicense: band.bio_license || '',
+          bandBioAttributedAt: band.bio_attributed_at || '',
+          memberBioSource: member.bio_source || '',
+          memberBioSourceUrl: member.bio_source_url || '',
+          memberBioLicense: member.bio_license || '',
+          memberBioAttributedAt: member.bio_attributed_at || '',
           personYearsActive: member.years_active || '',
           memberYearsActive: membership.tenure || '',
           bandCreatedAt: band.created_at || ''
@@ -7956,6 +8021,7 @@ function downloadPngBlob(blob) {
     window.__verifications = new Map();
     const verificationsMap = window.__verifications;
     const verifyInFlightOrDone = new Set();
+    const verifyStatusFetched = new Set();
 
     // Shared 5-point star path (viewBox 0 0 24 24), reused for both the
     // popover chip and the graph-node badge so the two always look like
@@ -9777,6 +9843,92 @@ function downloadPngBlob(blob) {
       nodeCardRows.appendChild(v);
     }
 
+
+    // license-attribution-v1: inline mirror of scripts/license-registry.mjs
+    // (this card code is a classic inline script, so it cannot import the
+    // module; tests/license-attribution.test.mjs pins both copies to the
+    // same vocabulary/badges). Terms verified 2026-12-27.
+    const LICENSE_REGISTRY = {
+      wikipedia: { label: 'Wikipedia', licenseBadge: 'CC BY-SA', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', creditPrefix: 'Bio', thirdParty: true },
+      wikidata: { label: 'Wikidata', licenseBadge: 'CC0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', creditPrefix: 'Data', thirdParty: true },
+      musicbrainz: { label: 'MusicBrainz', licenseBadge: 'CC0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', creditPrefix: 'Data', thirdParty: true },
+      discogs: { label: 'Discogs', licenseBadge: null, licenseUrl: null, creditPrefix: 'Data provided by', thirdParty: true, provenanceOnly: true },
+      'hand-built': { label: 'Six Degrees', licenseBadge: null, licenseUrl: null, thirdParty: false },
+      user: { label: 'Contributor', licenseBadge: null, licenseUrl: null, thirdParty: false },
+      unverified: { label: 'Source unverified', licenseBadge: null, licenseUrl: null, thirdParty: false },
+    };
+    const WIKI_SUFFIX_RE = /\s*source:\s*wikipedia\.?\s*$/i;
+    // Explicit bio_source wins; the only inference allowed is the bio's
+    // own in-text "Source: Wikipedia" suffix. Unknown stays unverified.
+    function effectiveAttribution(node) {
+      const source = node && LICENSE_REGISTRY[node.bioSource] ? node.bioSource : null;
+      if (source && source !== 'unverified') {
+        return { source, sourceUrl: node.bioSourceUrl || null, attributedAt: node.bioAttributedAt || null };
+      }
+      if (node && WIKI_SUFFIX_RE.test(node.bio || '')) {
+        return { source: 'wikipedia', sourceUrl: node.bioSourceUrl || null, attributedAt: node.bioAttributedAt || null };
+      }
+      return { source: 'unverified', sourceUrl: null, attributedAt: null };
+    }
+    function bioCreditLine(node) {
+      const attr = effectiveAttribution(node);
+      const reg = LICENSE_REGISTRY[attr.source];
+      if (!reg || !reg.thirdParty || reg.provenanceOnly) return null;
+      return { attr, reg, text: `${reg.creditPrefix}: ${reg.label}, ${reg.licenseBadge}` };
+    }
+    // Bio row with the legal credit line directly under the bio text.
+    // The redundant in-text suffix is stripped at render time only,
+    // and only when the credit line renders in its place.
+    function makeBioRow(node) {
+      const credit = bioCreditLine(node);
+      const rawBio = node.bio || '';
+      const displayBio = credit ? rawBio.replace(WIKI_SUFFIX_RE, '').trim() : rawBio;
+      if (!displayBio) return;
+      const k = document.createElement('div');
+      k.className = 'k';
+      k.textContent = 'Bio';
+      const v = document.createElement('div');
+      v.className = 'v';
+      const bioText = document.createElement('div');
+      bioText.textContent = displayBio;
+      v.appendChild(bioText);
+      if (credit) {
+        const line = document.createElement('div');
+        line.className = 'bio-credit-line';
+        if (credit.attr.sourceUrl) {
+          const a = document.createElement('a');
+          a.href = credit.attr.sourceUrl;
+          a.target = '_blank'; a.rel = 'noopener';
+          a.textContent = `${credit.reg.creditPrefix}: ${credit.reg.label}`;
+          line.appendChild(a);
+          line.appendChild(document.createTextNode(', '));
+        } else {
+          line.appendChild(document.createTextNode(`${credit.reg.creditPrefix}: ${credit.reg.label}, `));
+        }
+        const lic = document.createElement('a');
+        lic.href = credit.reg.licenseUrl;
+        lic.target = '_blank'; lic.rel = 'noopener';
+        lic.textContent = credit.reg.licenseBadge;
+        line.appendChild(lic);
+        v.appendChild(line);
+      }
+      nodeCardRows.appendChild(k);
+      nodeCardRows.appendChild(v);
+    }
+    function verificationGrade(verification) {
+      if (!verification || typeof verification.overall_score !== 'number') return null;
+      const conflicts = Array.isArray(verification.conflicts) ? verification.conflicts : [];
+      if (conflicts.length || verification.overall_score < 40) return 'Conflict';
+      if (verification.overall_score >= 85) return 'Solid';
+      if (verification.overall_score >= 60) return 'Good';
+      return 'Provisional';
+    }
+    function verificationSourceCount(verification) {
+      const src = (verification && verification.sources) || {};
+      return ['musicbrainz', 'wikipedia', 'wikidata', 'discogs']
+        .filter(key => src[key] && (src[key].url || src[key].mbid || src[key].title)).length;
+    }
+
     // "Members · 21" rather than "Members".
     //
     // The mobile sheet opens in Peek, which clips the list to two rows. With a
@@ -9852,7 +10004,7 @@ function downloadPngBlob(blob) {
         makeCardRow('Years active', node.yearsActive || '', { alwaysShow: true });
         makeCardRow('Label', node.label || '');
         makeCardRow('Albums', node.albums || '');
-        makeCardRow('Bio', node.bio || '');
+        makeBioRow(node);
 
         // Members sorted by tenure start (earliest joiner first) with the
         // tenure years shown next to each name inside the chip.
@@ -9883,7 +10035,7 @@ function downloadPngBlob(blob) {
 
         // Person's overall career — always show, em-dash when missing.
         makeCardRow('Years active', node.yearsActive || '', { alwaysShow: true });
-        makeCardRow('Bio', node.bio || '');
+        makeBioRow(node);
 
         // Resume-style band list: oldest tenure first, tenure years next
         // to each band name so the user can see "joined Nirvana 1990,
@@ -10228,39 +10380,96 @@ function downloadPngBlob(blob) {
     // Fully rebuild the details panel's contents (table + sources footer)
     // for one verification payload. Called once per populateNodeCard, not
     // wired to be incremental -- the whole panel is cheap enough to redraw.
-    function renderVerifyDetailsPanel(verification) {
+    function renderVerifyDetailsPanel(verification, node) {
       nodeCardVerifyDetails.innerHTML = '';
-      nodeCardVerifyDetails.appendChild(buildVerifyDetailsTable(verification.breakdown));
-
-      const sources = document.createElement('div');
-      sources.className = 'verify-sources';
-      const parts = [];
-      const mb = verification.sources && verification.sources.musicbrainz;
-      const wiki = verification.sources && verification.sources.wikipedia;
-      if (mb && mb.url) parts.push(`<a href="${mb.url}" target="_blank" rel="noopener">MusicBrainz</a>`);
-      if (wiki && wiki.url) parts.push(`<a href="${wiki.url}" target="_blank" rel="noopener">Wikipedia</a>`);
-      const sourceLinks = parts.length ? parts.join(' \u00b7 ') : 'No source links available';
-      sources.innerHTML = `${sourceLinks} \u00b7 verified ${relativeTime(verification.verified_at)}`;
-      nodeCardVerifyDetails.appendChild(sources);
+      const attr = effectiveAttribution(node || {});
+      const reg = LICENSE_REGISTRY[attr.source];
+      if (verification && verification.breakdown) {
+        nodeCardVerifyDetails.appendChild(buildVerifyDetailsTable(verification.breakdown));
+        const sources = document.createElement('div');
+        sources.className = 'verify-sources';
+        const parts = [];
+        const mb = verification.sources && verification.sources.musicbrainz;
+        const wiki = verification.sources && verification.sources.wikipedia;
+        if (mb && mb.url) parts.push(`<a href="${escapeVerifyText(mb.url)}" target="_blank" rel="noopener">MusicBrainz</a>`);
+        if (wiki && wiki.url) parts.push(`<a href="${escapeVerifyText(wiki.url)}" target="_blank" rel="noopener">Wikipedia</a>`);
+        const sourceLinks = parts.length ? parts.join(' \u00b7 ') : 'No source links available';
+        const grade = verificationGrade(verification);
+        sources.innerHTML = `${grade ? escapeVerifyText(grade) + ' \u00b7 ' : ''}${sourceLinks} \u00b7 verified ${relativeTime(verification.verified_at)}`;
+        nodeCardVerifyDetails.appendChild(sources);
+        const conflicts = Array.isArray(verification.conflicts) ? verification.conflicts : [];
+        if (conflicts.length) {
+          const c = document.createElement('div');
+          c.className = 'verify-sources';
+          c.textContent = `Conflicts: ${conflicts.map(x => x.type || 'identity').join(', ')}`;
+          nodeCardVerifyDetails.appendChild(c);
+        }
+      }
+      // License row: source, license badge, source + license links,
+      // last-attributed date. Unverified shows here and only here.
+      const row = document.createElement('div');
+      row.className = 'verify-license-row';
+      if (attr.source === 'unverified') {
+        row.textContent = 'Bio source unverified — queued for verification. No source is claimed until one is confirmed.';
+      } else if (attr.source === 'discogs') {
+        row.textContent = 'Data provided by Discogs (verification evidence only).';
+      } else if (reg && reg.thirdParty) {
+        const bits = [];
+        bits.push(attr.sourceUrl
+          ? `<a href="${escapeVerifyText(attr.sourceUrl)}" target="_blank" rel="noopener">${escapeVerifyText(reg.label)}</a>`
+          : escapeVerifyText(reg.label));
+        bits.push(`<span class="verify-license-badge">${escapeVerifyText(reg.licenseBadge)}</span>`);
+        bits.push(`<a href="${escapeVerifyText(reg.licenseUrl)}" target="_blank" rel="noopener">license</a>`);
+        if (attr.attributedAt) bits.push(`attributed ${escapeVerifyText(String(attr.attributedAt).slice(0, 10))}`);
+        row.innerHTML = `Bio source: ${bits.join(' \u00b7 ')}`;
+      } else {
+        row.textContent = attr.source === 'user'
+          ? 'Bio: contributor-supplied, verified before landing.'
+          : 'Bio: Six Degrees original.';
+      }
+      nodeCardVerifyDetails.appendChild(row);
     }
 
     // Build the small silver-star + score chip shown next to the band name.
     // `pending` renders the "Verifying..." italic state used while an
     // auto-triggered check is in flight (see triggerAutoVerify below).
+    // license-attribution-v1 one-badge rule: the silver-star name chip
+    // is retired; the single badge pinned at the card bottom carries
+    // grade + source count. Kept as a clear-only shim so existing
+    // callers stay valid.
     function renderVerifyChipContent(overallScore, pending) {
       nodeCardVerifyChip.innerHTML = '';
-      if (pending) {
-        const span = document.createElement('span');
-        span.className = 'verification-chip pending';
-        span.textContent = 'Verifying against MusicBrainz + Wikipedia\u2026';
-        nodeCardVerifyChip.appendChild(span);
+    }
+
+    function renderProvenanceBadge(node, verification, pending) {
+      const attr = effectiveAttribution(node);
+      const hasAttribution = attr.source !== 'unverified';
+      if (!verification && !hasAttribution && !pending) {
+        nodeCardVerifyToggle.hidden = true;
+        nodeCardVerifyToggle.onclick = null;
         return;
       }
-      const chip = document.createElement('span');
-      chip.className = 'verification-chip';
-      chip.title = 'Cross-checked against MusicBrainz and Wikipedia \u2014 click to see details';
-      chip.innerHTML = `<svg viewBox="0 0 24 24" class="silver-star"><path d="${SILVER_STAR_PATH_D}"></path></svg><span>${overallScore}</span>`;
-      nodeCardVerifyChip.appendChild(chip);
+      const grade = verificationGrade(verification);
+      const count = verificationSourceCount(verification);
+      nodeCardVerifyToggle.hidden = false;
+      nodeCardVerifyToggle.dataset.grade = grade || '';
+      nodeCardVerifyToggle.setAttribute('aria-expanded', 'false');
+      const label = pending
+        ? 'Verifying\u2026'
+        : verification
+          ? `Verified \u00b7 ${grade}${count ? ` \u00b7 ${count} source${count === 1 ? '' : 's'}` : ''}`
+          : 'Provenance';
+      nodeCardVerifyToggle.innerHTML =
+        `<span class="provenance-grade-dot" aria-hidden="true"></span>` +
+        `<span>${escapeVerifyText(label)}</span>` +
+        `<span class="provenance-badge__chev" aria-hidden="true">\u25be</span>`;
+      nodeCardVerifyToggle.onclick = pending ? null : () => {
+        const nowHidden = nodeCardVerifyDetails.hidden;
+        if (nowHidden) renderVerifyDetailsPanel(verification, node);
+        nodeCardVerifyDetails.hidden = !nowHidden;
+        nodeCardVerifyToggle.setAttribute('aria-expanded', nowHidden ? 'true' : 'false');
+        requestAnimationFrame(() => positionNodeCard());
+      };
     }
 
     // Top-level entry point called from populateNodeCard for every node
@@ -10282,36 +10491,38 @@ function downloadPngBlob(blob) {
 
       if (node.type !== 'band') return;
       const bandId = bandUuidForNode(node);
-      if (!bandId) return; // CSV-fallback mode -- no backend id to key on
-
-      const verification = verificationsMap.get(bandId);
+      const verification = bandId ? verificationsMap.get(bandId) : null;
       if (verification && typeof verification.overall_score === 'number') {
-        renderVerifyChipContent(verification.overall_score, false);
-        nodeCardVerifyToggle.hidden = false;
-        nodeCardVerifyToggle.textContent = 'Show verification details';
-        nodeCardVerifyToggle.onclick = () => {
-          const nowHidden = nodeCardVerifyDetails.hidden;
-          if (nowHidden) renderVerifyDetailsPanel(verification);
-          nodeCardVerifyDetails.hidden = !nowHidden;
-          nodeCardVerifyToggle.textContent = nowHidden ? 'Hide verification details' : 'Show verification details';
-          // PR 4b fix: re-run positioning after the card's height changes.
-          // positionNodeCard() reads offsetHeight to decide whether to flip
-          // above/below the node and to clamp inside the viewport, so it
-          // must be called AFTER the DOM has reflowed with the new height.
-          // Using rAF is safer than a bare call because the toggle happens
-          // synchronously and the browser hasn't laid out the new content.
-          requestAnimationFrame(() => positionNodeCard());
-        };
+        renderProvenanceBadge(node, verification, false);
         return;
       }
-
-      // No verification cached yet. Auto-fire only when signed in AND we
-      // haven't already tried this band_id this session (debounce set).
+      // Governor mode never bulk-loads verifications at boot, so fetch
+      // this band's cached status once on card open and upgrade the
+      // badge in place when it lands.
+      if (bandId && !verificationsMap.has(bandId) && !verifyStatusFetched.has(bandId)) {
+        verifyStatusFetched.add(bandId);
+        fetch(`/api/verify-band-status?band_ids=${encodeURIComponent(bandId)}`)
+          .then(res => (res.ok ? res.json() : null))
+          .then(data => {
+            const v = data && data.verifications ? data.verifications[bandId] : null;
+            verificationsMap.set(bandId, v || null);
+            if (v && nodeCardState.node && nodeCardState.node.id === node.id) {
+              renderProvenanceBadge(node, v, false);
+            }
+          })
+          .catch(() => {});
+      }
+      // Attributed bio with no verification row yet: badge opens the
+      // provenance/license row. Unverified + unverified: no badge.
+      if (effectiveAttribution(node).source !== 'unverified') {
+        renderProvenanceBadge(node, null, false);
+        return;
+      }
+      if (!bandId) return;
       const user = loadCurrentUser();
-      if (!user) return; // signed out -- silently skip, no badge, no pending state
-      if (verifyInFlightOrDone.has(bandId)) return; // already tried/in flight this session
-
-      renderVerifyChipContent(null, true); // pending state
+      if (!user) return;
+      if (verifyInFlightOrDone.has(bandId)) return;
+      renderProvenanceBadge(node, null, true);
       triggerAutoVerify(node, bandId, user);
     }
 
