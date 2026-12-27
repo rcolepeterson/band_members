@@ -22,9 +22,10 @@ assert.ok(bridgeStart >= 0, 'governor card bridge comment must exist in graph/in
 // Window covers the whole bridge: 8000 was enough until the member-links
 // fold (Dec 2026) lengthened the governor branch by ~1k; the same-name
 // people uuid resolution (Dec 2026) lengthened it again, so the bridge's
-// own open() calls now sit just past 10000. 10500 still stops well short
-// of the unrelated open() calls further down the file (~12600+).
-const bridge = INDEX_HTML.slice(bridgeStart, bridgeStart + 10500);
+// own open() calls now sit just past 10000. city-formation-v1 added
+// formation/origin fields to the entity patch (~450 chars), pushing
+// them to ~10900. 11500 still stops short of unrelated open() calls.
+const bridge = INDEX_HTML.slice(bridgeStart, bridgeStart + 11500);
 
 test('bridge looks the target up by the selected node id', () => {
   assert.ok(
