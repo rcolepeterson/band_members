@@ -40,6 +40,16 @@
  * asymptotes so big rosters stop spraying into comet tails. The
  * monotonic floor increment decays the same way, so radius stays
  * strictly monotonic with rank but bounded.
+ * WEDGE SUBTREES (2026-12-26, Aaron): the hand-placed-8 lessons as a
+ * general algorithm. Each anchor member owns a wedge sector (shared
+ * boundaries with its neighbours, width weighted by subtree size);
+ * that member's other bands are placed on a staircase arc INSIDE the
+ * wedge instead of the old perpendicular line, which sprayed bands
+ * across neighbouring subtrees and collapsed dense views (SYL 2deg
+ * diagonal spine, 3deg centre pileup) into label collisions. A final
+ * label-aware declutter pass then resolves remaining label-box
+ * overlaps, accepting only moves that improve a combined
+ * label/crossing/separation/clearance score.
  * Every other layer is unchanged: view selection/caps, claim order and
  * popularity blend, member -> bands line placement, refinement,
  * compaction, labels, camera, radial dispatch for hops 4-6.
@@ -241,6 +251,169 @@ export function fanVertices(count, minSeparation, direction, { anchor = false, w
   return vertices;
 }
 
+
+/**
+ * Wedge arc vertices for a member's other bands (wedge-subtree v1).
+ * Bands sit on a staircase arc inside the member's sector: sector
+ * boundaries are shared with neighbouring subtrees, so a band never
+ * lands in another member's wedge. Radius grows until adjacent bands
+ * clear ~1.6 minSeparations of chord inside the sector, and steps out
+ * per rank so horizontal labels each own a band (staircase fan).
+ * Sub-sectors are weighted by each band's subtree size.
+ */
+export function wedgeVertices(count, minSeparation, direction, { sectorWidth = null, weights = null } = {}) {
+  if (count <= 0) return [];
+  const w = weights && weights.length === count ? weights : new Array(count).fill(1);
+  const spreadCap = sectorWidth && sectorWidth > 0
+    ? Math.min(sectorWidth * 0.94, Math.PI * 1.05)
+    : Math.min(Math.PI * 0.85, (40 + 16 * count) * Math.PI / 180);
+  const spacing = minSeparation * 1.6;
+  let radius = minSeparation * (2.3 + 0.3 * Math.sqrt(count));
+  if (count > 1 && spreadCap > 0.05) {
+    const needed = spacing / (2 * Math.sin(spreadCap / (2 * (count - 1))));
+    radius = Math.max(radius, Math.min(needed, minSeparation * 9));
+  }
+  const totalW = w.reduce((sum, v) => sum + Math.max(v, 0.01), 0);
+  const vertices = [];
+  let angle = direction + spreadCap / 2;
+  let prevRadius = 0;
+  for (let i = 0; i < count; i++) {
+    const sector = count === 1 ? 0 : spreadCap * Math.max(w[i], 0.01) / totalW;
+    const mid = count === 1 ? direction : angle - sector / 2;
+    angle -= sector;
+    const r = Math.max(radius + i * minSeparation * 0.45, prevRadius + (i ? minSeparation * 0.3 : 0));
+    prevRadius = r;
+    vertices.push({ x: Math.cos(mid) * r, y: Math.sin(mid) * r });
+  }
+  return vertices;
+}
+
+/**
+ * Label-aware declutter (wedge-subtree v1): resolve estimated label-box
+ * overlaps left by placement/refinement. Label boxes are estimated in
+ * layout units from the fitted scale (bbox -> ~1250x760px), side away
+ * from the anchor. Iterations push overlapping pairs apart mostly
+ * vertically with a weak spring home; an iteration is kept only if the
+ * combined score (label overlap + crossings + separation + node-edge
+ * clearance) improves, so declutter can never trade readable names for
+ * a crossing pileup or a node on a foreign thread. Anchor never moves.
+ */
+export function declutterLabels(positions, nodes, links, anchorId, minSeparation) {
+  const ids = [...positions.keys()];
+  if (ids.length < 3) return 0;
+  const nameOf = new Map((nodes || []).map(n => [n.id, n.name || n.id]));
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  positions.forEach(pt => {
+    minX = Math.min(minX, pt.x); maxX = Math.max(maxX, pt.x);
+    minY = Math.min(minY, pt.y); maxY = Math.max(maxY, pt.y);
+  });
+  const unitPerPx = Math.max((maxX - minX) / 1250, (maxY - minY) / 760, 0.5);
+  const anchorPos = positions.get(anchorId) || { x: 0, y: 0 };
+  const home = new Map(ids.map(id => [id, { ...positions.get(id) }]));
+  const boxOf = id => {
+    const pt = positions.get(id);
+    const w = (String(nameOf.get(id) || id).length * 6.8 + 18) * unitPerPx;
+    const h = 16 * unitPerPx;
+    const left = pt.x < anchorPos.x;
+    return {
+      x0: left ? pt.x - w - 8 * unitPerPx : pt.x + 8 * unitPerPx,
+      x1: left ? pt.x - 8 * unitPerPx : pt.x + 8 * unitPerPx + w,
+      y0: pt.y - h / 2, y1: pt.y + h / 2,
+    };
+  };
+  const score = () => {
+    let overlap = 0;
+    const boxes = ids.map(boxOf);
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const ox = Math.min(boxes[i].x1, boxes[j].x1) - Math.max(boxes[i].x0, boxes[j].x0);
+        const oy = Math.min(boxes[i].y1, boxes[j].y1) - Math.max(boxes[i].y0, boxes[j].y0);
+        if (ox > 0 && oy > 0) overlap += (ox * oy) / (unitPerPx * unitPerPx);
+      }
+    }
+    let close = 0;
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = positions.get(ids[i]), b = positions.get(ids[j]);
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < minSeparation * 0.85) close += (minSeparation * 0.85 - d) / unitPerPx;
+      }
+    }
+    let clearance = 0;
+    const clearDist = minSeparation * 0.4;
+    for (const link of links || []) {
+      const aId = typeof link.source === 'object' ? link.source.id : link.source;
+      const bId = typeof link.target === 'object' ? link.target.id : link.target;
+      const p1 = positions.get(aId), p2 = positions.get(bId);
+      if (!p1 || !p2) continue;
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-9) continue;
+      for (const nid of ids) {
+        if (nid === aId || nid === bId) continue;
+        const np = positions.get(nid);
+        let t = ((np.x - p1.x) * dx + (np.y - p1.y) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(np.x - (p1.x + t * dx), np.y - (p1.y + t * dy));
+        if (d < clearDist) clearance += (clearDist - d) / unitPerPx;
+      }
+    }
+    return overlap + countCrossings(positions, links) * 500 + close * 8 + clearance * 200;
+  };
+  let best = score();
+  let stepScale = 1;
+  for (let iter = 0; iter < 90 && stepScale > 0.03; iter++) {
+    const snapshot = new Map(ids.map(id => [id, { ...positions.get(id) }]));
+    const boxes = new Map(ids.map(id => [id, boxOf(id)]));
+    const push = new Map(ids.map(id => [id, { x: 0, y: 0 }]));
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = boxes.get(ids[i]), b = boxes.get(ids[j]);
+        const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+        const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+        const pa = positions.get(ids[i]), pb = positions.get(ids[j]);
+        const nodeDist = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+        if (ox > 0 && oy > 0) {
+          const dy = (oy / 2 + 1) * (pa.y <= pb.y ? -1 : 1);
+          push.get(ids[i]).y += dy;
+          push.get(ids[j]).y -= dy;
+          if (ox < oy * 2) {
+            const dx = (ox / 4) * (pa.x <= pb.x ? -1 : 1);
+            push.get(ids[i]).x += dx;
+            push.get(ids[j]).x -= dx;
+          }
+        } else if (nodeDist < minSeparation * 0.85 && nodeDist > 0.01) {
+          const need = (minSeparation * 0.85 - nodeDist) / 2;
+          const ux = (pb.x - pa.x) / nodeDist, uy = (pb.y - pa.y) / nodeDist;
+          push.get(ids[i]).x -= ux * need; push.get(ids[i]).y -= uy * need;
+          push.get(ids[j]).x += ux * need; push.get(ids[j]).y += uy * need;
+        }
+      }
+    }
+    let moved = false;
+    for (const id of ids) {
+      if (id === anchorId) continue;
+      const pt = positions.get(id), pu = push.get(id), hm = home.get(id);
+      const dx = pu.x * stepScale + (hm.x - pt.x) * 0.015;
+      const dy = pu.y * stepScale + (hm.y - pt.y) * 0.015;
+      const cap = minSeparation * 0.6;
+      const len = Math.hypot(dx, dy);
+      const k = len > cap ? cap / len : 1;
+      if (Math.abs(dx * k) > 0.05 || Math.abs(dy * k) > 0.05) moved = true;
+      pt.x += dx * k; pt.y += dy * k;
+    }
+    if (!moved) break;
+    const next = score();
+    if (next < best - 0.5) {
+      best = next;
+    } else {
+      snapshot.forEach((pt, id) => positions.set(id, pt));
+      stepScale *= 0.5;
+    }
+  }
+  return best;
+}
+
 /**
  * Get popularity weight for a band.
  * Returns 0-1 weight based on popularity_score.
@@ -289,6 +462,8 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
   // Track claim popularity: for each node, the max popularity of bands that placed it
   // Higher popularity = stronger claim = more pull on shared vertices
   const claimPopularity = new Map();
+  // Wedge sectors owned by anchor members (shared boundaries).
+  const wedgeSectors = new Map();
   
   // Build adjacency: node -> list of neighbors
   const adjacency = new Map();
@@ -394,7 +569,25 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
       // Sole-band person views also keep it: compressing that fan pulls
       // a member onto the anchor->band thread (sole-band clearance gate).
       const personAnchor = nodeMap.get(anchorId)?.type === 'person';
-      vertices = fanVertices(N, minSeparation, direction, {
+      if (isAnchorBand) {
+        // Record each member's wedge sector (same weighted subdivision
+        // fanVertices uses, direction -PI/2, full 360deg): neighbours
+        // share the boundary angle, and the member's other bands are
+        // placed inside this sector by wedgeVertices.
+        const totalW = weights.reduce((sum, v) => sum + Math.max(v, 0.01), 0);
+        let edge = direction + Math.PI;
+        ordered.forEach((memberId, i) => {
+          const sector = Math.PI * 2 * Math.max(weights[i], 0.01) / totalW;
+          wedgeSectors.set(memberId, { mid: edge - sector / 2, width: sector });
+          edge -= sector;
+        });
+      }
+      // Dense non-anchor fans need a longer spoke or adjacent members
+      // land inside one label width of each other (SYL 3deg centre).
+      // Band-anchor views only: person views keep comet-cap geometry
+      // (sole-band clearance gate).
+      const fanScale = (isAnchorBand || personAnchor) ? 1 : 1 + Math.min(0.5, Math.max(0, N - 6) * 0.06);
+      vertices = fanVertices(N, minSeparation * fanScale, direction, {
         anchor: isAnchorBand, weights,
         cometCap: personAnchor && !soleBandShape ? COMET_CAP : Infinity,
       });
@@ -482,9 +675,25 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
       // Reorder unvisited to match ordered, and use line vertices
       unvisited.length = 0;
       ordered.forEach(id => unvisited.push(id));
-      vertices = soleBandSeed && current.id === anchorId
-        ? [{ x: minSeparation, y: 0 }]
-        : lineVertices;
+      if (soleBandSeed && current.id === anchorId) {
+        vertices = [{ x: minSeparation, y: 0 }];
+      } else if (current.id !== anchorId) {
+        // Wedge subtree: bands on a staircase arc inside this member's
+        // sector (shared boundaries), opening outward from the parent.
+        // The old perpendicular line sprayed bands across neighbouring
+        // subtrees (SYL diagonal spine / centre pileup).
+        const sector = wedgeSectors.get(current.id);
+        const outward = sector ? sector.mid
+          : Math.atan2(currentPos.y - current.parentY, currentPos.x - current.parentX);
+        const bandWeights = ordered.map(bandId =>
+          Math.sqrt(Math.max(1, (bandMembers.get(bandId)?.size || 1))));
+        vertices = wedgeVertices(N, minSeparation, outward, {
+          sectorWidth: sector ? sector.width : null,
+          weights: bandWeights,
+        });
+      } else {
+        vertices = lineVertices;
+      }
     }
     
     unvisited.forEach((neighborId, index) => {
@@ -577,7 +786,11 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
   // zero crossings and minimum separation. (Aaron, 2026-10-15: Home was
   // too spread out; radius reduction had no visual effect due to auto-fit.)
   compactPolygon(positions, links, minSeparation);
-  
+
+  // Label-aware declutter last: placement/refinement/compaction optimise
+  // nodes and crossings, not the text boxes Aaron actually reads.
+  declutterLabels(positions, nodes, links, anchorId, minSeparation);
+
   return positions;
 }
 
