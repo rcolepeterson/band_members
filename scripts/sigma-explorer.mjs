@@ -356,6 +356,29 @@ export function governorRetryMessage(kind) {
   return 'Constellation loading — tap to retry.';
 }
 
+// View-fetch wait budget (Aaron, 2026-12-26: max 5s load; SYL degree tap
+// sat behind an 8s abort while the pill already claimed the wider view).
+// One attempt gets at most 4.5s; the ONLY automatic second attempt is a
+// poll after the server explicitly answered 202 {status:'computing'}
+// (giant view, background worker running) -- a slow or timed-out compute
+// is never blindly retried, it lands in the retry state. The poll waits
+// GOVERNOR_COMPUTING_POLL_DELAY_MS and then gets only whatever of the 5s
+// total budget remains, so the visitor's whole wait stays <= 5s either
+// way. governorViewAttemptTimeoutMs returns 0 when no budget remains.
+export const GOVERNOR_VIEW_BUDGET_MS = 5000;
+export const GOVERNOR_VIEW_FETCH_TIMEOUT_MS = 4500;
+export const GOVERNOR_COMPUTING_POLL_DELAY_MS = 1200;
+// A submitted search shares the same 5s budget as the view fetch it
+// leads to (the deadline rides through governorOpenSearchResult), and
+// the search hop itself is capped so it cannot starve the view fetch.
+export const GOVERNOR_SEARCH_FETCH_TIMEOUT_MS = 2000;
+export function governorViewAttemptTimeoutMs(elapsedMs) {
+  const elapsed = Math.max(0, Number(elapsedMs) || 0);
+  const remaining = GOVERNOR_VIEW_BUDGET_MS - elapsed;
+  if (remaining <= 0) return 0;
+  return Math.min(remaining, GOVERNOR_VIEW_FETCH_TIMEOUT_MS);
+}
+
 // PARITY FIX (governor-node-parity-v1): the kind a governor view node is
 // drawn with. The silver ringed star belongs to ONE musician — the
 // project's default anchor (Aaron McRae, homeStarId) — never to
@@ -1352,6 +1375,13 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-mobile-expand{display:flex;gap:2px;background:rgba(255,255,255,0.05);border-radius:999px;padding:3px}
 #${STAGE_ID} .sigma-mobile-expand button{width:auto;min-width:44px;border:0 !important;background:none;color:#9c9c9c;font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:44px}
 #${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#f0a13c;color:#1a1206;font-weight:600}
+/* Degree pending (2026-12-26, SYL): aria-pressed always names the degree
+   actually rendered; the segment a fetch is heading for pulses instead of
+   claiming the view early. On failure the pulse clears and the pressed
+   segment never moved, so pill and constellation cannot disagree. */
+#${STAGE_ID} .sigma-mobile-expand button.is-pending{color:#ffc978;box-shadow:inset 0 0 0 1px rgba(255,201,120,0.65);animation:sigma-degree-pending 900ms ease-in-out infinite}
+@keyframes sigma-degree-pending{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#${STAGE_ID} .sigma-mobile-expand button.is-pending{animation:none;opacity:.75}}
 #${STAGE_ID} .sigma-profile-legal{padding:8px 12px 4px;font-size:12px;color:#8a8a8a;text-align:center}
 #${STAGE_ID} .sigma-profile-legal a{display:inline;width:auto;padding:0;border:0;font-size:12px;color:#8a8a8a}
 /* Search card never scrolls (Aaron, 2026-12-21): smaller Jump-to pills,
@@ -2956,6 +2986,7 @@ export function initSigmaExplorer({
         anchorId,
         minSeparation: 140,
         hops: state.maxHops,
+        budgetMs: 2800,
       });
     } else {
       positions = radialLayout({
@@ -3907,6 +3938,34 @@ export function initSigmaExplorer({
   // against the full corpus before sending the view; the local computation
   // from view links is only a fallback for views that lack them.
 
+  // Degree-pill truth (2026-12-26, SYL): state.maxHops/maxNodes describe
+  // the RENDERED view only -- setGovernorView writes them when a view
+  // lands, and no caller writes them before a fetch any more. The degree
+  // a fetch is heading for lives here instead, purely as a pending mark:
+  // the target segment pulses (is-pending) while aria-pressed stays on
+  // the rendered degree, and failure simply clears the mark, leaving the
+  // pill exactly where the constellation is. Keyed by thinking token so
+  // a superseded fetch can never clear a newer fetch's mark.
+  let governorPendingDegree = null; // { hops, token, anchorId }
+  function syncDegreePending() {
+    stage.querySelectorAll('.sigma-mobile-expand button').forEach(button => {
+      const pending = Boolean(governorPendingDegree)
+        && Number(button.dataset.degree) === Math.min(governorPendingDegree.hops, 4);
+      button.classList.toggle('is-pending', pending);
+      if (pending) button.setAttribute('aria-busy', 'true');
+      else button.removeAttribute('aria-busy');
+    });
+  }
+  function setDegreePending(hops, token, anchorId) {
+    governorPendingDegree = { hops, token, anchorId };
+    syncDegreePending();
+  }
+  function clearDegreePending(token = null) {
+    if (token !== null && governorPendingDegree && governorPendingDegree.token !== token) return;
+    governorPendingDegree = null;
+    syncDegreePending();
+  }
+
   function governorShowRetry(pending, status) {
     state.governorFailed = true;
     state.governorPending = pending || null;
@@ -3925,16 +3984,23 @@ export function initSigmaExplorer({
     if (hubGroupsEl) hubGroupsEl.hidden = true;
     if (hubGroupsBtn) hubGroupsBtn.hidden = true;
     if (expandNoteEl) expandNoteEl.hidden = true;
+    // The pill reverts to the rendered degree with the retry state: the
+    // pending mark is already cleared by the caller, and this repaint
+    // (updateMobileNav reads state.maxHops, which only a landed view
+    // writes) guarantees no optimistic degree survives a failure.
+    if (state.view) updateMobileNav();
     setCountsOpen(true, false);
     expandBtn.disabled = true;
     expandBtn.setAttribute('aria-disabled', 'true');
   }
 
-  async function governorLoadView({ anchorId, hops, maxNodes, hubGroup, animate = true, thinkingToken = null }) {
+  async function governorLoadView({ anchorId, hops, maxNodes, hubGroup, animate = true, thinkingToken = null, waitStartedAt = null }) {
     // FIRST-GROUP ORDERING: hubGroup rides the URL as its own param (the
     // tested governorViewUrl shape is unchanged); the hub cap rides the
     // server default (hubSatelliteCap 10). A new anchor resets hubGroup
-    // at the caller; Expand keeps it (same anchor).
+    // at the caller by passing 0 explicitly; Expand keeps it (same
+    // anchor). state.hubGroup itself is only written when a view lands,
+    // like state.maxHops -- a failed fetch must not move either one.
     const group = hubGroup != null ? hubGroup : (state.hubGroup ?? 0);
     const pending = { kind: 'view', anchorId, hops, maxNodes, hubGroup: group, animate };
     // TWINKLING STARS (2026-12-12): every governor fetch thinks the same
@@ -3946,26 +4012,51 @@ export function initSigmaExplorer({
     // stale constellation, flash a stale retry, or close the new card.
     if (thinkingToken !== null && !thinking.isCurrent(thinkingToken)) return 'superseded';
     const token = thinkingToken !== null ? thinkingToken : thinking.begin();
+    // The degree this fetch is heading for pulses on the pill; the
+    // pressed segment stays on the rendered degree until the view lands
+    // (2026-12-26, SYL -- see governorPendingDegree above).
+    setDegreePending(hops, token, anchorId);
     const fail = (status) => {
       if (!thinking.isCurrent(token)) return 'superseded';
       // Stars stop first, immediately; the prior constellation and the
       // existing retry state are what the visitor sees. Never twinkle
-      // over an error, timeout included (the 8s abort lands here too).
+      // over an error, timeout included. The pending degree mark clears
+      // with it, so the pill reverts to the rendered degree.
       thinking.restore(token);
+      clearDegreePending(token);
       governorShowRetry(pending, status);
       return false;
     };
+    // Wait budget (2026-12-26): the whole load -- fetch, one 202 poll,
+    // body parse -- stays inside GOVERNOR_VIEW_BUDGET_MS. A timed-out or
+    // failed compute is never blindly retried; only an explicit 202
+    // {status:'computing'} (giant view, background worker already
+    // running) earns one poll after a short delay, with whatever budget
+    // remains. A second 202 is the retry state, same as before.
+    // A submitted search hands in its submit time, so search + view
+    // together stay inside the one 5s budget.
+    const startedAt = waitStartedAt != null ? waitStartedAt : Date.now();
+    const viewUrl = governorViewUrl(anchorId, hops, maxNodes, NEIGHBORHOOD_BUDGET.SATELLITE_CAP) +
+      `&hubGroup=${encodeURIComponent(group)}`;
     let response = null;
-    try {
-      response = await fetch(
-        governorViewUrl(anchorId, hops, maxNodes, NEIGHBORHOOD_BUDGET.SATELLITE_CAP) +
-          `&hubGroup=${encodeURIComponent(group)}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
-    } catch (e) {
-      return fail(null);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const timeoutMs = governorViewAttemptTimeoutMs(Date.now() - startedAt);
+      if (timeoutMs <= 0) return fail(null);
+      try {
+        response = await fetch(viewUrl, { signal: AbortSignal.timeout(timeoutMs) });
+      } catch (e) {
+        return fail(null);
+      }
+      if (!thinking.isCurrent(token)) return 'superseded';
+      if (response.status !== 202 || attempt > 0) break;
+      // Computing: wait, then poll once -- but only if the wait itself
+      // leaves budget for the poll; otherwise the retry state now beats
+      // a poll that cannot finish inside the budget.
+      const elapsed = Date.now() - startedAt;
+      if (governorViewAttemptTimeoutMs(elapsed + GOVERNOR_COMPUTING_POLL_DELAY_MS) <= 0) break;
+      await new Promise(resolve => setTimeout(resolve, GOVERNOR_COMPUTING_POLL_DELAY_MS));
+      if (!thinking.isCurrent(token)) return 'superseded';
     }
-    if (!thinking.isCurrent(token)) return 'superseded';
     if (!response.ok || response.status === 202) {
       return fail(response.status);
     }
@@ -3984,8 +4075,21 @@ export function initSigmaExplorer({
     // never showed stars, so succeed() changes nothing -- no flash. One
     // that lands mid fade-out simply reverses the fade from wherever it
     // had reached, over the 400ms arrival.
-    const landed = setGovernorView(view, { animate });
-    if (landed === false) { thinking.restore(token); return false; }
+    const landed = setGovernorView(view, { animate, fallbackHops: hops, fallbackMaxNodes: maxNodes });
+    if (landed === false) { thinking.restore(token); clearDegreePending(token); return false; }
+    // The view is rendered: state.maxHops/maxNodes now describe it
+    // (setGovernorView wrote them from the payload), so the pending mark
+    // clears and the pill's pressed segment -- repainted by
+    // updateChrome inside setGovernorView -- is the landed degree.
+    // hubGroup likewise settles here: the server's clamped group when it
+    // sent one, else the group this fetch actually asked for.
+    if (!view.hubGroupInfo) state.hubGroup = group;
+    clearDegreePending(token);
+    // Paint now, card or no card: the draw above mutates the graph and
+    // sets the camera, but an explicit refresh guarantees a frame with
+    // the new view instead of waiting on the next interaction/resize
+    // (2026-12-26: SYL only appeared once the search card closed).
+    renderer.refresh();
     thinking.succeed(token);
     return landed;
   }
@@ -4021,7 +4125,7 @@ export function initSigmaExplorer({
       });
   }
 
-  function setGovernorView(view, { groups, animate = true } = {}) {
+  function setGovernorView(view, { groups, animate = true, fallbackHops = null, fallbackMaxNodes = null } = {}) {
     if (!governorViewPayloadOk(view)) {
       governorShowRetry({
         kind: 'view',
@@ -4033,7 +4137,8 @@ export function initSigmaExplorer({
       return false;
     }
     const anchorId = view.anchor;
-    const hops = view.hops != null ? view.hops : state.maxHops;
+    const hops = view.hops != null ? view.hops
+      : (fallbackHops != null ? fallbackHops : state.maxHops);
 
     // Depths and positions arrive as plain objects; the local path uses Maps.
     const depthsMap = new Map();
@@ -4184,7 +4289,8 @@ export function initSigmaExplorer({
       truncated: Boolean(view.truncated),
       anchorId,
     };
-    state.maxNodes = view.maxNodes != null ? view.maxNodes : state.maxNodes;
+    state.maxNodes = view.maxNodes != null ? view.maxNodes
+      : (fallbackMaxNodes != null ? fallbackMaxNodes : state.maxNodes);
     state.maxHops = hops;
     if (!state.openingAnchorId) state.openingAnchorId = anchorId;
     // FIRST-GROUP ORDERING: the server clamps hubGroup; trust its info so
@@ -4240,15 +4346,18 @@ export function initSigmaExplorer({
     // rides into the view fetch below. Typeahead suggestions deliberately
     // never begin one -- typing must not fade the constellation away.
     const token = thinking.begin();
+    const waitStartedAt = Date.now();
     let results = null;
     try {
-      const response = await fetch(governorSearchUrl(rawQuery), { signal: AbortSignal.timeout(8000) });
+      const response = await fetch(governorSearchUrl(rawQuery),
+        { signal: AbortSignal.timeout(GOVERNOR_SEARCH_FETCH_TIMEOUT_MS) });
       if (!response.ok) throw new Error(`graph-search ${response.status}`);
       const data = await response.json();
       results = data && Array.isArray(data.results) ? data.results : [];
     } catch (e) {
       if (!thinking.isCurrent(token)) return { ok: false, reason: 'superseded' };
       thinking.restore(token);
+      clearDegreePending();
       contextEl.innerHTML = 'Search is unavailable right now — try again in a moment.';
       setCountsOpen(true, false);
       hideSuggestions();
@@ -4267,6 +4376,7 @@ export function initSigmaExplorer({
       // rows. Silently taking the first is what made person and second
       // rows unreachable (2026-12-12).
       thinking.restore(token); // a picker, not a constellation: sky back at once
+      clearDegreePending();
       input.focus(); // before rendering: the focus handler hides the box
       renderSuggestions(matches);
       return { ok: false, reason: 'exact-multiples', results: matches };
@@ -4274,6 +4384,7 @@ export function initSigmaExplorer({
     const match = matches[0];
     if (!match) {
       thinking.restore(token);
+      clearDegreePending();
       contextEl.innerHTML =
         `No match for <strong>${escapeHtml(rawQuery)}</strong> in the tree yet.`;
       setCountsOpen(true, false);
@@ -4282,15 +4393,21 @@ export function initSigmaExplorer({
       );
       return { ok: false, reason: 'not-found' };
     }
-    return governorOpenSearchResult(match, token);
+    return governorOpenSearchResult(match, token, waitStartedAt);
   }
 
   // Open ONE picked search result by its UUID -- never by re-resolving its
   // plain name, which cannot tell same-name rows apart. A band opens at one
   // degree, a person at the member default (governorHopsForAnchor).
-  async function governorOpenSearchResult(match, thinkingToken = null) {
+  async function governorOpenSearchResult(match, thinkingToken = null, waitStartedAt = null) {
     state.anchorSource = 'requested';
-    state.hubGroup = 0;
+    // Same card-covering trap as the degree segments (2026-12-26): a
+    // search result opened from inside the search card landed centred
+    // behind the opaque sheet. Collapse it so the arrival paints in the
+    // open; the exact-multiples picker never reaches here, so it keeps
+    // its card. closeMobileDrawers is hoisted from the mobile section;
+    // this only runs on a user pick/submit, after init.
+    closeMobileDrawers();
     // INTEGRATION (governor v1): search results carry Neon uuids in `id`,
     // and /api/graph-view resolves a uuid anchor server-side to its graph
     // display id (see _graph_view.mjs resolveAnchorId), returning that
@@ -4303,8 +4420,10 @@ export function initSigmaExplorer({
       anchorId: match.id || match.name,
       hops,
       maxNodes: NEIGHBORHOOD_BUDGET.MAX_NODES,
+      hubGroup: 0,
       animate: true,
       thinkingToken,
+      waitStartedAt,
     });
     if (moved === 'superseded') return { ok: false, reason: 'superseded' };
     // state.anchorId is now the server-resolved display id (view.anchor),
@@ -4319,7 +4438,6 @@ export function initSigmaExplorer({
 
   async function governorTravelTo(node) {
     state.anchorSource = 'requested';
-    state.hubGroup = 0;
     let typeHint = null;
     try {
       if (viewGraph.hasNode(node)) typeHint = viewGraph.getNodeAttribute(node, 'entityType');
@@ -4329,6 +4447,7 @@ export function initSigmaExplorer({
       anchorId: node,
       hops,
       maxNodes: NEIGHBORHOOD_BUDGET.MAX_NODES,
+      hubGroup: 0,
       animate: true,
     });
     if (moved === 'superseded') return;
@@ -4344,8 +4463,9 @@ export function initSigmaExplorer({
       maxNodes: state.maxNodes,
     });
     if (!changed) return;
-    state.maxHops = nextHops;
-    state.maxNodes = nextNodes;
+    // No optimistic state write: state.maxHops/maxNodes keep describing
+    // the rendered view until setGovernorView lands the wider one; the
+    // target degree pulses as pending meanwhile (governorLoadView).
     await governorLoadView({
       anchorId: state.anchorId,
       hops: nextHops,
@@ -4356,11 +4476,11 @@ export function initSigmaExplorer({
 
   async function governorGoHome(home) {
     const hops = governorHopsForAnchor(home, null);
-    state.hubGroup = 0;
     const moved = await governorLoadView({
       anchorId: home,
       hops: Math.min(hops, NEIGHBORHOOD_BUDGET.LANDING_MAX_DEGREE),
       maxNodes: NEIGHBORHOOD_BUDGET.LANDING_MAX_NODES,
+      hubGroup: 0,
       animate: true,
     });
     if (moved && moved !== 'superseded') openAnchorCardIfBand(state.anchorId);
@@ -4374,6 +4494,7 @@ export function initSigmaExplorer({
       anchorId: target,
       hops,
       maxNodes: NEIGHBORHOOD_BUDGET.OPENING_MAX_NODES,
+      hubGroup: 0,
       animate: true,
     });
     if (moved && moved !== 'superseded') {
@@ -4980,9 +5101,11 @@ export function initSigmaExplorer({
    * which is exactly why the pill carries a sentence.
    */
   function goHome() {
-    state.maxHops = initialHopsForAnchor(homeStarId);
     state.anchorSource = 'default';
-    state.hubGroup = 0;
+    if (!state.governor) {
+      state.maxHops = initialHopsForAnchor(homeStarId);
+      state.hubGroup = 0;
+    }
     clearHighlight();
     // The view they OPENED with, which is not necessarily the default anchor.
     // Most visitors arrive on a link shared by another user, so for them
@@ -5242,9 +5365,10 @@ export function initSigmaExplorer({
   // -- mobile bottom nav (bottom-nav-mobile-v1) ---------------------------
   // DOM exists at every viewport; CSS shows it only at <=720px, so every
   // handler here is inert on desktop. The nav never owns state the graph
-  // does not already have: degree segments write state.maxHops/maxNodes
-  // through the same render paths Expand uses, Wander/Sign in press the
-  // page's own controls, and Back is an anchor stack fed by updateChrome.
+  // does not already have: degree segments fetch/render through the same
+  // paths Expand uses (state.maxHops is written only by a landed view),
+  // Wander/Sign in press the page's own controls, and Back is an anchor
+  // stack fed by updateChrome.
   const mobileNavEl = stage.querySelector('.sigma-mobile-nav');
   const mobileCtxEl = stage.querySelector('.sigma-mobile-ctx');
   const mobileToastEl = stage.querySelector('.sigma-mobile-toast');
@@ -5348,6 +5472,9 @@ export function initSigmaExplorer({
   function setMobileDegree(degree) {
     const { degree: deg, maxNodes } = mobileDegreeBudget(degree);
     if (!state.anchorId) return;
+    // state.maxHops is the RENDERED degree (only a landed view writes
+    // it), so "already there" and the island check below read the truth
+    // even while another degree fetch is still in flight.
     if (deg === state.maxHops && state.maxNodes >= maxNodes) {
       mobileToast(`Already ${deg} degree${deg === 1 ? '' : 's'} out.`);
       return;
@@ -5355,14 +5482,37 @@ export function initSigmaExplorer({
     // A proven-whole view explains itself instead of fetching the same
     // constellation wider -- Expand's own popup, same as the footer word.
     if (deg > state.maxHops && currentExpandMessage) { toggleExpandNote(); return; }
-    state.maxHops = deg;
-    state.maxNodes = maxNodes;
+    // Re-tapping the degree already in flight for this anchor: the fetch
+    // is already heading there, so just get the card out of its way.
+    if (state.governor && governorPendingDegree
+        && governorPendingDegree.hops === deg
+        && governorPendingDegree.anchorId === state.anchorId) {
+      closeMobileDrawers();
+      return;
+    }
+    // The segments live inside the search card, an opaque sheet over the
+    // sky (94vw, up to 72dvh) that the camera fit does not reserve space
+    // for -- a degree change used to land centred behind it and only
+    // "render" when Aaron closed the card by hand (2026-12-26, SYL).
+    // Like the Jump-to chips, a degree tap is a view change: collapse
+    // the card first so the thinking stars, the arrival, and any retry
+    // state all happen in the open. The pending segment stays marked if
+    // the card is reopened mid-load; aria-pressed stays on the rendered
+    // degree until the new view lands.
+    closeMobileDrawers();
+    if (input && doc.activeElement === input) input.blur();
     if (state.governor) {
+      // No optimistic state.maxHops/maxNodes write (the SYL mismatch):
+      // governorLoadView marks deg pending and setGovernorView writes
+      // state from the landed payload; on timeout/failure the pill
+      // never moved and the retry state shows in the open sky.
       void governorLoadView({
         anchorId: state.anchorId, hops: deg, maxNodes, animate: false,
       });
       return;
     }
+    state.maxHops = deg;
+    state.maxNodes = maxNodes;
     renderNeighborhood({ anchorId: state.anchorId, maxNodes, animate: false });
   }
 
@@ -5372,18 +5522,23 @@ export function initSigmaExplorer({
       mobileToast('No previous constellation yet — tap a band or musician to travel, then Back retraces your steps.');
       return;
     }
-    mobileAnchorHistory = mobileAnchorHistory.slice(0, -1);
-    mobileSuppressHistory = true;
     state.anchorSource = 'requested';
-    state.hubGroup = 0;
     if (state.governor) {
       const hops = governorHopsForAnchor(target, null);
-      state.maxHops = hops;
-      state.maxNodes = NEIGHBORHOOD_BUDGET.MAX_NODES;
+      // Nothing is written before the view lands -- not maxHops/maxNodes
+      // (pill truth), not hubGroup, not the history stack: a failed or
+      // superseded Back leaves the rendered view and the stack exactly
+      // as they were, so Back can simply be tapped again. The landing's
+      // own history push (updateMobileNav) is undone by restoring the
+      // snapshot minus the consumed target.
+      const historyBefore = mobileAnchorHistory;
       void governorLoadView({
-        anchorId: target, hops, maxNodes: state.maxNodes, animate: true,
+        anchorId: target, hops, maxNodes: NEIGHBORHOOD_BUDGET.MAX_NODES,
+        hubGroup: 0, animate: true,
       }).then(moved => {
         if (moved && moved !== 'superseded') {
+          mobileAnchorHistory = historyBefore.slice(0, -1);
+          mobileSuppressHistory = false;
           stage.dispatchEvent(new CustomEvent('rbft:sigma-travel', {
             bubbles: true, detail: { anchorId: target },
           }));
@@ -5392,6 +5547,9 @@ export function initSigmaExplorer({
       });
       return;
     }
+    mobileAnchorHistory = mobileAnchorHistory.slice(0, -1);
+    mobileSuppressHistory = true;
+    state.hubGroup = 0;
     state.maxHops = initialHopsForAnchor(target);
     const moved = renderNeighborhood({
       anchorId: target, maxNodes: NEIGHBORHOOD_BUDGET.MAX_NODES,
