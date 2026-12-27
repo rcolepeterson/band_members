@@ -25,7 +25,7 @@ import {
   MB_RETRY_DELAYS_MS,
   MB_MAX_RETRIES,
 } from '../netlify/functions/_verify_helpers.mjs';
-import { BATCH_BUDGET_MS, RETRY_BUDGET_MS, BATCH_SIZE } from '../netlify/functions/cron_verify_stale_bands.mjs';
+import { BATCH_BUDGET_MS, RETRY_BUDGET_MS, BATCH_SIZE, CRON_MB_MAX_RETRIES } from '../netlify/functions/cron_verify_stale_bands.mjs';
 
 const BUSY_BODY = { error: 'The MusicBrainz web server is currently busy. Please try again later.' };
 
@@ -125,10 +125,14 @@ test('only transient statuses are treated as retryable', () => {
 test('the retry cost fits inside the batch budget it has to share', () => {
   // The whole point of keeping the delays short: worst-case retry time for one
   // band must be a rounding error against the batch budget, not a threat to it.
-  const worstCaseRetryMs = MB_RETRY_DELAYS_MS.reduce((a, b) => a + b, 0);
+  // Cron caps retries (CRON_MB_MAX_RETRIES); the full ladder is for the
+  // on-demand endpoint where a human waits on one band (Iron Maiden
+  // shed window measured ~6s, Dec 27 2026).
+  const worstCaseRetryMs = MB_RETRY_DELAYS_MS.slice(0, CRON_MB_MAX_RETRIES)
+    .reduce((a, b) => a + b, 0);
   assert.ok(
-    worstCaseRetryMs <= 2000,
-    `Retry budget for one band is ${worstCaseRetryMs}ms — too expensive inside a ${BATCH_BUDGET_MS}ms batch.`
+    worstCaseRetryMs <= 4000,
+    `Cron retry budget for one band is ${worstCaseRetryMs}ms — too expensive inside a ${BATCH_BUDGET_MS}ms batch.`
   );
   assert.ok(RETRY_BUDGET_MS < BATCH_BUDGET_MS, 'Retries must stop before the batch does.');
   assert.ok(

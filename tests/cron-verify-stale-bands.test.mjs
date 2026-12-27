@@ -131,8 +131,12 @@ function mockExternalFetchNoMatch() {
       return new Response(JSON.stringify({ artists: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     if (urlStr.includes('wikipedia.org')) {
-      // Any wikipedia call (summary or search) — 404 is a valid "not found"
-      // response for fetchWikipedia's direct-candidate loop.
+      // Summary 404s; search legitimately finds nothing (ok, no match).
+      // A search 404 would be a transport failure, and partial results
+      // are no longer persisted (verify-identity-v1).
+      if (urlStr.includes('list=search')) {
+        return new Response(JSON.stringify({ query: { search: [] } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       return new Response('not found', { status: 404 });
     }
     throw new Error(`unexpected fetch in test: ${urlStr}`);
@@ -187,10 +191,32 @@ test('verifyOneBand upserts and returns ok:true when at least one external servi
       const sql = makeFakeSql();
       const result = await verifyOneBand(sql, BAND_A);
       assert.equal(result.ok, true);
-      assert.equal(sql.calls.length, 1);
-      assert.ok(sql.calls[0].text.includes('insert into verifications'));
+      assert.ok(sql.calls.some(c => c.text.includes('insert into verifications')));
     } finally {
       restore();
+    }
+  }
+);
+
+test('verifyOneBand does not persist a partial result when MusicBrainz sheds load',
+  async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('musicbrainz.org')) return new Response('busy', { status: 503 });
+      if (urlStr.includes('list=search')) {
+        return new Response(JSON.stringify({ query: { search: [] } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('not found', { status: 404 });
+    };
+    try {
+      const sql = makeFakeSql();
+      const result = await verifyOneBand(sql, BAND_A, { retries: 0 });
+      assert.equal(result.ok, false);
+      assert.match(result.error, /partial/);
+      assert.equal(sql.calls.length, 0, 'partial verdict must not be cached');
+    } finally {
+      globalThis.fetch = original;
     }
   }
 );
