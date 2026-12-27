@@ -18,6 +18,8 @@ import {
   fanVertices,
   fanMemberOrder,
   COMET_CAP,
+  wedgeVertices,
+  declutterLabels,
 } from '../scripts/polygon-layout.mjs';
 
 const SEP = 140;
@@ -294,4 +296,46 @@ test('comet-cap scope: person-anchor only, band views keep linear stair', () => 
   const personPos = polygonLayout({ ...g, anchorId: 'Anchor', minSeparation: SEP, hops: 2 });
   const extent = pos => Math.max(...[...pos.values()].map(p => Math.hypot(p.x, p.y)));
   assert.ok(extent(personPos) > 0);
+});
+
+
+// Wedge subtrees (2026-12-26, Aaron hand-placed-8 lessons whole-graph):
+// member's other bands on a staircase arc inside the member's sector.
+test('wedge vertices stay inside sector, staircase radius monotonic', () => {
+  const sector = 120 * DEG;
+  const vs = wedgeVertices(8, SEP, Math.PI, { sectorWidth: sector });
+  for (const v of vs) {
+    assert.ok(Math.abs(angleDiff(angleOf(v), Math.PI)) <= sector / 2 + 1e-9,
+      'band inside wedge sector (shared boundary)');
+  }
+  const radii = vs.map(radiusOf);
+  for (let i = 1; i < radii.length; i++) assert.ok(radii[i] > radii[i - 1], 'staircase steps out');
+  for (let i = 1; i < vs.length; i++) {
+    const d = Math.hypot(vs[i].x - vs[i - 1].x, vs[i].y - vs[i - 1].y);
+    assert.ok(d >= SEP * 1.2, `adjacent wedge chord ${d}`);
+  }
+});
+
+test('declutter resolves label overlap without moving anchor', () => {
+  const nodes = [
+    { id: 'Anchor Band', name: 'Anchor Band', type: 'band' },
+    { id: 'Long Member Name One', name: 'Long Member Name One', type: 'person' },
+    { id: 'Long Member Name Two', name: 'Long Member Name Two', type: 'person' },
+    { id: 'Far', name: 'Far', type: 'person' },
+  ];
+  const links = [
+    { source: 'Anchor Band', target: 'Long Member Name One' },
+    { source: 'Anchor Band', target: 'Long Member Name Two' },
+    { source: 'Anchor Band', target: 'Far' },
+  ];
+  const positions = new Map([
+    ['Anchor Band', { x: 0, y: 0 }],
+    ['Long Member Name One', { x: 600, y: 0 }],
+    ['Long Member Name Two', { x: 610, y: 8 }],
+    ['Far', { x: -900, y: 700 }],
+  ]);
+  declutterLabels(positions, nodes, links, 'Anchor Band', SEP);
+  assert.deepEqual(positions.get('Anchor Band'), { x: 0, y: 0 });
+  const a = positions.get('Long Member Name One'), b = positions.get('Long Member Name Two');
+  assert.ok(Math.abs(a.y - b.y) > 20, `labels separated vertically (${a.y}, ${b.y})`);
 });
