@@ -358,7 +358,7 @@ export function declutterLabels(positions, nodes, links, anchorId, minSeparation
         if (d < clearDist) clearance += (clearDist - d) / unitPerPx;
       }
     }
-    return overlap + countCrossings(positions, links) * 500 + close * 8 + clearance * 200;
+    return overlap + countCrossings(positions, links) * 5000 + close * 8 + clearance * 200;
   };
   let best = score();
   let stepScale = 1;
@@ -480,9 +480,13 @@ export function untangleLayout(positions, nodes, links, anchorId, minSeparation 
     const den = (p4y - p3y) * (p2x - p1x) - (p4x - p3x) * (p2y - p1y);
     if (Math.abs(den) < 1e-9) return false;
     const ua = ((p4x - p3x) * (p1y - p3y) - (p4y - p3y) * (p1x - p3x)) / den;
-    if (ua <= 0.01 || ua >= 0.99) return false;
+    // Margin must be tiny: SYL's crossings happen right at hubs and
+    // near-coincident shared bands (Death/Death To All 3.6px apart), so
+    // ua/ub land at 0.004-0.008. A 0.01 margin made the annealer blind
+    // to 24 of 26 live crossings (it counted 2, Aaron saw ~7 rendered).
+    if (ua <= 0.0005 || ua >= 0.9995) return false;
     const ub = ((p2x - p1x) * (p1y - p3y) - (p2y - p1y) * (p1x - p3x)) / den;
-    return ub > 0.01 && ub < 0.99;
+    return ub > 0.0005 && ub < 0.9995;
   };
   // partial score over elements touching `moved` set (Set of node idx)
   function partialScore(moved) {
@@ -533,13 +537,16 @@ export function untangleLayout(positions, nodes, links, anchorId, minSeparation 
         if (d < clearDist) clear += (clearDist - d) / SEP;
       }
     }
-    return { total: cr * 100 + lab * 10 + close * 45 + len * 0.35 + clear * 30, cr, lab };
+    return { total: cr * 400 + lab * 10 + close * 45 + len * 0.35 + clear * 30, cr, lab };
   }
   const allMoved = new Set(ids.keys());
   const initial = partialScore(allMoved);
   // Gate: nothing to fix
   if (initial.cr < 2 && initial.lab < 4) return 0;
   const iters = opts.iters || Math.round(Math.min(22000, Math.max(6000, 1400000 / Math.max(40, edges.length))));
+  const untangleDeadline = opts.deadline || Infinity;
+  const untangleStart = Date.now();
+  const untangleSpan = Number.isFinite(untangleDeadline) ? Math.max(1, untangleDeadline - untangleStart) : 0;
   let seed = 2166136261;
   for (const id of [...ids].sort()) { const s = String(id); for (let i = 0; i < s.length; i++) { seed ^= s.charCodeAt(i); seed = Math.imul(seed, 16777619); } }
   seed = (seed >>> 0) || 123456789;
@@ -553,7 +560,9 @@ export function untangleLayout(positions, nodes, links, anchorId, minSeparation 
   ids.forEach((_, i) => { if (depth[i] > 0) { if (!byDepth.has(depth[i])) byDepth.set(depth[i], []); byDepth.get(depth[i]).push(i); } });
   const depthKeys = [...byDepth.keys()];
   for (let it = 0; it < iters; it++) {
-    const T = 8 * Math.pow(0.02, it / iters) + 0.01;
+    if ((it & 127) === 0 && Date.now() > untangleDeadline) break;
+    const wallFrac = untangleSpan ? Math.min(1, (Date.now() - untangleStart) / untangleSpan) : 0;
+    const T = 8 * Math.pow(0.02, Math.max(it / iters, wallFrac)) + 0.01;
     const kind = rnd();
     let moved = null;
     const saved = [];
@@ -612,14 +621,14 @@ export function untangleLayout(positions, nodes, links, anchorId, minSeparation 
     if (delta <= 0 || rnd() < Math.exp(-delta / T)) {
       afterXY.forEach(([i, x, y]) => { X[i] = x; Y[i] = y; });
       curTotal += delta; curCr += after.cr - before.cr;
-      if (curCr <= initial.cr && curTotal < bestTotal) {
+      if (curCr < bestCr || (curCr === bestCr && curTotal < bestTotal)) {
         bestTotal = curTotal; bestCr = curCr;
         bestX = Float64Array.from(X); bestY = Float64Array.from(Y);
       }
     }
     // else stay restored
   }
-  if (bestTotal >= initial.total - 0.5) return 0;
+  if (bestCr >= initial.cr && bestTotal >= initial.total - 0.5) return 0;
   ids.forEach((id, i) => { const p = positions.get(id); p.x = bestX[i]; p.y = bestY[i]; });
   return initial.cr - bestCr;
 }
@@ -645,7 +654,16 @@ export function popularityWeight(popularityScore, maxPopularity = 100) {
  * @param {number} [params.hops] - View hops; only used by the gated sole-band seed below
  * @returns {Map} positions - Map of id -> {x, y}
  */
-export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops }) {
+export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops, budgetMs = Infinity }) {
+  // HARD BUDGET (Aaron 2026-12-26: max 5s load). Layout phases share one
+  // deadline; refine gets the first slice, untangle the remainder. A phase
+  // that runs out of time returns the valid layout it has so far instead
+  // of blocking the render (SYL 3deg refine alone was 6.7s, governor sync
+  // compute timed out at 30s and the degree pill lied about the view).
+  // Opt-in: governor + client pass budgetMs explicitly; direct calls stay
+  // deterministic (a wall-clock deadline is load-dependent by nature).
+  const layoutStart = Date.now();
+  const layoutDeadline = layoutStart + Math.max(300, budgetMs);
   // ORDER-INDEPENDENCE: Sort nodes and links by ID before processing.
   // The live site builds the graph in a different order than test harnesses
   // (API order vs internal graph order). Without sorting, the same graph
@@ -988,7 +1006,7 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
   
   // REFINEMENT: separation + crossing reduction
   // This is the polygon equivalent of the ring layout's refineRingAngles + relaxLayout
-  refinePolygon(positions, links, minSeparation);
+  refinePolygon(positions, links, minSeparation, { deadline: layoutStart + Math.max(300, budgetMs) * 0.55 });
 
   // COMPACTION: pull nodes toward centroid to tighten the layout.
   // The camera auto-fits the graph bounds, so absolute scale is invisible —
@@ -1005,7 +1023,7 @@ export function polygonLayout({ nodes, links, anchorId, minSeparation = 30, hops
   // moves Aaron proved by hand on Strapping Young Lad (43 -> 5 crossings;
   // the annealer reaches 0 on the same view). Gated inside: clean views
   // and oversized views return untouched.
-  try { untangleLayout(positions, nodes, links, anchorId, minSeparation); } catch (e) { /* visual only */ }
+  try { untangleLayout(positions, nodes, links, anchorId, minSeparation, { deadline: layoutDeadline }); } catch (e) { /* visual only */ }
 
   return positions;
 }
@@ -1167,12 +1185,45 @@ function countCrossings(positions, links) {
  * @param {Array} links - Array of {source, target}
  * @param {number} minSeparation - Minimum distance between nodes
  */
-export function refinePolygon(positions, links, minSeparation) {
+export function refinePolygon(positions, links, minSeparation, opts = {}) {
   const ids = [...positions.keys()];
+  const deadline = opts.deadline || Infinity;
+  const overBudget = () => Date.now() > deadline;
+  // Delta crossing scoring: candidate moves touch 1-2 nodes, so only edge
+  // pairs incident to a moved node can change. Full countCrossings per
+  // candidate made Phase 2b O(pairs x candidates x E^2) -- 6.7s on SYL 3deg.
+  const edgeList = [];
+  const incidentEdges = new Map();
+  for (const l of links || []) {
+    const a = typeof l.source === 'object' ? l.source.id : l.source;
+    const b = typeof l.target === 'object' ? l.target.id : l.target;
+    if (!positions.has(a) || !positions.has(b) || a === b) continue;
+    const ei = edgeList.length; edgeList.push([a, b]);
+    if (!incidentEdges.has(a)) incidentEdges.set(a, []);
+    if (!incidentEdges.has(b)) incidentEdges.set(b, []);
+    incidentEdges.get(a).push(ei); incidentEdges.get(b).push(ei);
+  }
+  function crossingsTouching(movedIds) {
+    const seen = new Set(); let cr = 0;
+    for (const id of movedIds) {
+      for (const ei of incidentEdges.get(id) || []) {
+        const [a1, b1] = edgeList[ei];
+        for (let ej = 0; ej < edgeList.length; ej++) {
+          if (ej === ei) continue;
+          const key = ei < ej ? ei * 100000 + ej : ej * 100000 + ei;
+          if (seen.has(key)) continue; seen.add(key);
+          const [a2, b2] = edgeList[ej];
+          if (a1 === a2 || a1 === b2 || b1 === a2 || b1 === b2) continue;
+          if (segmentsIntersect(positions.get(a1), positions.get(b1), positions.get(a2), positions.get(b2))) cr++;
+        }
+      }
+    }
+    return cr;
+  }
   
   // Phase 1: Separation — iterate until all nodes are at least minSeparation apart
   // Or max iterations reached
-  for (let iter = 0; iter < 100; iter++) {
+  for (let iter = 0; iter < 100 && !overBudget(); iter++) {
     let moved = false;
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
@@ -1231,11 +1282,13 @@ export function refinePolygon(positions, links, minSeparation) {
   const anchorX = anchorPos ? anchorPos.x : 0;
   const anchorY = anchorPos ? anchorPos.y : 0;
   for (const id of ids) {
+    if (overBudget()) return;
     if (id === anchorId) continue;
     const pos = positions.get(id);
     if (!pos) continue;
     const origX = pos.x;
     const origY = pos.y;
+    const touchBefore2a = crossingsTouching([id]);
     // Vector from anchor to node
     const dx = origX - anchorX;
     const dy = origY - anchorY;
@@ -1272,7 +1325,7 @@ export function refinePolygon(positions, links, minSeparation) {
         }
       }
       if (valid) {
-        const newCrossings = countCrossings(positions, links);
+        const newCrossings = currentCrossings - touchBefore2a + crossingsTouching([id]);
         if (newCrossings < bestCrossings) {
           bestCrossings = newCrossings;
           bestPos = { x: cand.x, y: cand.y };
@@ -1294,8 +1347,8 @@ export function refinePolygon(positions, links, minSeparation) {
   // Aaron's insight: Matt left + Shane up together = 0 crossings
   // Single-node moves can't find this because moving Matt alone violates separation
   // or moving Shane alone doesn't help. Together, they make room for each other.
-  if (currentCrossings > 0) {
-    for (let i = 0; i < ids.length && currentCrossings > 0; i++) {
+  if (currentCrossings > 0 && ids.length <= 45) {
+    for (let i = 0; i < ids.length && currentCrossings > 0 && !overBudget(); i++) {
       for (let j = i + 1; j < ids.length && currentCrossings > 0; j++) {
         const id1 = ids[i];
         const id2 = ids[j];
@@ -1305,6 +1358,7 @@ export function refinePolygon(positions, links, minSeparation) {
         if (!pos1 || !pos2) continue;
         const orig1X = pos1.x, orig1Y = pos1.y;
         const orig2X = pos2.x, orig2Y = pos2.y;
+        const touchBefore2b = crossingsTouching([id1, id2]);
         
         // Try: move id1 to opposite side, move id2 up (north) by minSeparation
         // This is the Matt-left + Shane-up pattern
@@ -1346,7 +1400,7 @@ export function refinePolygon(positions, links, minSeparation) {
             if (pairDist < minSeparation * 0.5) valid = false;
             
             if (valid) {
-              const newCrossings = countCrossings(positions, links);
+              const newCrossings = currentCrossings - touchBefore2b + crossingsTouching([id1, id2]);
               if (newCrossings < bestPairCrossings) {
                 bestPairCrossings = newCrossings;
                 bestPair = { x1: c1.x, y1: c1.y, x2: orig2X + up.dx, y2: orig2Y + up.dy };
@@ -1370,14 +1424,15 @@ export function refinePolygon(positions, links, minSeparation) {
     }
   }
   
-  for (let iter = 0; iter < 50 && currentCrossings > 0; iter++) {
+  for (let iter = 0; iter < 50 && currentCrossings > 0 && !overBudget(); iter++) {
     let improved = false;
     // Try nudging each node
     for (const id of ids) {
       const pos = positions.get(id);
       const origX = pos.x;
       const origY = pos.y;
-      
+      const touchBeforeNudge = crossingsTouching([id]);
+
       // Try each nudge distance
       for (const nudgeDist of nudgeDists) {
         for (const dir of directions) {
@@ -1397,7 +1452,7 @@ export function refinePolygon(positions, links, minSeparation) {
           }
           
           if (valid) {
-            const newCrossings = countCrossings(positions, links);
+            const newCrossings = currentCrossings - touchBeforeNudge + crossingsTouching([id]);
             if (newCrossings < currentCrossings) {
               currentCrossings = newCrossings;
               improved = true;
@@ -1459,7 +1514,7 @@ export function refinePolygon(positions, links, minSeparation) {
   let currentStats = separationStats(positions, minSeparation);
   let currentScore = combinedScore(finalCrossings, currentStats);
   
-  for (let iter = 0; iter < 100; iter++) {
+  for (let iter = 0; iter < 100 && !overBudget(); iter++) {
     let moved = false;
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
@@ -1474,11 +1529,12 @@ export function refinePolygon(positions, links, minSeparation) {
           const ux = dx / dist;
           const uy = dy / dist;
           const origAx = a.x, origAy = a.y, origBx = b.x, origBy = b.y;
+          const touchBefore3 = crossingsTouching([ids[i], ids[j]]);
           a.x -= ux * push;
           a.y -= uy * push;
           b.x += ux * push;
           b.y += uy * push;
-          const newCrossings = countCrossings(positions, links);
+          const newCrossings = finalCrossings - touchBefore3 + crossingsTouching([ids[i], ids[j]]);
           const newStats = separationStats(positions, minSeparation);
           const newScore = combinedScore(newCrossings, newStats);
           
@@ -1504,12 +1560,13 @@ export function refinePolygon(positions, links, minSeparation) {
   // pass to clean them up, but only accept moves that don't violate separation
   // by more than 10% (to avoid undoing the separation work).
   let phase4Crossings = countCrossings(positions, links);
-  for (let iter = 0; iter < 30 && phase4Crossings > 0; iter++) {
+  for (let iter = 0; iter < 30 && phase4Crossings > 0 && !overBudget(); iter++) {
     let improved = false;
     for (const id of ids) {
       const pos = positions.get(id);
       const origX = pos.x;
       const origY = pos.y;
+      const touchBefore4 = crossingsTouching([id]);
       for (const nudgeDist of [minSeparation * 0.2, minSeparation * 0.4]) {
         for (const dir of [
           { dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 },
@@ -1530,7 +1587,7 @@ export function refinePolygon(positions, links, minSeparation) {
             }
           }
           if (valid) {
-            const newCrossings = countCrossings(positions, links);
+            const newCrossings = phase4Crossings - touchBefore4 + crossingsTouching([id]);
             if (newCrossings < phase4Crossings) {
               phase4Crossings = newCrossings;
               improved = true;
@@ -1662,7 +1719,7 @@ export function refinePolygon(positions, links, minSeparation) {
     };
     // Iterate until convergence: fixing one crossing may create another.
     // Recompute involved set each iteration to catch new crossings.
-    for (let p5iter = 0; p5iter < 5; p5iter++) {
+    for (let p5iter = 0; p5iter < 5 && !overBudget(); p5iter++) {
       const iterScore = scoreOf();
       if (iterScore === 0) break;
       let iterImproved = false;
@@ -1693,11 +1750,12 @@ export function refinePolygon(positions, links, minSeparation) {
       }
       const candidatesIter = [...involvedIter].filter(id => id !== anchorId5).sort();
       for (const id of candidatesIter) {
+        if (overBudget()) break;
         const pos = positions.get(id);
         const origX = pos.x, origY = pos.y;
         let bestX = origX, bestY = origY, bestS = scoreOf();
         if (bestS === 0) continue;
-        for (let gx = minX; gx <= maxX; gx += step) {
+        for (let gx = minX; gx <= maxX && !overBudget(); gx += step) {
           for (let gy = minY; gy <= maxY; gy += step) {
             pos.x = gx; pos.y = gy;
             const s = scoreOf();
