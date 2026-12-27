@@ -40,7 +40,7 @@ import {
   findUserByToken,
 } from './_db.mjs';
 import { consume, tooManyRequests, LIMITS as RATE_LIMITS } from './_rate_limit.mjs';
-import { fetchMusicBrainz, fetchWikipedia, scoreVerification } from './_verify_helpers.mjs';
+import { fetchMusicBrainz, fetchWikipedia, fetchWikidataRoster, scoreVerification, bandCityPlaces } from './_verify_helpers.mjs';
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours, per spec
 const MUSICBRAINZ_SLEEP_MS = 1000; // MB's documented 1 req/sec courtesy limit
@@ -123,7 +123,13 @@ export default async (req) => {
       const updatedAtMs = new Date(band.updated_at).getTime();
       const isFresh = Date.now() - verifiedAtMs < CACHE_TTL_MS;
       const isStale = updatedAtMs > verifiedAtMs;
-      if (isFresh && !isStale) {
+      // Degraded cache self-heal (Iron Maiden, Dec 27): a row scored
+      // from one source only may be a transport failure recorded as
+      // data. After an hour, re-verify on open instead of serving it
+      // for the full 24h TTL.
+      const degraded = Boolean(cached.musicbrainz_mbid) !== Boolean(cached.wikipedia_title);
+      const degradedExpired = degraded && Date.now() - verifiedAtMs > 60 * 60 * 1000;
+      if (isFresh && !isStale && !degradedExpired) {
         return ok({
           cached: true,
           band_id: band.id,
@@ -148,7 +154,7 @@ export default async (req) => {
     // limit per MB's guidelines).
     const wikiResult = await fetchWikipedia(band.name);
     await sleep(MUSICBRAINZ_SLEEP_MS);
-    const mbResult = await fetchMusicBrainz(band.name, { country: band.country });
+    const mbResult = await fetchMusicBrainz(band.name, { country: band.country, places: bandCityPlaces(band) });
 
     const mbOk = mbResult.ok;
     const wikiOk = wikiResult.ok;
@@ -169,14 +175,45 @@ export default async (req) => {
     const mbArtist = mbOk ? mbResult.artist : null;
     const wikiPage = wikiOk ? wikiResult.page : null;
 
-    const { overall_score, breakdown } = scoreVerification(band, mbArtist, wikiPage);
+    const memberRows = await sql`
+      select m.name from memberships ms join band_members m on m.id = ms.member_id
+      where ms.band_id = ${bandId}
+    `.catch(() => []);
+    const wdResult = mbArtist && mbArtist.id
+      ? await fetchWikidataRoster(mbArtist.id)
+      : { ok: true, members: [] };
+    const { overall_score, breakdown } = scoreVerification(band, mbArtist, wikiPage, {
+      ourMembers: memberRows.map(r => r.name),
+      wikidataMembers: wdResult.ok ? wdResult.members : [],
+    });
     const sources = buildSources(mbArtist, wikiPage);
 
     const warnings = [];
+    // Transport failure is not data: if either source failed (vs
+    // legitimately finding no match), return the partial result but
+    // do NOT cache it over a previous record or as a fresh verdict.
+    // The band stays stale and the next open/cron run retries.
+    const partial = !mbOk || !wikiOk;
     if (!mbOk) warnings.push(`MusicBrainz lookup failed: ${mbResult.error}`);
     else if (!mbArtist) warnings.push('No MusicBrainz match found');
     if (!wikiOk) warnings.push(`Wikipedia lookup failed: ${wikiResult.error}`);
     else if (!wikiPage) warnings.push('No Wikipedia match found');
+
+    if (partial) {
+      if (!mbOk) warnings.push(`MusicBrainz lookup failed: ${mbResult.error}`);
+      if (!wikiOk) warnings.push(`Wikipedia lookup failed: ${wikiResult.error}`);
+      return ok({
+        cached: false,
+        partial: true,
+        band_id: band.id,
+        band_name: band.name,
+        overall_score,
+        verified_at: cached ? cached.verified_at : null,
+        breakdown,
+        sources,
+        warnings,
+      });
+    }
 
     const upserted = await sql`
       insert into verifications (band_id, verified_at, overall_score, breakdown, musicbrainz_mbid, musicbrainz_url, wikipedia_title, wikipedia_url)
