@@ -54,7 +54,7 @@ import {
   dbUnavailable,
   serverError,
 } from './_db.mjs';
-import { fetchMusicBrainz, fetchWikipedia, scoreVerification } from './_verify_helpers.mjs';
+import { fetchMusicBrainz, fetchWikipedia, fetchWikidataRoster, scoreVerification, bandCityPlaces } from './_verify_helpers.mjs';
 import { compactIdentityKey, sameBandIdentity } from './_bands_write.mjs';
 
 const MUSICBRAINZ_SLEEP_MS = 1000; // MB's documented 1 req/sec courtesy limit
@@ -66,6 +66,10 @@ export const BATCH_SIZE = 10; // see header comment for the Netlify time-budget 
 // ~1.8s and accuracy on one band must not cost the rest of the batch.
 export const BATCH_BUDGET_MS = 20000;
 export const RETRY_BUDGET_MS = 14000;
+// Cron caps MusicBrainz retries at 2 (delays 1000+2500ms) so worst-case
+// retry spend fits the batch budget; the on-demand endpoint, where a
+// human waits on one band, uses the full ladder.
+export const CRON_MB_MAX_RETRIES = 2;
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -102,7 +106,8 @@ export async function selectStaleBands(sql, limit) {
     where v.verified_at is null
        or v.verified_at < now() - interval '24 hours'
        or v.verified_at < b.updated_at
-    order by v.verified_at asc nulls first
+    order by (case when v.musicbrainz_mbid is null and v.wikipedia_title is not null then 0 else 1 end),
+           v.verified_at asc nulls first
     limit ${limit}
   `;
 }
@@ -120,16 +125,31 @@ export async function verifyOneBand(sql, band, { retries } = {}) {
     // retrying a load-shedding MusicBrainz is worth ~2s on an unlucky band, but
     // not worth the batch overrunning the function's execution limit and losing
     // every band still queued behind it.
-    const mbResult = await fetchMusicBrainz(band.name, { country: band.country, retries });
+    const mbResult = await fetchMusicBrainz(band.name, { country: band.country, places: bandCityPlaces(band), retries });
 
-    if (!mbResult.ok && !wikiResult.ok) {
-      return { ok: false, error: 'both MusicBrainz and Wikipedia lookups failed' };
+    if (!mbResult.ok || !wikiResult.ok) {
+      // Partial (transport failure on either source) is not persisted:
+      // caching a one-source verdict is how Iron Maiden sat at
+      // Provisional 58. Band stays stale, next run retries it first
+      // (degraded rows sort ahead in selectStaleBands).
+      const which = [!mbResult.ok && 'MusicBrainz', !wikiResult.ok && 'Wikipedia'].filter(Boolean).join(' + ');
+      return { ok: false, error: `partial: ${which} lookup failed, not cached` };
     }
 
     const mbArtist = mbResult.ok ? mbResult.artist : null;
     const wikiPage = wikiResult.ok ? wikiResult.page : null;
 
-    const { overall_score, breakdown } = scoreVerification(band, mbArtist, wikiPage);
+    const memberRows = await sql`
+      select m.name from memberships ms join band_members m on m.id = ms.member_id
+      where ms.band_id = ${band.id}
+    `.catch(() => []);
+    const wdResult = mbArtist && mbArtist.id
+      ? await fetchWikidataRoster(mbArtist.id)
+      : { ok: true, members: [] };
+    const { overall_score, breakdown } = scoreVerification(band, mbArtist, wikiPage, {
+      ourMembers: memberRows.map(r => r.name),
+      wikidataMembers: wdResult.ok ? wdResult.members : [],
+    });
     const sources = buildSources(mbArtist, wikiPage);
 
     await sql`
@@ -186,7 +206,7 @@ export async function runBatch(sql, batchSize = BATCH_SIZE, { now = Date.now } =
     }
     console.log(`[cron:verify] checking band_id=${band.id} name="${band.name}"`);
     // Only spend attempts on MusicBrainz while there is slack for them.
-    const retries = elapsed() < RETRY_BUDGET_MS ? undefined : 0;
+    const retries = elapsed() < 6000 ? CRON_MB_MAX_RETRIES : elapsed() < RETRY_BUDGET_MS ? 1 : 0;
     const result = await verifyOneBand(sql, band, { retries });
     if (result.ok) {
       succeeded += 1;

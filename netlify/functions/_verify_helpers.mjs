@@ -15,7 +15,12 @@
 // Transient MusicBrainz conditions: the service is up but shedding load, or we
 // have been asked to slow down. Anything else is a real answer.
 export const MB_RETRY_STATUSES = new Set([429, 502, 503, 504]);
-export const MB_RETRY_DELAYS_MS = Object.freeze([600, 1200]);
+// Iron Maiden, Dec 27 2026: MusicBrainz search shed load (503) for ~6s
+// across four attempts before answering with a perfect match (Leyton,
+// heavy metal, 1975). The old 600/1200ms ladder gave up inside the shed
+// window and the Wikipedia-only result was cached as Provisional.
+// Longer ladder; callers with a batch budget pass fewer retries.
+export const MB_RETRY_DELAYS_MS = Object.freeze([1000, 2500, 5000]);
 export const MB_MAX_RETRIES = MB_RETRY_DELAYS_MS.length;
 
 function sleepMs(ms) {
@@ -178,84 +183,76 @@ function logIfRateLimited(serviceName, status) {
 // Search MusicBrainz for a band by name (+ optional country disambiguation)
 // and return the best-matching artist object, or null if nothing usable
 // came back. `fetchImpl` defaults to global fetch; tests inject a mock.
-export async function fetchMusicBrainz(bandName, { country, fetchImpl = fetch, retries = MB_MAX_RETRIES } = {}) {
+export async function fetchMusicBrainz(bandName, { country, places = [], fetchImpl = fetch, retries = MB_MAX_RETRIES } = {}) {
   const name = typeof bandName === 'string' ? bandName.trim() : '';
   if (!name) return { ok: false, error: 'no band name provided' };
 
-  let query = name;
   const alpha2 = country ? COUNTRY_ALPHA3_TO_ALPHA2[country.trim().toUpperCase()] : null;
-  if (alpha2) query += ` AND country:${alpha2}`;
+  // Exact artist-field query first: unquoted terms let unrelated artists
+  // sharing a word crowd the top 5. Plain-name fallback only when the
+  // exact query legitimately finds nothing (never on transport failure).
+  const queries = [`artist:"${name.replace(/"/g, '')}"`, name]
+    .map(q => (alpha2 ? `${q} AND country:${alpha2}` : q));
 
-  const url = `https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(query)}&fmt=json&limit=5`;
-
-  // MusicBrainz sheds load with 503 and a body reading "The MusicBrainz web
-  // server is currently busy." Measured while clearing a verification backlog:
-  // the same query answered 503, 503, then 200 with AC/DC at score 100. One
-  // attempt was all this function ever made, so a band whose single try landed
-  // on a busy moment was scored from Wikipedia alone — and every field that
-  // relies on MusicBrainz (genre tags, life-span, area) scored 0 or partial.
-  // AC/DC came out at 58. That is not a judgement about the band, it is a
-  // transport failure recorded as data, and it persists in the verifications
-  // table until something re-verifies it.
-  //
-  // The retry is deliberately small. This runs inside a scheduled function with
-  // roughly a 26-second budget for a whole batch, so a generous backoff here
-  // would trade one band's accuracy for the rest of the batch not running at
-  // all. Two extra attempts at 600ms and 1200ms cost at most 1.8s on the
-  // unlucky band and nothing at all on a healthy call, and the caller can pass
-  // `retries: 0` when it knows it is out of time.
-  let res;
-  let lastError = null;
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    if (attempt > 0) await sleepMs(MB_RETRY_DELAYS_MS[attempt - 1] ?? 1200);
-    try {
-      res = await fetchImpl(url, { headers: { 'User-Agent': MUSICBRAINZ_USER_AGENT } });
-    } catch (err) {
-      lastError = `network error contacting musicbrainz: ${err && err.message ? err.message : err}`;
+  for (let qi = 0; qi < queries.length; qi += 1) {
+    const url = `https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(queries[qi])}&fmt=json&limit=10`;
+    let res;
+    let lastError = null;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      if (attempt > 0) await sleepMs(MB_RETRY_DELAYS_MS[attempt - 1] ?? 5000);
+      try {
+        res = await fetchImpl(url, { headers: { 'User-Agent': MUSICBRAINZ_USER_AGENT } });
+      } catch (err) {
+        lastError = `network error contacting musicbrainz: ${err && err.message ? err.message : err}`;
+        res = null;
+        continue;
+      }
+      logIfRateLimited('musicbrainz', res.status);
+      if (res.ok) break;
+      lastError = `musicbrainz returned ${res.status}`;
+      if (!MB_RETRY_STATUSES.has(res.status)) return { ok: false, error: lastError };
       res = null;
-      continue;
     }
-    logIfRateLimited('musicbrainz', res.status);
-    if (res.ok) break;
-    lastError = `musicbrainz returned ${res.status}`;
-    // 400/404 are real answers about this query; retrying burns budget for
-    // nothing. Only transient load-shedding is worth another attempt.
-    if (!MB_RETRY_STATUSES.has(res.status)) return { ok: false, error: lastError };
-    res = null;
-  }
+    if (!res) return { ok: false, error: lastError || 'musicbrainz unreachable' };
 
-  if (!res) return { ok: false, error: lastError || 'musicbrainz unreachable' };
-
-  let data;
-  try {
-    data = await res.json();
-  } catch (err) {
-    return { ok: false, error: 'musicbrainz returned invalid JSON' };
-  }
-
-  const artists = Array.isArray(data.artists) ? data.artists : [];
-  if (!artists.length) return { ok: true, artist: null };
-
-  // Match strategy: prefer the top-scoring Group-type match, then
-  // Person-type (solo artists like Sir Mix-a-Lot), then the top overall
-  // result. For each candidate in that order, apply the name-similarity
-  // quality floor: if the top-priority Group is unrelated (e.g. "Camp
-  // Hero" -> "Megadeth"), skip it and try the next candidate.
-  const oursNorm = normalizeBandName(name);
-  const bestGroup = artists.find(a => a && a.type === 'Group');
-  const bestPerson = artists.find(a => a && a.type === 'Person');
-  const orderedCandidates = [bestGroup, bestPerson, artists[0]].filter(
-    (a, i, arr) => a && arr.indexOf(a) === i
-  );
-
-  for (const candidate of orderedCandidates) {
-    if (!candidate.name) continue;
-    const nameScore = scoreNameMatch(oursNorm, normalizeBandName(candidate.name));
-    if (nameScore === null || nameScore >= MB_NAME_QUALITY_FLOOR) {
-      return { ok: true, artist: candidate };
+    let data;
+    try {
+      data = await res.json();
+    } catch (err) {
+      return { ok: false, error: 'musicbrainz returned invalid JSON' };
     }
+    const artists = Array.isArray(data.artists) ? data.artists : [];
+    if (!artists.length) continue; // try the looser query
+
+    // Evaluate EVERY candidate, not just the first Group/Person: exact
+    // name first, then type, country corroboration, and home/formation/
+    // also-city area corroboration. Same-name bands stay separate
+    // because area+country break ties toward OUR band's places; a
+    // same-name band from another city scores lower, never merged.
+    const oursNorm = normalizeBandName(name);
+    const placeNames = (Array.isArray(places) ? places : [])
+      .map(pl => (typeof pl === 'string' ? pl : pl && pl.city) || '')
+      .map(c => c.trim().toLowerCase()).filter(Boolean);
+    let best = null;
+    for (const candidate of artists) {
+      if (!candidate || !candidate.name) continue;
+      const nameScore = scoreNameMatch(oursNorm, normalizeBandName(candidate.name));
+      if (nameScore === null || nameScore < MB_NAME_QUALITY_FLOOR) continue;
+      let total = nameScore;
+      if (candidate.type === 'Group') total += 20;
+      else if (candidate.type === 'Person') total += 10;
+      if (alpha2 && candidate.country) total += candidate.country === alpha2 ? 15 : -20;
+      const areas = [candidate['begin-area'] && candidate['begin-area'].name,
+                     candidate.area && candidate.area.name]
+        .filter(Boolean).map(a => a.toLowerCase());
+      if (placeNames.some(pn => areas.some(a => a.includes(pn) || pn.includes(a)))) total += 20;
+      total += (Number(candidate.score) || 0) / 10;
+      if (!best || total > best.total) best = { candidate, total };
+    }
+    if (best) return { ok: true, artist: best.candidate };
+    // Candidates existed but none plausible; looser query won't help.
+    return { ok: true, artist: null };
   }
-  // All candidates failed the quality floor -> no plausible match.
   return { ok: true, artist: null };
 }
 
@@ -280,6 +277,68 @@ export function wikipediaTitleIsPlausibleMatch(bandName, title) {
   // Require at least one significant (non-stopword) token to overlap.
   for (const tok of ours) if (theirs.has(tok)) return true;
   return false;
+}
+
+
+// Parse the musical-artist infobox from section-0 wikitext: origin,
+// genre list, years_active. The summary extract alone cannot answer
+// genre/origin structured questions (Iron Maiden: infobox genre
+// "Heavy metal", origin "London, England", while the extract says
+// formed in Leyton — both true, different fields).
+export function parseWikipediaInfobox(wikitext) {
+  if (typeof wikitext !== 'string' || !/infobox/i.test(wikitext)) return null;
+  const fields = {};
+  let current = null;
+  for (const line of wikitext.split('\n')) {
+    const m = /^\|\s*([a-z_]+)\s*=\s*(.*)$/i.exec(line);
+    if (m) { current = m[1].toLowerCase(); fields[current] = m[2]; }
+    else if (current && /^\*/.test(line.trim())) fields[current] += '\n' + line.trim();
+    else if (/^}}/.test(line.trim())) current = null;
+  }
+  const clean = raw => String(raw || '')
+    .replace(/<!--[^]*?-->/g, ' ')
+    .replace(/<ref[^>]*>[^]*?<\/ref>/g, ' ')
+    .replace(/<ref[^>]*\/>/g, ' ')
+    .replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\{\{(?:flatlist|hlist|plainlist|ubl)\|?/gi, ' ')
+    .replace(/\{\{[^}]*\}\}/g, ' ')
+    .replace(/<br\s*\/?>/gi, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const listOf = raw => clean(String(raw || '')
+      .replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1')
+      .replace(/\[\[([^\]]+)\]\]/g, '$1')
+      .replace(/\{\{(?:flatlist|hlist|plainlist|ubl)\|/gi, '')
+      .replace(/\}\}/g, '')
+      .replace(/^\*\s*/gm, ', '))
+    .split(/[,;|\n]/).map(x => x.replace(/^\*\s*/, '').trim()).filter(Boolean);
+  const memberList = raw => listOf(raw)
+    .filter(x => !/^list of/i.test(x) && !/former members/i.test(x));
+  const origin = clean(fields.origin);
+  const genres = listOf(fields.genre);
+  const years = clean(fields.years_active || fields.yearsactive);
+  const currentMembers = memberList(fields.current_members);
+  const pastMembers = memberList(fields.past_members);
+  if (!origin && !genres.length && !years && !currentMembers.length) return null;
+  return {
+    origin: origin || null, genres, years_active: years || null,
+    current_members: currentMembers, past_members: pastMembers,
+  };
+}
+
+async function attachInfobox(page, fetchImpl) {
+  if (!page || !page.title) return page;
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page.title.replace(/\s+/g, '_'))}&prop=wikitext&section=0&format=json`;
+    const res = await fetchImpl(url, { headers: { 'User-Agent': WIKIPEDIA_USER_AGENT } });
+    if (!res.ok) return page;
+    const data = await res.json();
+    const text = data && data.parse && data.parse.wikitext && data.parse.wikitext['*'];
+    const infobox = parseWikipediaInfobox(text);
+    if (infobox) page.infobox = infobox;
+  } catch { /* infobox is corroboration, never fatal */ }
+  return page;
 }
 
 // Fetch a Wikipedia summary for a band. Tries the direct summary endpoint
@@ -321,7 +380,7 @@ export async function fetchWikipedia(bandName, { fetchImpl = fetch } = {}) {
       if (data && data.type !== 'disambiguation' && data.extract) {
         const returnedTitle = data.title || '';
         if (wikipediaTitleIsPlausibleMatch(name, returnedTitle)) {
-          return { ok: true, page: data };
+          return { ok: true, page: await attachInfobox(data, fetchImpl) };
         }
       }
     }
@@ -374,7 +433,7 @@ export async function fetchWikipedia(bandName, { fetchImpl = fetch } = {}) {
     return { ok: true, page: null };
   }
   if (!summaryData || !summaryData.extract) return { ok: true, page: null };
-  return { ok: true, page: summaryData };
+  return { ok: true, page: await attachInfobox(summaryData, fetchImpl) };
 }
 
 // --- Scoring ------------------------------------------------------------------
@@ -484,12 +543,12 @@ export function scoreCityMatch(band, sourceCity) {
 
 function scoreCityField(band, mbArtist, wikiPage) {
   const places = bandCityPlaces(band);
-  if (!places.length) return null; // no data on our side
+  if (!places.length) return null;
 
-  const mbAreaName = mbArtist && mbArtist['begin-area'] && mbArtist['begin-area'].name
-    ? mbArtist['begin-area'].name
-    : (mbArtist && mbArtist.area && mbArtist.area.name ? mbArtist.area.name : null);
-
+  const mbAreas = [
+    mbArtist && mbArtist['begin-area'] && mbArtist['begin-area'].name,
+    mbArtist && mbArtist.area && mbArtist.area.name,
+  ].filter(Boolean);
   const home = places.find(p => p.role === 'home');
   const formed = places.find(p => p.role === 'formation');
   const also = places.filter(p => p.role === 'also');
@@ -497,23 +556,36 @@ function scoreCityField(band, mbArtist, wikiPage) {
   if (home) detailParts.push(`${home.city} (home)`);
   if (formed) detailParts.push(`formed in ${formed.city}`);
   also.forEach(p => detailParts.push(`also ${p.city}`));
+  const wikiOrigin = wikiPage && wikiPage.infobox && wikiPage.infobox.origin
+    ? wikiPage.infobox.origin : null;
   const result = {
     ours: home ? home.city : places[0].city,
     ours_detail: detailParts.join(' \u00b7 '),
-    musicbrainz: mbAreaName || null,
+    musicbrainz: mbAreas[0] || null,
+    wikipedia: wikiOrigin,
     wikipedia_mentions: null,
     matched: null,
     notes: '',
   };
 
-  if (mbAreaName) {
-    const m = scoreCityMatch(band, mbAreaName);
-    if (m && m.score > 0) {
-      result.score = m.score;
-      result.matched = m.matched;
-      result.notes = `MusicBrainz area "${mbAreaName}" matches our ${m.matched}`;
-      return result;
+  // Structured areas first (MusicBrainz begin-area/area, Wikipedia
+  // infobox origin): matching home OR formation scores full, also-city
+  // partial. Iron Maiden: MB begin-area Leyton = our home Leyton, 100;
+  // Wikipedia infobox origin London is a different true fact (known-for
+  // city candidate), reported, not a mismatch penalty by itself.
+  let bestStructured = null;
+  for (const [label, value] of [['MusicBrainz area', mbAreas[0]], ['MusicBrainz area', mbAreas[1]], ['Wikipedia infobox origin', wikiOrigin]]) {
+    if (!value) continue;
+    const m = scoreCityMatch(band, value);
+    if (m && m.score > 0 && (!bestStructured || m.score > bestStructured.m.score)) {
+      bestStructured = { label, value, m };
     }
+  }
+  if (bestStructured) {
+    result.score = bestStructured.m.score;
+    result.matched = bestStructured.m.matched;
+    result.notes = `${bestStructured.label} "${bestStructured.value}" matches our ${bestStructured.m.matched}`;
+    return result;
   }
 
   if (wikiPage && wikiPage.extract) {
@@ -530,55 +602,79 @@ function scoreCityField(band, mbArtist, wikiPage) {
     }
   }
 
-  if (mbAreaName || (wikiPage && wikiPage.extract)) {
+  if (mbAreas.length || wikiOrigin || (wikiPage && wikiPage.extract)) {
     result.score = 0;
-    result.notes = 'none of our home/formation/also cities found in MusicBrainz area or Wikipedia extract';
+    result.notes = 'none of our home/formation/also cities found in MusicBrainz area, Wikipedia infobox origin, or extract';
     return result;
   }
-
   return null;
 }
 
+// Genre aliases: abbreviations whose expansion is how sources phrase it.
+// NWOBHM is the Iron Maiden case: sources say "new wave of British
+// heavy metal", our data says "nwobhm" — same genre, scored as such.
+export const GENRE_ALIASES = {
+  nwobhm: 'new wave of british heavy metal',
+  'new wave of british heavy metal': 'nwobhm',
+};
+
+export function normalizeGenre(raw) {
+  return String(raw || '').toLowerCase()
+    .replace(/\s+music$/, '')
+    .replace(/[-_]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function splitGenres(raw) {
+  return String(raw || '').split(/[,;]/).map(g => g.trim()).filter(Boolean);
+}
+
+function genrePairScore(oursNorm, theirsNorm) {
+  if (!oursNorm || !theirsNorm) return 0;
+  if (oursNorm === theirsNorm) return 100;
+  if (GENRE_ALIASES[oursNorm] === theirsNorm || GENRE_ALIASES[theirsNorm] === oursNorm) return 100;
+  if (theirsNorm.includes(oursNorm) || oursNorm.includes(theirsNorm)) return 80;
+  return tokenOverlapScore(oursNorm, theirsNorm);
+}
+
 function scoreGenreField(ours, mbArtist, wikiPage) {
-  const oursGenre = typeof ours === 'string' ? ours.trim() : '';
-  if (!oursGenre) return null; // no data on our side
+  const oursGenres = splitGenres(ours);
+  if (!oursGenres.length) return null;
 
   const tags = mbArtist && Array.isArray(mbArtist.tags) ? mbArtist.tags.map(t => t.name).filter(Boolean) : [];
-  const result = { ours: oursGenre, musicbrainz_tags: tags.length ? tags : null, wikipedia_mentions: null, notes: '' };
-  const oursLower = oursGenre.toLowerCase();
+  const infoboxGenres = wikiPage && wikiPage.infobox && Array.isArray(wikiPage.infobox.genres)
+    ? wikiPage.infobox.genres : [];
+  const extract = wikiPage && wikiPage.extract ? wikiPage.extract.toLowerCase() : '';
+  const result = {
+    ours: String(ours).trim(),
+    musicbrainz_tags: tags.length ? tags : null,
+    wikipedia: infoboxGenres.length ? infoboxGenres : null,
+    wikipedia_mentions: null,
+    notes: '',
+  };
+  if (!tags.length && !infoboxGenres.length && !extract) return null;
 
-  if (tags.length) {
+  // Score EACH of our genres against every source, then average.
+  // The old code searched the whole "heavy metal, nwobhm" string as one
+  // substring, which no source ever contains — genre 0 for Maiden.
+  const perGenre = oursGenres.map(g => {
+    const gn = normalizeGenre(g);
     let best = 0;
-    for (const tag of tags) {
-      const tagLower = tag.toLowerCase();
-      let s;
-      if (tagLower === oursLower) s = 100;
-      else if (tagLower.includes(oursLower) || oursLower.includes(tagLower)) s = 80;
-      else s = tokenOverlapScore(oursLower, tagLower);
-      if (s > best) best = s;
+    for (const t of tags) best = Math.max(best, genrePairScore(gn, normalizeGenre(t)));
+    for (const t of infoboxGenres) best = Math.max(best, genrePairScore(gn, normalizeGenre(t)));
+    if (extract) {
+      const alias = GENRE_ALIASES[gn];
+      if (extract.includes(gn) || (alias && extract.includes(alias))) best = Math.max(best, 60);
     }
-    if (best > 0) {
-      result.score = best;
-      result.notes = `best fuzzy match against MusicBrainz tags (score ${best})`;
-      return result;
-    }
-  }
-
-  if (wikiPage && wikiPage.extract && wikiPage.extract.toLowerCase().includes(oursLower)) {
-    result.wikipedia_mentions = true;
-    result.score = 60;
-    result.notes = 'our genre is mentioned in the Wikipedia extract (fallback signal)';
-    return result;
-  }
-
-  if (tags.length || (wikiPage && wikiPage.extract)) {
-    result.score = 0;
-    result.notes = 'no match found among MusicBrainz tags or Wikipedia extract';
-    if (wikiPage && wikiPage.extract) result.wikipedia_mentions = false;
-    return result;
-  }
-
-  return null; // both sources gave nothing -> skip
+    return { genre: g, score: best };
+  });
+  result.score = Math.round(perGenre.reduce((a, x) => a + x.score, 0) / perGenre.length);
+  result.wikipedia_mentions = extract
+    ? perGenre.some(x => extract.includes(normalizeGenre(x.genre)) || extract.includes(GENRE_ALIASES[normalizeGenre(x.genre)] || '\0'))
+    : null;
+  result.notes = perGenre.map(x => `${x.genre}: ${x.score}`).join('; ');
+  return result;
 }
 
 function scoreYearsActiveField(ours, mbArtist, wikiPage) {
@@ -638,6 +734,22 @@ function scoreYearsActiveField(ours, mbArtist, wikiPage) {
     }
   }
 
+  // Wikipedia infobox years_active is structured: parse and compare.
+  const infoboxYears = wikiPage && wikiPage.infobox && wikiPage.infobox.years_active
+    ? parseYearsActive(String(wikiPage.infobox.years_active).replace(/\s+/g, ''))
+    : null;
+  if (infoboxYears && parsed.start && infoboxYears.start) {
+    const sameStart = parsed.start === infoboxYears.start;
+    const bothPresent = Boolean(parsed.present && infoboxYears.present);
+    const score = sameStart ? (bothPresent || parsed.end === infoboxYears.end ? 100 : 80) : 0;
+    result.wikipedia = wikiPage.infobox.years_active;
+    result.score = score;
+    result.notes = sameStart
+      ? `start year matches Wikipedia infobox (${wikiPage.infobox.years_active})`
+      : `start year differs from Wikipedia infobox (${wikiPage.infobox.years_active})`;
+    return result;
+  }
+
   // Fall back to Wikipedia: does the extract mention our start year?
   if (wikiPage && wikiPage.extract && parsed.start) {
     const mentioned = wikiPage.extract.includes(parsed.start);
@@ -655,11 +767,84 @@ function scoreYearsActiveField(ours, mbArtist, wikiPage) {
   return null; // no comparable data anywhere -> skip
 }
 
+
+// Roster verification from sources we can legally use: Wikidata
+// member-of (P527, CC0) keyed by MusicBrainz ID (P434) so same-name
+// bands never cross-contaminate, plus Wikipedia infobox member lists.
+// Google Knowledge Panel roster data is upstream of these; no Google
+// API exposes it, and none is needed.
+export async function fetchWikidataRoster(mbid, { fetchImpl = fetch } = {}) {
+  if (!mbid) return { ok: true, members: [] };
+  const query = `SELECT ?memberLabel ?start ?end WHERE {
+    ?band wdt:P434 "${String(mbid).replace(/"/g, '')}".
+    ?band p:P527 ?st. ?st ps:P527 ?member.
+    OPTIONAL { ?st pq:P580 ?start } OPTIONAL { ?st pq:P582 ?end }
+    SERVICE wikibase:label { bd:serviceParam wikibase:language "en" }
+  }`;
+  const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`;
+  try {
+    const res = await fetchImpl(url, { headers: { 'User-Agent': MUSICBRAINZ_USER_AGENT, Accept: 'application/sparql-results+json' } });
+    if (!res.ok) return { ok: false, error: `wikidata returned ${res.status}` };
+    const data = await res.json();
+    const rows = data && data.results && Array.isArray(data.results.bindings) ? data.results.bindings : [];
+    const members = rows.map(b => ({
+      name: b.memberLabel && b.memberLabel.value,
+      start: b.start ? String(b.start.value).slice(0, 4) : null,
+      end: b.end ? String(b.end.value).slice(0, 4) : null,
+    })).filter(m => m.name);
+    return { ok: true, members };
+  } catch (err) {
+    return { ok: false, error: `network error contacting wikidata: ${err && err.message ? err.message : err}` };
+  }
+}
+
+export function normalizePersonName(raw) {
+  return String(raw || '').toLowerCase()
+    .replace(/[\u2019']/g, "'")
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/"[^"]*"/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function scoreRosterField(ourMembers, wikiPage, wikidataMembers) {
+  const ours = (Array.isArray(ourMembers) ? ourMembers : [])
+    .map(m => (typeof m === 'string' ? m : m && m.name)).filter(Boolean);
+  if (!ours.length) return null;
+  const sourceNames = new Map();
+  for (const m of (wikidataMembers || [])) {
+    const n = typeof m === 'string' ? m : m && m.name;
+    if (n) sourceNames.set(normalizePersonName(n), n);
+  }
+  const infobox = wikiPage && wikiPage.infobox;
+  for (const n of [...((infobox && infobox.current_members) || []), ...((infobox && infobox.past_members) || [])]) {
+    sourceNames.set(normalizePersonName(n), n);
+  }
+  if (!sourceNames.size) return null;
+  const ourKeys = new Set(ours.map(normalizePersonName));
+  const matched = [...sourceNames.entries()].filter(([k]) => ourKeys.has(k));
+  const missing = [...sourceNames.entries()].filter(([k]) => !ourKeys.has(k)).map(([, n]) => n);
+  // Recall of the source roster: sources are incomplete (Wikidata
+  // lacks Paul Todd/Simon Dawson for Maiden), so extra chairs in our
+  // graph are reported, never penalized.
+  const score = Math.round(100 * matched.length / sourceNames.size);
+  return {
+    ours: ours.length,
+    source_total: sourceNames.size,
+    matched: matched.length,
+    missing_from_graph: missing,
+    score,
+    notes: missing.length
+      ? `${matched.length}/${sourceNames.size} source roster in graph; missing: ${missing.join(', ')}`
+      : `${matched.length}/${sourceNames.size} source roster in graph`,
+  };
+}
+
 // Compute the full breakdown + overall score for a band against whatever
 // external data was found. `band` is the DB row (name, city, country,
 // genre, years_active, ...). `mbArtist` and `wikiPage` may be null when
 // that source found nothing / failed.
-export function scoreVerification(band, mbArtist, wikiPage) {
+export function scoreVerification(band, mbArtist, wikiPage, { ourMembers = null, wikidataMembers = null } = {}) {
   const breakdown = {};
 
   const name = scoreNameField(band.name, mbArtist, wikiPage);
@@ -676,6 +861,9 @@ export function scoreVerification(band, mbArtist, wikiPage) {
 
   const years = scoreYearsActiveField(band.years_active, mbArtist, wikiPage);
   if (years) breakdown.years_active = years;
+
+  const roster = scoreRosterField(ourMembers, wikiPage, wikidataMembers);
+  if (roster) breakdown.roster = roster;
 
   const contributing = Object.values(breakdown).filter(f => typeof f.score === 'number');
   const overall = contributing.length
