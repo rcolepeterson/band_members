@@ -20,6 +20,7 @@ import {
   COMET_CAP,
   wedgeVertices,
   declutterLabels,
+  untangleLayout,
 } from '../scripts/polygon-layout.mjs';
 
 const SEP = 140;
@@ -338,4 +339,50 @@ test('declutter resolves label overlap without moving anchor', () => {
   assert.deepEqual(positions.get('Anchor Band'), { x: 0, y: 0 });
   const a = positions.get('Long Member Name One'), b = positions.get('Long Member Name Two');
   assert.ok(Math.abs(a.y - b.y) > 20, `labels separated vertically (${a.y}, ${b.y})`);
+});
+
+
+// Untangle pass (wedge-subtree v2, 2026-12-26): Aaron hand-placed
+// Strapping Young Lad 3deg from 43 crossings to 5 in the sandbox; the
+// annealer generalizes his whole-constellation moves (subtree rotation,
+// same-layer swap, fan flip, barycenter pull, radius stratify).
+test('untangle rearranges a tangled shared-middle constellation', () => {
+  // SYL shape: four anchor members, bands shared across members in the
+  // middle, leaf fans sharing members between adjacent bands.
+  const bands = {
+    AnchorBand: ['Gene', 'Jed', 'Byron', 'Devin'],
+    Tenet: ['Gene', 'Jed', 'Byron', 'Glen', 'Steve'],
+    Zimmers: ['Gene', 'Jed', 'Byron', 'Chris', 'Wheeler'],
+    Fear: ['Gene', 'Byron', 'Dino', 'Burton', 'Raymond'],
+    Death: ['Gene', 'Scott', 'DiGiorgio', 'Sean', 'Paul'],
+    DeathToAll: ['Gene', 'Scott', 'DiGiorgio', 'Sean', 'Max'],
+    Scar: ['Jed', 'Joey', 'Henry', 'Kris'],
+    Vimic: ['Jed', 'Joey', 'Kalen', 'Matthew'],
+    City: ['Byron', 'Burton', 'Ian', 'Bob'],
+    Ayreon: ['Devin', 'Arjen', 'James', 'Ed'],
+    Vai: ['Devin', 'Bozzio', 'Stevens'],
+  };
+  const g = graph(bands);
+  const pos = polygonLayout({ ...g, anchorId: 'AnchorBand', minSeparation: SEP, hops: 3 });
+  const cr = crossings(pos, g.links);
+  assert.ok(cr <= 3, `untangled crossings ${cr} (Aaron hand target: 5 on live SYL)`);
+  assert.deepEqual(pos.get('AnchorBand'), { x: 0, y: 0 }, 'anchor never moves');
+  // Deterministic: same input, same constellation.
+  const pos2 = polygonLayout({ ...g, anchorId: 'AnchorBand', minSeparation: SEP, hops: 3 });
+  assert.deepEqual([...pos2.entries()], [...pos.entries()]);
+});
+
+test('untangle leaves a clean constellation untouched', () => {
+  const g = graph({
+    AnchorBand: ['A', 'B', 'C', 'D'],
+    BandA: ['A', 'A1', 'A2'],
+    BandB: ['B', 'B1', 'B2'],
+    BandC: ['C', 'C1', 'C2'],
+    BandD: ['D', 'D1', 'D2'],
+  });
+  const pos = polygonLayout({ ...g, anchorId: 'AnchorBand', minSeparation: SEP, hops: 3 });
+  const before = new Map([...pos].map(([k, v]) => [k, { ...v }]));
+  const reduced = untangleLayout(pos, g.nodes, g.links, 'AnchorBand', SEP);
+  assert.equal(reduced, 0);
+  assert.deepEqual([...pos.entries()], [...before.entries()]);
 });
