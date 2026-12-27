@@ -75,6 +75,7 @@ import {
   portraitStretchFactor,
   landscapeStretchFactor,
   rotatePositions90,
+  hubGroupButtonLabel,
 } from './neighborhood-helpers.mjs';
 import { polygonLayout, declutterLabels } from './polygon-layout.mjs';
 import { soundOn, setSound, playTone as sdrTone, armSavedSound } from './sdr-sound.mjs';
@@ -1224,6 +1225,9 @@ body.rbft-thinking-snap .node-card.is-open{transition:none !important}
 #${STAGE_ID} .sigma-footer-home .sigma-footer-word{height:44px;padding-left:4px;padding-right:4px}
 #${STAGE_ID} .sigma-footer-occasional .sigma-footer-word{height:40px;padding-bottom:5px}
 #${STAGE_ID} .sigma-footer-word:hover{text-decoration:underline;text-underline-offset:3px}
+/* NEXTGROUP-LABEL: the member-group move is underlined at rest so it
+   reads as the action it is, not as footer commentary. */
+#${STAGE_ID} .sigma-footer-occasional .sigma-hub-groups__btn{text-decoration:underline;text-underline-offset:3px}
 #${STAGE_ID} .sigma-footer-word:focus-visible{outline:2px solid rgba(143,232,246,0.8);outline-offset:-2px}
 #${STAGE_ID} .sigma-footer-word[hidden]{display:none}
 #${STAGE_ID} .sigma-footer-word:disabled{opacity:.45;cursor:default;text-decoration:none}
@@ -5330,7 +5334,7 @@ export function initSigmaExplorer({
     hubGroupsTextEl.textContent =
       `Members ${start}–${end} of ${info.total} for ${state.anchorId} — ` +
       `group ${info.group + 1} of ${info.groupCount}.`;
-    hubGroupsBtn.textContent = `Members ${info.group + 1}/${info.groupCount}`;
+    hubGroupsBtn.textContent = hubGroupButtonLabel(info, NEIGHBORHOOD_BUDGET.HUB_SATELLITE_CAP);
     hubGroupsBtn.setAttribute('aria-label', info.group + 1 >= info.groupCount
       ? 'Back to first members'
       : 'Show next members');

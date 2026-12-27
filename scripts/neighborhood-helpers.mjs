@@ -116,6 +116,23 @@ export const NEIGHBORHOOD_BUDGET = Object.freeze({
   HUB_SATELLITE_CAP: 10,
 });
 
+// NEXTGROUP-LABEL (Aaron, 2026-12-27, Rush field report): the hub
+// member-group button read "Members 1/2" -- a cryptic fraction with the
+// count sentence hidden inside the collapsed Counts panel, so Aaron
+// asked where the next member group button had gone while it sat above
+// the floater. The button now names the action and carries the counts
+// itself: "Next members · 1–10 of 11", wrapping to "First members" on
+// the last group. Stable-controls rule: the control explains itself
+// without opening another panel.
+export function hubGroupButtonLabel(info, capDefault = 10) {
+  if (!info || !info.groupCount || info.groupCount <= 1) return '';
+  const cap = info.cap || capDefault;
+  const start = info.group * cap + 1;
+  const end = Math.min(info.total, (info.group + 1) * cap);
+  const action = info.group + 1 >= info.groupCount ? 'First members' : 'Next members';
+  return `${action} · ${start}–${end} of ${info.total}`;
+}
+
 // ---------------------------------------------------------------------------
 // Adjacency
 // ---------------------------------------------------------------------------
