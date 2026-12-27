@@ -76,7 +76,7 @@ import {
   landscapeStretchFactor,
   rotatePositions90,
 } from './neighborhood-helpers.mjs';
-import { polygonLayout } from './polygon-layout.mjs';
+import { polygonLayout, declutterLabels } from './polygon-layout.mjs';
 import { soundOn, setSound, playTone as sdrTone, armSavedSound } from './sdr-sound.mjs';
 import {
   POWER_USER_SATELLITES,
@@ -1816,6 +1816,12 @@ function clusterTouringSatellites(positions, links, nodes, depths, anchorId, fac
     if (!hubId || !nodeIds.has(satId)) return;
     // Only pull satellites sitting farther out than their hub.
     if (hopOf(satId) <= hopOf(hubId)) return;
+    // Leaf satellites only (2026-12-26, SYL): a satellite with its own
+    // members/threads in view is structural -- pulling it 55% toward
+    // the hub crushed Gene Hoglan's bands into the centre (crossings
+    // 40->84 at 3deg, label pileup). True leaves (a hired gun's
+    // otherwise-unconnected bands) still hug the hub.
+    if ((degree.get(satId) || 0) > 1) return;
     const hub = positions.get(hubId);
     const sat = positions.get(satId);
     if (!hub || !sat) return;
@@ -2980,6 +2986,9 @@ export function initSigmaExplorer({
     // Corner-to-corner portrait fill for EVERY anchor (person landings
     // rendered as thin bands too, Aaron 2026-12-22).
     try { stretchForPortrait(positions); } catch (e) { /* visual only */ }
+    // Declutter in final screen geometry (after cluster + aspect
+    // stretch): label boxes are what Aaron reads (2026-12-26 SYL).
+    try { declutterLabels(positions, view.nodes, view.links, anchorId, 140); } catch (e) { /* visual only */ }
 
     viewGraph.clear();
     view.nodes.forEach(node => {
@@ -4078,6 +4087,7 @@ export function initSigmaExplorer({
       }
     }
     try { stretchForPortrait(positions); } catch (e) { /* visual only */ }
+    try { declutterLabels(positions, nodes, links, anchorId, 140); } catch (e) { /* visual only */ }
 
     // Draw loop, same shape as renderNeighborhood's (see the block comment
     // above for why it is re-stated rather than shared). One deliberate
