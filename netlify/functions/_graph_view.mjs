@@ -177,13 +177,17 @@ export function hashString(value) {
 // instead of growing linearly with rank, so fan positions change with
 // no data edit. The 'comet1' segment retires pre-cap cached views once
 // at deploy, same as above.
+// NAMESPACE (wedge-subtree v1+v2): wedge sectors changed band placement
+// and the untangle pass rearranges whole constellations, so positions
+// change with no data edit. The 'untangle1' segment retires pre-wedge
+// cached views once at deploy, same as above.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-people1-comet1-v${versionHash}-${paramsHash}`;
+  return `graph-view-people1-comet1-untangle1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
