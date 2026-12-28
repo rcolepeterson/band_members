@@ -130,8 +130,14 @@ export function normalizeViewParams(raw = {}) {
   const hubSatelliteCap = (raw.hubSatelliteCap === undefined || raw.hubSatelliteCap === null || raw.hubSatelliteCap === '')
     ? Math.max(satelliteCap, VIEW_DEFAULTS.hubSatelliteCap)
     : parse(raw.hubSatelliteCap, VIEW_DEFAULTS.hubSatelliteCap, VIEW_LIMITS.hubSatelliteCap, 'hubSatelliteCap');
+  // Solo-name person anchor: kind forces typed resolution server-side
+  // (person/member -> person node even when a same-name band exists).
+  const kindRaw = String(raw.kind ?? '').trim().toLowerCase();
+  const kind = (kindRaw === 'person' || kindRaw === 'member') ? 'person'
+    : kindRaw === 'band' ? 'band' : null;
   return {
     anchor,
+    kind,
     hops: parse(raw.hops, VIEW_DEFAULTS.hops, VIEW_LIMITS.hops, 'hops'),
     maxNodes: parse(raw.maxNodes, VIEW_DEFAULTS.maxNodes, VIEW_LIMITS.maxNodes, 'maxNodes'),
     satelliteCap,
@@ -194,7 +200,7 @@ export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
-    p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
+    p.anchor, p.kind, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
   return `graph-view-people1-comet1-untangle1-fast1-fanrank1-v${versionHash}-${paramsHash}`;
 }
@@ -508,7 +514,18 @@ export function buildMasterFromPayload(payload = {}) {
   return { nodes, links, anchorAliases };
 }
 
-function resolveAnchorId(masterNodes, anchor, anchorAliases = null) {
+export function resolveAnchorId(masterNodes, anchor, anchorAliases = null, kind = null) {
+  // Typed resolution first (solo-name-person-anchor-v1): ?person=Devin
+  // Townsend must land on "Devin Townsend (musician)", not the solo band.
+  if (kind === 'person' || kind === 'band') {
+    const k = normalizeAnchorKey(anchor);
+    for (const node of masterNodes) {
+      if (!node || node.type !== kind) continue;
+      if (normalizeAnchorKey(node.id) === k
+        || normalizeAnchorKey(node.name) === k
+        || normalizeAnchorKey(`${node.name || ''} (musician)`) === k) return node.id;
+    }
+  }
   const byId = new Map(masterNodes.map((n) => [n.id, n.id]));
   if (byId.has(anchor)) return anchor;
   const key = normalizeAnchorKey(anchor);
@@ -595,7 +612,7 @@ function masterAndAdjacency(payload) {
 export function buildViewNodes(payload, rawParams) {
   const params = normalizeViewParams(rawParams);
   const { master, adjacency } = masterAndAdjacency(payload);
-  const anchorId = resolveAnchorId(master.nodes, params.anchor, master.anchorAliases);
+  const anchorId = resolveAnchorId(master.nodes, params.anchor, master.anchorAliases, params.kind);
   const empty = {
     anchor: params.anchor,
     anchorId: null,
