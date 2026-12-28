@@ -60,6 +60,7 @@ export default async (req) => {
     const query = new URL(req.url).searchParams;
     params = normalizeViewParams({
       anchor: query.get('anchor'),
+      kind: query.get('kind'),
       hops: query.get('hops'),
       maxNodes: query.get('maxNodes'),
       satelliteCap: query.get('satelliteCap'),
