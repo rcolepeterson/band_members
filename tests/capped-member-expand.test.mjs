@@ -84,7 +84,9 @@ test('person anchors get the same capped-direct protection', () => {
   const links = [];
   for (let i = 1; i <= 12; i += 1) {
     const id = `Band ${String(i).padStart(2, '0')}`;
-    nodes.push({ id, type: 'band', popularity_score: 100 - i });
+    // Band prominence (fan-prominence-v1) orders a person's band fan:
+    // linkCount descending keeps Band 01 first and Band 12 capped out.
+    nodes.push({ id, type: 'band', linkCount: 12 - i });
     links.push({ source: id, target: 'Anchor Person', relation: 'member_of', weight: 2 });
   }
   links.push(
@@ -127,6 +129,6 @@ test('node budget truncation never substitutes a capped direct member', () => {
 test('cache namespace retires pre-fix expanded views', () => {
   assert.match(
     cacheKeyFor('data-version', { anchor: 'Nevermore', hops: 3 }),
-    /^graph-view-people1-comet1-untangle1-fast1-v[0-9a-z]+-[0-9a-z]+$/,
+    /^graph-view-people1-comet1-untangle1-fast1-fanrank1-v[0-9a-z]+-[0-9a-z]+$/,
   );
 });
