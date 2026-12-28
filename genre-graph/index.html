@@ -233,11 +233,36 @@
       .band-marker-label { font-size: 12.5px; font-weight: 800; fill: var(--ink); stroke: var(--chart-bg); stroke-width: 3.5px; paint-order: stroke; stroke-linejoin: round; }
       .band-marker-sub { font-size: 10.5px; font-weight: 600; fill: var(--ink-soft); stroke: var(--chart-bg); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
       #bandMarker { cursor: pointer; }
-      /* portal — a window into the Bands Connections graph */
-      .portal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(8, 10, 14, .62); display: flex; align-items: center; justify-content: center; padding: 14px; }
+      /* zoom-to-constellation: semantic band layer + dive */
+      .band-dot { cursor: pointer; fill: var(--accent); stroke: var(--chart-bg); stroke-width: 1.1; }
+      .band-dot:hover { fill: #fff; }
+      .band-dot-label { font-size: 9.5px; font-weight: 700; fill: var(--ink); stroke: var(--chart-bg); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
+      .portal.dive-in { animation: portalDive .45s cubic-bezier(.2,.8,.25,1); transform-origin: 50% 42%; }
+      @keyframes portalDive { from { transform: scale(.72); opacity: .25; } to { transform: scale(1); opacity: 1; } }
+      .portal-crumb { font-size: 12px; color: var(--ink-faint); margin-bottom: 2px; }
+      .portal-crumb button { font: inherit; font-size: 12px; font-weight: 700; background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; }
+      .portal-bandcard { padding: 10px 16px 0; }
+      .portal-bandcard { background: transparent; }
+      .portal-bandcard .band-card { margin: 0; background: #171c24; border-color: var(--accent); color: var(--ink); }
+      .portal-bandcard .band-card h3 { color: var(--ink); }
+      .portal-bandcard .bc-actions { display: none; }
+      /* portal — a window into the Bands Connections graph.
+         Branding (Aaron, 2026-12-27): the portal is ALWAYS the site's
+         midnight/charcoal skin, whatever the page theme — grey/charcoal
+         cards, cream serif, gold only for members/marker/active. */
+      .portal-backdrop {
+        --bg: #05080d; --panel: #11161d; --chart-bg: #05080d;
+        --ink: #f4f1e8; --ink-soft: #c9cdd4; --ink-faint: #8b939e;
+        --line: #2a303a; --line-strong: #3d434d;
+        --accent: #d29a4a; --accent-ink: #17130a; --chip: #1c222c;
+        --shadow: 0 1px 3px rgba(0,0,0,.5), 0 18px 50px rgba(0,0,0,.55);
+        color-scheme: dark;
+        position: fixed; inset: 0; z-index: 80; background: rgba(3, 5, 9, .78); display: flex; align-items: center; justify-content: center; padding: 14px;
+      }
       .portal-backdrop[hidden] { display: none; }
-      .portal { background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 14px; box-shadow: var(--shadow); width: min(1060px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; overflow: hidden; }
-      .portal-head { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px 11px; border-bottom: 1px solid var(--line); background: var(--chip); }
+      .portal { background: linear-gradient(180deg, #0b0f16, var(--bg)); color: var(--ink); border: 1px solid var(--accent); border-radius: 14px; box-shadow: var(--shadow); width: min(1060px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; overflow: hidden; }
+      .portal-head { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px 11px; border-bottom: 1px solid var(--line); background: #171c24; }
+      .portal-head h2 { color: var(--ink); }
       .portal-head .ph-main { flex: 1 1 auto; min-width: 0; }
       .portal-kicker { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
       .portal-head h2 { font-size: 24px; margin: 1px 0 2px; overflow-wrap: anywhere; }
@@ -248,9 +273,9 @@
       .portal-close { font: inherit; font-size: 17px; font-weight: 700; line-height: 1; cursor: pointer; background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 8px; min-width: 2.25rem; padding: 4px 9px; }
       .portal-close:hover, .portal-tools .deg-btn:hover { border-color: var(--accent); }
       .portal-body { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); overflow: hidden; min-height: 0; }
-      .portal-svgwrap { padding: 8px; display: flex; align-items: center; justify-content: center; min-height: 0; }
+      .portal-svgwrap { background: radial-gradient(ellipse at 50% 42%, #0d1420 0%, var(--bg) 72%); padding: 8px; display: flex; align-items: center; justify-content: center; min-height: 0; }
       .portal-svgwrap svg { width: 100%; height: auto; max-height: 62vh; display: block; }
-      .portal-list { border-left: 1px solid var(--line); overflow-y: auto; padding: 12px 14px; min-height: 0; }
+      .portal-list { background: #10151d; border-left: 1px solid var(--line); overflow-y: auto; padding: 12px 14px; min-height: 0; }
       .portal-list h3 { font-size: 14px; margin: 0 0 8px; }
       .portal-member { margin-bottom: 11px; }
       .portal-member .pm-name { font-weight: 700; font-size: 13.5px; }
@@ -258,7 +283,7 @@
       .portal-member .pm-none { font-size: 12.5px; color: var(--ink-faint); }
       .p-chip { font: inherit; font-size: 12px; cursor: pointer; border: 1px solid var(--line-strong); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 3px 9px; min-height: 1.9rem; }
       .p-chip:hover { border-color: var(--accent); color: var(--accent); }
-      .portal-note { padding: 9px 16px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-faint); }
+      .portal-note { background: #0b0f16; padding: 9px 16px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-faint); }
       .p-edge { stroke: var(--accent); stroke-width: 1.1; opacity: .5; }
       .p-edge2 { stroke: var(--ink-faint); stroke-width: .8; opacity: .38; }
       .p-edge3 { stroke: var(--ink-faint); stroke-width: .6; opacity: .22; }
@@ -382,6 +407,7 @@
       @media (prefers-reduced-motion: reduce) {
         .ribbon, .arc, .node-dot { transition: none; }
         .band-marker-ring { animation: none; }
+        .portal.dive-in { animation: none; }
       }
     </style>
   </head>
@@ -563,6 +589,7 @@
       <div class="portal" role="dialog" aria-modal="true" aria-labelledby="portalTitle">
         <div class="portal-head">
           <div class="ph-main">
+            <div class="portal-crumb" id="portalCrumb"></div>
             <div class="portal-kicker">Portal · Bands Connections</div>
             <h2 id="portalTitle">Band</h2>
             <div class="portal-sub" id="portalSub"></div>
@@ -574,7 +601,8 @@
             <button type="button" class="portal-close" id="portalClose" aria-label="Close portal">&times;</button>
           </div>
         </div>
-        <div class="portal-body">
+        <div class="portal-bandcard" id="portalBandCard"></div>
+          <div class="portal-body">
           <div class="portal-svgwrap" id="portalSvgWrap"></div>
           <div class="portal-list" id="portalList"></div>
         </div>
@@ -844,7 +872,7 @@ var selected = null, focusYear = 1985, labelMode = "all";
    the Time stretch slider only scales how big that drawing is shown.
    scale = fitAll  -> whole tree visible, height included (slider far left)
    scale = fitW    -> chart exactly fills the available width (the default) */
-var NATW = chartW, MAXS = 2.0, scale = 1, fitAll = 0.25, fitW = 0.4;
+var NATW = chartW, MAXS = 3.2, scale = 1, fitAll = 0.25, fitW = 0.4;
 var MAG = 2.4, lensOn = false, lensEl = null, lensInner = null;
 var lensTouchId = null, lensDragMoved = false, lensSuppressClick = false;
 var lensStartX = 0, lensStartY = 0, lensLastTouchEnd = 0;
@@ -960,7 +988,8 @@ function updateZoomRead() {
   var el = document.getElementById("zoomRead");
   if (!el) return;
   var tag = "";
-  if (Math.abs(scale - fitAll) < 0.004) tag = " · whole tree";
+  if (Math.abs(scale - fitAll) < 0.004) tag = " · forest";
+  else if (scale >= BAND_DOT_SCALE) tag = " · bands — tap a gold dot";
   else if (Math.abs(scale - fitW) < 0.004) tag = " · fit width";
   el.textContent = Math.round(scale * 100) + "%" + tag;
 }
@@ -972,6 +1001,7 @@ function applyScale() {
   }
   refreshLens();
   updateZoomRead();
+  if (typeof drawBandDots === "function") drawBandDots();
 }
 function ensureLens() {
   var host = document.getElementById("chartHost");
@@ -1389,6 +1419,74 @@ function drawBandMarker() {
     '<text class="band-marker-sub" x="' + r1(lx) + '" y="' + r1(y + 14) + '" text-anchor="' + anchor + '">' + highlightedBand.year + " · " + esc(highlightedBand.genre) + " — tap to reopen portal</text></g>";
   svg.insertAdjacentHTML("beforeend", html);
 }
+/* ===== ZOOM-TO-CONSTELLATION =====
+   One graph inside the other: forest -> branch -> bands -> band card ->
+   constellation. Deep zoom on a selected branch resolves its bands as
+   gold dots on the ribbon (labels at deeper zoom, viewport-capped);
+   tapping a dot dives the chart to that band, then the portal opens
+   over it carrying the band card. Close/back returns to the same place. */
+var BAND_DOT_SCALE = 1.15, BAND_LABEL_SCALE = 2.3;
+function drawBandDots() {
+  var svg = document.querySelector("#chartHost > svg");
+  if (!svg) return;
+  var old = svg.querySelector("#bandDots");
+  if (old) old.parentNode.removeChild(old);
+  if (!selected || scale < BAND_DOT_SCALE) return;
+  var node = nodes[selected];
+  if (!node || node.descriptor || node.laneY === undefined) return;
+  var bands = BANDS[selected] || [];
+  if (!bands.length) return;
+  var sc = document.getElementById("chartScroll");
+  var vx0 = sc ? sc.scrollLeft / scale - 80 : 0;
+  var vx1 = sc ? (sc.scrollLeft + sc.clientWidth) / scale + 80 : chartW;
+  var perYear = {}, html = [], labels = 0;
+  bands.forEach(function (pair) {
+    var year = pair[0], name = pair[1];
+    var x = xOf(year);
+    if (x < vx0 || x > vx1) return;
+    var k = perYear[year] = (perYear[year] || 0) + 1;
+    var spread = Math.max(6, Math.min(26, thickAt(node, year)));
+    var off = ((k * 37) % 11 - 5) / 5 * spread * 0.42;
+    var y = node.laneY + off;
+    html.push('<circle class="band-dot" data-band-dot="1" data-band="' + esc(name) + '" data-band-genre="' + esc(selected) + '" data-band-year="' + year + '" data-band-id="' + esc(pair[2] || "") + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="3.4"><title>' + esc(name) + " · " + year + "</title></circle>");
+    if (scale >= BAND_LABEL_SCALE && labels < 70) {
+      labels++;
+      html.push('<text class="band-dot-label" x="' + r1(x + 6) + '" y="' + r1(y + 3) + '">' + esc(name) + "</text>");
+    }
+  });
+  if (html.length) svg.insertAdjacentHTML("beforeend", '<g id="bandDots">' + html.join("") + "</g>");
+  drawBandMarker();
+}
+var diveTimer = null;
+function diveToBand(name) {
+  var node = highlightedBand ? bandMarkerNode(highlightedBand) : null;
+  var sc = document.getElementById("chartScroll");
+  if (!node || !sc || !highlightedBand) { openPortal(name); return; }
+  var target = Math.max(scale, 2.3);
+  var x = xOf(highlightedBand.year), y = node.laneY;
+  var startScale = scale, startL = sc.scrollLeft, startT = sc.scrollTop;
+  var endL = Math.max(0, x * target - sc.clientWidth / 2);
+  var endT = Math.max(0, y * target - sc.clientHeight / 2);
+  var t0 = null;
+  if (diveTimer) cancelAnimationFrame(diveTimer);
+  function step(ts) {
+    if (!t0) t0 = ts;
+    var t = Math.min(1, (ts - t0) / 520);
+    var e = 1 - Math.pow(1 - t, 3);
+    scale = startScale + (target - startScale) * e;
+    applyScale();
+    sc.scrollLeft = startL + (endL - startL) * e;
+    sc.scrollTop = startT + (endT - startT) * e;
+    if (t < 1) { diveTimer = requestAnimationFrame(step); }
+    else {
+      var zr = document.getElementById("zoomRange");
+      if (zr) zr.value = Math.round(scaleToT(scale) * 1000);
+      drawBandDots();
+      openPortal(name);
+    }
+  }
+  diveTimer = requestAnimationFrame(step);
+}
 function focusBandInView(node) {
   var sc = document.getElementById("chartScroll");
   if (!sc || !node) return;
@@ -1430,7 +1528,7 @@ function selectBand(name, genre, year, opts) {
   drawBandMarker();
   var node = bandMarkerNode(highlightedBand);
   if (node) focusBandInView(node);
-  if (opts.portal !== false) openPortal(name);
+  if (opts.portal !== false) { if (opts.dive === false) openPortal(name); else diveToBand(name); }
 }
 function unpinBand() {
   highlightedBand = null;
@@ -1722,6 +1820,9 @@ function openPortal(name) {
   portalFocusMember = -1;
   portalViewKey = ""; /* a fresh open starts at the default framing */
   document.getElementById("portalBackdrop").hidden = false;
+  var portalEl = document.querySelector(".portal");
+  if (portalEl) { portalEl.classList.remove("dive-in"); void portalEl.offsetWidth; portalEl.classList.add("dive-in"); }
+  renderPortalCrumb(name);
   renderPortal();
   var c = document.getElementById("portalClose");
   if (c) c.focus();
@@ -1731,6 +1832,18 @@ function openPortal(name) {
     });
   }
 }
+function renderPortalCrumb(name) {
+  var crumb = document.getElementById("portalCrumb");
+  var card = document.getElementById("portalBandCard");
+  var genre = (highlightedBand && highlightedBand.name === name) ? highlightedBand.genre : (BAND_LOOKUP[name] || {}).genre;
+  if (crumb) {
+    crumb.innerHTML = '<button type="button" id="portalBack">\u2190 back to the tree</button> · forest' +
+      (genre ? " \u203a " + esc(genre) : "") + " \u203a " + esc(name) + " \u203a constellation";
+    var back = document.getElementById("portalBack");
+    if (back) back.addEventListener("click", closePortal);
+  }
+  if (card) card.innerHTML = (highlightedBand && highlightedBand.name === name) ? bandCardHTML() : "";
+}
 function closePortal() {
   document.getElementById("portalBackdrop").hidden = true;
 }
@@ -1739,6 +1852,7 @@ function centrePortal(name) {
   portalFocusMember = -1;
   portalViewKey = ""; /* re-centring starts at the default framing */
   if (BAND_LOOKUP[name]) selectBand(name, null, null, { portal: false });
+  renderPortalCrumb(name);
   renderPortal();
   if (LIVE && !LIVE_PORTAL[name]) {
     fetchPortal(portalBandId(name), name).then(function (okFetch) {
@@ -2164,6 +2278,12 @@ function setScaleAt(ns, clientX, clientY) {
   var zr = document.getElementById("zoomRange");
   if (zr) zr.value = Math.round(scaleToT(scale) * 1000);
 }
+var dotScrollTick = false;
+chartScrollEl.addEventListener("scroll", function () {
+  if (dotScrollTick || scale < BAND_DOT_SCALE) return;
+  dotScrollTick = true;
+  requestAnimationFrame(function () { dotScrollTick = false; drawBandDots(); });
+}, { passive: true });
 chartScrollEl.addEventListener("wheel", function (ev) {
   ev.preventDefault();
   setScaleAt(scale * Math.exp(-ev.deltaY * 0.0016), ev.clientX, ev.clientY);
