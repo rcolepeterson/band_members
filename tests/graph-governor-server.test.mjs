@@ -121,8 +121,18 @@ test('cacheKey embeds the version hash, so an old key is never reused', () => {
 
 test('normalizeViewParams defaults and validation', () => {
   assert.deepEqual(normalizeViewParams({ anchor: 'Ann' }), {
-    anchor: 'Ann', hops: 2, maxNodes: 100, satelliteCap: 7, hubSatelliteCap: 10, hubGroup: 0, minSeparation: 140,
+    anchor: 'Ann', kind: null, hops: 2, maxNodes: 100, satelliteCap: 7, hubSatelliteCap: 10, hubGroup: 0, minSeparation: 140,
   });
+  // Solo-name person anchor: kind forces typed resolution; member is an
+  // alias for person, unknown kinds fall back to untyped (null), and the
+  // cache key must separate typed views of the same name.
+  assert.equal(normalizeViewParams({ anchor: 'Solo', kind: 'person' }).kind, 'person');
+  assert.equal(normalizeViewParams({ anchor: 'Solo', kind: 'member' }).kind, 'person');
+  assert.equal(normalizeViewParams({ anchor: 'Solo', kind: 'band' }).kind, 'band');
+  assert.equal(normalizeViewParams({ anchor: 'Solo', kind: 'bogus' }).kind, null);
+  assert.notEqual(
+    cacheKeyFor('v1', { anchor: 'Solo', kind: 'person' }),
+    cacheKeyFor('v1', { anchor: 'Solo', kind: 'band' }));
   assert.throws(() => normalizeViewParams({ anchor: '' }), /anchor is required/);
   assert.throws(() => normalizeViewParams({ anchor: 'Ann', hops: 0 }), /hops/);
   assert.throws(() => normalizeViewParams({ anchor: 'Ann', hops: 7 }), /hops/);
