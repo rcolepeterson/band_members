@@ -174,13 +174,15 @@ export async function renderFantasyCard({ result, names, host = 'sixdegreesofroc
   centerText(ctx, scoreText, scoreSize, scoreCx, 320, COLORS.gold);
   centerText(ctx, `GOLD LINE ${GOLD_LINE}`, 22, scoreCx, 368, COLORS.muted);
 
-  const stamp = result.won
-    ? { color: COLORS.gold, label: 'WIN' }
-    : { color: STAMP_LOSS, label: 'LOSS' };
+  const stamp = result.tier === 'cpu'
+    ? { color: COLORS.gold, label: 'BEAT THE CPUS' }
+    : result.won
+      ? { color: COLORS.gold, label: 'WIN' }
+      : { color: STAMP_LOSS, label: 'LOSS' };
   const stampBox = { x: scoreCx - 150, y: 400, w: 300, h: 78 };
   strokeBox(ctx, stampBox.x, stampBox.y, stampBox.w, stampBox.h, stamp.color, 4);
   strokeBox(ctx, stampBox.x + 7, stampBox.y + 7, stampBox.w - 14, stampBox.h - 14, stamp.color, 1.5);
-  centerText(ctx, stamp.label, 38, scoreCx, 452, stamp.color);
+  centerText(ctx, stamp.label, stamp.label.length > 6 ? 30 : 38, scoreCx, 452, stamp.color);
 
   // Footer: gold rule, then the play line inside the frame.
   hline(ctx, 64, 1136, 544, COLORS.gold, 2);
