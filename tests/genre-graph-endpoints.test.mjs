@@ -480,7 +480,9 @@ test('genre page carries zoom-to-constellation: band dots, dive, breadcrumb, ban
   const html = readFileSync(new URL('../genre-graph/index.html', import.meta.url), 'utf8');
   for (const marker of ['BAND_DOT_SCALE','drawBandDots','diveToBand','portalCrumb','portalBandCard','back to the tree','MAXS = 3.2',
     /* branding v2: portal always midnight/charcoal, gold accent only */
-    '.portal-backdrop {','--bg: #05080d','--panel: #11161d','--ink: #f4f1e8','--accent: #d29a4a','color-scheme: dark']) {
+    '.portal-backdrop {','--bg: #05080d','--panel: #11161d','--ink: #f4f1e8','--accent: #d29a4a','color-scheme: dark',
+    /* v3: visible-branch dots + label de-collision */
+    'Visible branches, selected first','stagger above/below','MAXDOTS']) {
     assert.ok(html.includes(marker), marker);
   }
 });
