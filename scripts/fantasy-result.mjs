@@ -5,7 +5,8 @@
 // link, so the score rides in it: /fantasy?s=1&r=20261107-72.40-w-<uuids>
 // previews as "Fantasy Band Game · 2026-11-07 · 72.40 — beat the Gold line".
 // The code is the play date (YYYYMMDD), the settled FINAL score with two
-// decimals, a w if the score beat the Gold line (69) or an x if it did not,
+// decimals, a c if it beat Gold and the best CPU (top tier), a w if
+// it beat the Gold line (69), or an x if it did not,
 // then the five drafted member UUIDs in slot order V, G, B, D, W, joined
 // with dots.
 //
@@ -40,21 +41,23 @@ function validDateString(date) {
   return d <= daysInMonth;
 }
 
-export function fantasyResultCode({ date, finalScore, won, picks } = {}) {
+export function fantasyResultCode({ date, finalScore, won, tier, picks } = {}) {
   if (!validDateString(date)) return null;
   if (typeof finalScore !== 'number' || !Number.isFinite(finalScore) || finalScore < 0) return null;
   if (won !== undefined && typeof won !== 'boolean') return null;
+  if (tier !== undefined && tier !== null && tier !== 'cpu' && tier !== 'gold') return null;
   if (!Array.isArray(picks) || picks.length !== 5) return null;
   if (picks.some((p) => typeof p !== 'string' || !UUID_RE.test(p))) return null;
   // won is the caller's call (the page computes finalScore > 69); when it is
   // omitted, derive it from the score so the code can never contradict it.
   const w = typeof won === 'boolean' ? won : finalScore > GOLD_LINE;
+  const flag = tier === 'cpu' && w ? 'c' : w ? 'w' : 'x';
   const yyyymmdd = date.replaceAll('-', '');
-  return `${yyyymmdd}-${finalScore.toFixed(2)}-${w ? 'w' : 'x'}-${picks.join('.')}`;
+  return `${yyyymmdd}-${finalScore.toFixed(2)}-${flag}-${picks.join('.')}`;
 }
 
 export function parseFantasyResultCode(code) {
-  const m = /^(\d{8})-(\d+\.\d{2})-([wx])-([0-9a-fA-F-]{36}(?:\.[0-9a-fA-F-]{36}){4})$/.exec(
+  const m = /^(\d{8})-(\d+\.\d{2})-([wxc])-([0-9a-fA-F-]{36}(?:\.[0-9a-fA-F-]{36}){4})$/.exec(
     String(code || '').trim()
   );
   if (!m) return null;
@@ -64,14 +67,16 @@ export function parseFantasyResultCode(code) {
   if (!Number.isFinite(finalScore) || finalScore < 0) return null;
   const picks = m[4].split('.');
   if (picks.some((p) => !UUID_RE.test(p))) return null;
-  return { date, finalScore, won: m[3] === 'w', picks };
+  return { date, finalScore, won: m[3] !== 'x', tier: m[3] === 'c' ? 'cpu' : m[3] === 'w' ? 'gold' : null, picks };
 }
 
 // The preview title, shared by the link tags and the card picture.
-export function fantasyResultTitle({ date, finalScore, won } = {}) {
+export function fantasyResultTitle({ date, finalScore, won, tier } = {}) {
   const score = typeof finalScore === 'number' && Number.isFinite(finalScore)
     ? finalScore.toFixed(2)
     : String(finalScore ?? '');
   const w = typeof won === 'boolean' ? won : (typeof finalScore === 'number' && finalScore > GOLD_LINE);
-  return `Fantasy Band Game · ${date} · ${score} — ${w ? 'beat the Gold line' : 'below the Gold line (69)'}`;
+  const tail = tier === 'cpu' && w ? 'beat the CPUs'
+    : w ? 'beat the Gold line' : 'below the Gold line (69)';
+  return `Fantasy Band Game · ${date} · ${score} — ${tail}`;
 }
