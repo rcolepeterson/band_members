@@ -129,7 +129,15 @@ export default async (req) => {
       // for the full 24h TTL.
       const degraded = Boolean(cached.musicbrainz_mbid) !== Boolean(cached.wikipedia_title);
       const degradedExpired = degraded && Date.now() - verifiedAtMs > 60 * 60 * 1000;
-      if (isFresh && !isStale && !degradedExpired) {
+      // verify-refresh-v1: a breakdown with no roster row predates the
+      // roster field (and city-formation scoring) -- Alice Cooper sat
+      // at City 0 with both sources present because nothing expired
+      // her row. Legacy rows re-verify after 1h; fresh verdicts always
+      // carry a roster row (unverified when no evidence), so this
+      // cannot loop.
+      const legacy = !(cached.breakdown && cached.breakdown.roster);
+      const legacyExpired = legacy && Date.now() - verifiedAtMs > 60 * 60 * 1000;
+      if (isFresh && !isStale && !degradedExpired && !legacyExpired) {
         return ok({
           cached: true,
           band_id: band.id,
