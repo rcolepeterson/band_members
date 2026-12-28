@@ -51,6 +51,8 @@
 //     only; governor is the default path, ?governor=0 keeps the old gap.
 //   - NO bios and NO band_links are carried into views (the endpoint must
 //     never return them); band genre is kept because the client node has it.
+//     Band nodes carry linkCount (official-link COUNT only, no URLs) so
+//     capped band fans rank by prominence (fan-prominence-v1).
 // ORDER-INDEPENDENCE: bands are sorted by (created_at, id) before grouping
 // and person city fallbacks pick the alphabetically-first band, so shuffled
 // input produces identical node ids and identical positions (the layout
@@ -184,13 +186,17 @@ export function hashString(value) {
 // NAMESPACE (fast-layout-v1): delta-scored refine + hard budget change
 // positions on large views; 'fast1' retires untangle1 views (some cached
 // at 26 crossings after 30s computes) once at deploy.
+// NAMESPACE (fan-prominence-v1): capped band fans now rank by prominence
+// (roster + 3/official link) instead of founder-first, so WHICH bands a
+// person's constellation shows changes with no data edit (Vivian Campbell
+// gains Dio + Def Leppard). 'fanrank1' retires fast1 views once.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-people1-comet1-untangle1-fast1-v${versionHash}-${paramsHash}`;
+  return `graph-view-people1-comet1-untangle1-fast1-fanrank1-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
@@ -334,6 +340,15 @@ export function buildMasterFromPayload(payload = {}) {
     return bandNameKeys.has(normalizeKey(clean)) ? clean + PERSON_ID_SUFFIX : clean;
   };
 
+  // Official-link count per band NODE id (summed over same-name rows that
+  // share the node), for capped-fan prominence ranking (fan-prominence-v1).
+  const linkCountByNodeId = new Map();
+  for (const band of bands) {
+    const nodeId = nodeIdByBandId.get(band.id);
+    if (!nodeId) continue;
+    linkCountByNodeId.set(nodeId,
+      (linkCountByNodeId.get(nodeId) || 0) + (linkCountByBandId.get(band.id) || 0));
+  }
   const nodeMap = new Map();
   const links = [];
   // Per-person candidate band rows for the city/state/country fallback,
@@ -363,6 +378,7 @@ export function buildMasterFromPayload(payload = {}) {
         formedInCountry: band.formed_in_country || '',
         alsoCities: Array.isArray(band.also_cities) ? band.also_cities : [],
         genre: band.genre || '',
+        linkCount: linkCountByNodeId.get(bandNodeId) || 0,
       });
     }
     if (!personBandRows.has(pid)) personBandRows.set(pid, []);
@@ -420,6 +436,7 @@ export function buildMasterFromPayload(payload = {}) {
       formedInCountry: band.formed_in_country || '',
       alsoCities: Array.isArray(band.also_cities) ? band.also_cities : [],
       genre: band.genre || '',
+      linkCount: linkCountByNodeId.get(bandNodeId) || 0,
     });
   }
   const orderedMembers = members.slice().sort((a, b) =>
