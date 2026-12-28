@@ -26,6 +26,10 @@ export function verificationNeedsRefresh(verification, nowMs = Date.now()) {
   const verifiedAtMs = new Date(verification.verified_at).getTime();
   if (!Number.isFinite(verifiedAtMs)) return true;
   const ageMs = nowMs - verifiedAtMs;
+  const bd0 = verification.breakdown || {};
+  if (bd0.roster && typeof verification.roster_count === 'number'
+      && typeof bd0.roster.ours === 'number'
+      && verification.roster_count !== bd0.roster.ours) return true;
   if (ageMs > VERIFY_STALE_MS) return true;
   if (ageMs <= VERIFY_DEGRADED_MS) return false;
   const sources = verification.sources || {};
@@ -35,5 +39,10 @@ export function verificationNeedsRefresh(verification, nowMs = Date.now()) {
   if (!hasMb && !hasWiki) return true;
   const breakdown = verification.breakdown || {};
   if (!breakdown.roster) return true;
+  // Roster filled/trimmed since verdict (SQL packets don't bump
+  // bands.updated_at): status endpoint reports current roster_count.
+  if (typeof verification.roster_count === 'number'
+      && typeof breakdown.roster.ours === 'number'
+      && verification.roster_count !== breakdown.roster.ours) return true;
   return false;
 }
