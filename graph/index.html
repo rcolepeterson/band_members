@@ -8122,6 +8122,14 @@ function downloadPngBlob(blob) {
     window.__verifications = new Map();
     const verificationsMap = window.__verifications;
     const verifyInFlightOrDone = new Set();
+    // verify-refresh-v2: in-flight is separate from done. A card
+    // repopulate during refresh (governor enrichment) must keep the
+    // pending badge, not resurrect the old clickable verdict --
+    // Aaron read Maiden City 80/Genre 0/Years 50 while the fresh
+    // 99 verdict was landing. Partial/failed refreshes retry on a
+    // later open after a cooldown instead of never this session.
+    const verifyInFlight = new Set();
+    const verifyRetryAfter = new Map();
     const verifyStatusFetched = new Set();
 
     // Shared 5-point star path (viewBox 0 0 24 24), reused for both the
@@ -10548,8 +10556,14 @@ function downloadPngBlob(blob) {
     // Fully rebuild the details panel's contents (table + sources footer)
     // for one verification payload. Called once per populateNodeCard, not
     // wired to be incremental -- the whole panel is cheap enough to redraw.
-    function renderVerifyDetailsPanel(verification, node) {
+    function renderVerifyDetailsPanel(verification, node, pending) {
       nodeCardVerifyDetails.innerHTML = '';
+      if (pending) {
+        const note = document.createElement('div');
+        note.className = 'verify-sources';
+        note.textContent = 'Refreshing verification\u2026 scores below are the previous verdict until the fresh check lands.';
+        nodeCardVerifyDetails.appendChild(note);
+      }
       const attr = effectiveAttribution(node || {});
       const reg = LICENSE_REGISTRY[attr.source];
       if (verification && verification.breakdown) {
@@ -10631,9 +10645,9 @@ function downloadPngBlob(blob) {
         `<span class="provenance-grade-dot" aria-hidden="true"></span>` +
         `<span>${escapeVerifyText(label)}</span>` +
         `<span class="provenance-badge__chev" aria-hidden="true">\u25be</span>`;
-      nodeCardVerifyToggle.onclick = pending ? null : () => {
+      nodeCardVerifyToggle.onclick = () => {
         const nowHidden = nodeCardVerifyDetails.hidden;
-        if (nowHidden) renderVerifyDetailsPanel(verification, node);
+        if (nowHidden) renderVerifyDetailsPanel(verification, node, pending);
         nodeCardVerifyDetails.hidden = !nowHidden;
         nodeCardVerifyToggle.setAttribute('aria-expanded', nowHidden ? 'true' : 'false');
         requestAnimationFrame(() => positionNodeCard());
@@ -10670,10 +10684,15 @@ function downloadPngBlob(blob) {
     // is unchanged: cached badge only, never a pending state.
     function maybeRefreshVerification(node, bandId, verification) {
       if (!bandId || !verification) return false;
+      if (verifyInFlight.has(bandId)) {
+        renderProvenanceBadge(node, verification, true);
+        return true;
+      }
       if (!verificationNeedsRefresh(verification)) return false;
       const user = loadCurrentUser();
       if (!user) return false;
       if (verifyInFlightOrDone.has(bandId)) return false;
+      if ((verifyRetryAfter.get(bandId) || 0) > Date.now()) return false;
       renderProvenanceBadge(node, verification, true);
       triggerAutoVerify(node, bandId, user);
       return true;
@@ -10738,9 +10757,14 @@ function downloadPngBlob(blob) {
         return;
       }
       if (!bandId) return;
+      if (verifyInFlight.has(bandId)) {
+        renderProvenanceBadge(node, null, true);
+        return;
+      }
       const user = loadCurrentUser();
       if (!user) return;
       if (verifyInFlightOrDone.has(bandId)) return;
+      if ((verifyRetryAfter.get(bandId) || 0) > Date.now()) return;
       renderProvenanceBadge(node, null, true);
       triggerAutoVerify(node, bandId, user);
     }
@@ -10753,7 +10777,7 @@ function downloadPngBlob(blob) {
     // success) so a rapid re-open of the same popover never fires a second
     // request while the first is still in flight.
     async function triggerAutoVerify(node, bandId, user) {
-      verifyInFlightOrDone.add(bandId);
+      verifyInFlight.add(bandId);
       try {
         const res = await fetch('/api/verify-band', {
           method: 'POST',
@@ -10762,6 +10786,7 @@ function downloadPngBlob(blob) {
         });
         const body = await res.json().catch(() => null);
         if (!res.ok || !body || body.ok === false) {
+          verifyRetryAfter.set(bandId, Date.now() + 60 * 1000);
           console.warn('Auto-verify failed for band', bandId, body && body.error);
           // verify-refresh-v1: a failed refresh never wipes the cached
           // verdict the visitor is looking at.
@@ -10772,9 +10797,12 @@ function downloadPngBlob(blob) {
           // Partial results are uncached server-side and stay uncached
           // here: the previous verdict (if any) remains the verdict,
           // and the next session retries.
+          verifyRetryAfter.set(bandId, Date.now() + 60 * 1000);
           console.warn('Auto-verify partial for band', bandId, body.warnings);
           return;
         }
+        verifyInFlightOrDone.add(bandId);
+        verifyRetryAfter.delete(bandId);
         verificationsMap.set(bandId, {
           overall_score: body.overall_score,
           verified_at: body.verified_at,
@@ -10782,19 +10810,21 @@ function downloadPngBlob(blob) {
           sources: body.sources,
         });
       } catch (error) {
+        verifyRetryAfter.set(bandId, Date.now() + 60 * 1000);
         console.warn('Auto-verify request failed for band', bandId, error);
         return;
       } finally {
+        verifyInFlight.delete(bandId);
         // Refresh the popover only if the user hasn't navigated away from
         // this node in the meantime (nodeCardState.node is the live
         // selection; comparing by reference is safe since openNodeCard
         // always passes the same object the graph is using for this tick).
-        if (nodeCardState.node === node) {
+        if (nodeCardState.node && nodeCardState.node.id === node.id) {
           const panelWasOpen = !nodeCardVerifyDetails.hidden;
-          populateNodeCard(node);
+          populateNodeCard(nodeCardState.node);
           if (panelWasOpen) {
             const fresh = verificationsMap.get(bandId);
-            if (fresh) renderVerifyDetailsPanel(fresh, node);
+            if (fresh) renderVerifyDetailsPanel(fresh, nodeCardState.node);
             nodeCardVerifyDetails.hidden = false;
             nodeCardVerifyToggle.setAttribute('aria-expanded', 'true');
           }
