@@ -506,6 +506,29 @@ export function resolveAnchor({
     const key = normalizeAnchorKey(value);
     return key && byKey.has(key) ? byKey.get(key) : null;
   };
+  // Solo-name person anchor (solo-name-person-anchor-v1, Aaron 2026-12-27):
+  // a person who shares a band's name carries id "Name (musician)" while
+  // the band keeps the plain name, so a plain-name match always lands on
+  // the band. A typed parameter must resolve by TYPE: ?person= / ?member=
+  // force the person node, ?band= forces the band node. ?anchor= / ?node=
+  // keep the historical plain-name (band-first) resolution so existing
+  // band share links never regress; musician DM links use ?person=.
+  const matchTyped = (param, value) => {
+    const key = normalizeAnchorKey(value);
+    if (!key) return null;
+    const want = (param === 'person' || param === 'member') ? 'person'
+      : param === 'band' ? 'band' : null;
+    if (!want) return match(value);
+    for (const node of nodes) {
+      if (!node || node.type !== want) continue;
+      if (normalizeAnchorKey(node.id) === key
+        || normalizeAnchorKey(node.name) === key
+        || normalizeAnchorKey(`${node.name || ''} (musician)`) === key) return node.id;
+    }
+    // No node of the asked type: fall back to the plain match rather than
+    // 404 a link whose type guess was wrong.
+    return match(value);
+  };
 
   const raw = String(search || '');
   const params = new URLSearchParams(raw.startsWith('?') ? raw.slice(1) : raw);
@@ -518,7 +541,7 @@ export function resolveAnchor({
   for (const param of ANCHOR_PARAMS) {
     const asked = params.get(param);
     if (asked && String(asked).trim() && !requestedByLink) requestedByLink = String(asked).trim();
-    const hit = match(asked);
+    const hit = matchTyped(param, asked);
     if (hit) return { anchorId: hit, source: 'deep-link', param, requestedByLink: null };
   }
 
