@@ -10411,6 +10411,7 @@ function downloadPngBlob(blob) {
       city: 'City',
       genre: 'Genre',
       years_active: 'Years active',
+      roster: 'Roster',
     };
 
     // Render one breakdown field's Wikipedia cell. Some fields (city,
@@ -10458,7 +10459,15 @@ function downloadPngBlob(blob) {
       const container = document.createElement('div');
       container.className = 'verify-fields';
 
-      Object.entries(breakdown || {}).forEach(([key, field]) => {
+      const entries = Object.entries(breakdown || {});
+      // verify-refresh-v1: roster evidence renders as evidence, not as
+      // Ours/MusicBrainz --/Wikipedia -- with the real notes hidden.
+      // Unknown/no evidence says unverified and invents no number; a
+      // legacy breakdown with no roster row gets the same honest row.
+      if (!breakdown || !breakdown.roster) {
+        entries.push(['roster', { unverified: true, score: null }]);
+      }
+      entries.forEach(([key, field]) => {
         const oursText = key === 'city' && field.ours_detail ? field.ours_detail : field.ours;
         const label = VERIFY_FIELD_LABELS[key] || key;
         const scoreText = typeof field.score === 'number' ? String(field.score) : EM_DASH_VERIFY;
@@ -10466,6 +10475,41 @@ function downloadPngBlob(blob) {
 
         const block = document.createElement('div');
         block.className = 'verify-field';
+        if (key === 'roster') {
+          const hasEvidence = typeof field.source_total === 'number' && field.source_total > 0;
+          const rows = [];
+          if (typeof field.ours === 'number') {
+            rows.push(`<div class="verify-field__row"><span class="verify-field__src">Ours</span><span class="verify-field__val">${field.ours} member${field.ours === 1 ? '' : 's'} in graph</span></div>`);
+          }
+          if (hasEvidence) {
+            rows.push(`<div class="verify-field__row"><span class="verify-field__src">Matched</span><span class="verify-field__val">${field.matched}/${field.source_total} source roster in graph</span></div>`);
+            if (typeof field.wikidata_count === 'number' && field.wikidata_count > 0) {
+              rows.push(`<div class="verify-field__row"><span class="verify-field__src">Wikidata</span><span class="verify-field__val">${field.wikidata_count} member${field.wikidata_count === 1 ? '' : 's'}</span></div>`);
+            }
+            if (typeof field.wikipedia_count === 'number' && field.wikipedia_count > 0) {
+              rows.push(`<div class="verify-field__row"><span class="verify-field__src">Wikipedia</span><span class="verify-field__val">${field.wikipedia_count} member${field.wikipedia_count === 1 ? '' : 's'} (infobox)</span></div>`);
+            }
+            if (typeof field.wikidata_count !== 'number' && typeof field.wikipedia_count !== 'number' && field.notes) {
+              // Legacy cached roster row: its notes are the evidence.
+              rows.push(`<div class="verify-field__row"><span class="verify-field__src">Evidence</span><span class="verify-field__val">${escapeVerifyText(field.notes)}</span></div>`);
+            }
+            const missing = Array.isArray(field.missing_from_graph) ? field.missing_from_graph : [];
+            if (missing.length) {
+              rows.push(`<div class="verify-field__row"><span class="verify-field__src">Missing</span><span class="verify-field__val">${escapeVerifyText(missing.join(', '))}</span></div>`);
+            }
+          } else {
+            rows.push(`<div class="verify-field__row"><span class="verify-field__src">Evidence</span><span class="verify-field__val">unverified \u2014 no roster source checked yet</span></div>`);
+          }
+          block.innerHTML = `
+            <div class="verify-field__head">
+              <span class="verify-field__label">${escapeVerifyText(label)}</span>
+              <span class="${scoreClass}">${scoreText}</span>
+            </div>
+            ${rows.join('')}
+          `;
+          container.appendChild(block);
+          return;
+        }
         block.innerHTML = `
           <div class="verify-field__head">
             <span class="verify-field__label">${escapeVerifyText(label)}</span>
@@ -10560,7 +10604,7 @@ function downloadPngBlob(blob) {
       nodeCardVerifyToggle.dataset.grade = grade || '';
       nodeCardVerifyToggle.setAttribute('aria-expanded', 'false');
       const label = pending
-        ? 'Verifying\u2026'
+        ? (verification ? `Refreshing verification\u2026 \u00b7 ${grade}` : 'Verifying\u2026')
         : verification
           ? `${count ? 'Verified' : 'Checked'} \u00b7 ${grade}${count ? ` \u00b7 ${count} source${count === 1 ? '' : 's'}` : ' \u00b7 no sources'}`
           : 'Provenance';
@@ -10575,6 +10619,45 @@ function downloadPngBlob(blob) {
         nodeCardVerifyToggle.setAttribute('aria-expanded', nowHidden ? 'true' : 'false');
         requestAnimationFrame(() => positionNodeCard());
       };
+    }
+
+    // verify-refresh-v1: inline mirror of scripts/verify-refresh.mjs
+    // (classic inline script cannot import; tests pin both copies).
+    // Cached rows refresh on card open when stale (>24h), degraded
+    // (one source family, >1h), or legacy (no roster row, >1h).
+    // Before this, renderVerificationChip returned early on any
+    // cached row and the endpoint expiry was unreachable: Maiden
+    // stayed Provisional/1 source, Alice kept cached City 0.
+    function verificationNeedsRefresh(verification, nowMs) {
+      if (!verification || typeof verification.overall_score !== 'number') return false;
+      const verifiedAtMs = new Date(verification.verified_at).getTime();
+      if (!Number.isFinite(verifiedAtMs)) return true;
+      const ageMs = (nowMs || Date.now()) - verifiedAtMs;
+      if (ageMs > 24 * 60 * 60 * 1000) return true;
+      if (ageMs <= 60 * 60 * 1000) return false;
+      const sources = verification.sources || {};
+      const hasMb = Boolean(sources.musicbrainz);
+      const hasWiki = Boolean(sources.wikipedia);
+      if (hasMb !== hasWiki) return true;
+      if (!hasMb && !hasWiki) return true;
+      const breakdown = verification.breakdown || {};
+      if (!breakdown.roster) return true;
+      return false;
+    }
+
+    // Signed-in card open refreshes a degraded/stale/legacy cached
+    // verdict once per band per session (verifyInFlightOrDone is the
+    // in-flight + done guard; no trigger storms). Signed-out behavior
+    // is unchanged: cached badge only, never a pending state.
+    function maybeRefreshVerification(node, bandId, verification) {
+      if (!bandId || !verification) return false;
+      if (!verificationNeedsRefresh(verification)) return false;
+      const user = loadCurrentUser();
+      if (!user) return false;
+      if (verifyInFlightOrDone.has(bandId)) return false;
+      renderProvenanceBadge(node, verification, true);
+      triggerAutoVerify(node, bandId, user);
+      return true;
     }
 
     // Top-level entry point called from populateNodeCard for every node
@@ -10598,7 +10681,9 @@ function downloadPngBlob(blob) {
       const bandId = bandUuidForNode(node);
       const verification = bandId ? verificationsMap.get(bandId) : null;
       if (verification && typeof verification.overall_score === 'number') {
-        renderProvenanceBadge(node, verification, false);
+        if (!maybeRefreshVerification(node, bandId, verification)) {
+          renderProvenanceBadge(node, verification, false);
+        }
         return;
       }
       // Governor mode never bulk-loads verifications at boot, so fetch
@@ -10612,7 +10697,9 @@ function downloadPngBlob(blob) {
             const v = data && data.verifications ? data.verifications[bandId] : null;
             verificationsMap.set(bandId, v || null);
             if (v && nodeCardState.node && nodeCardState.node.id === node.id) {
-              renderProvenanceBadge(node, v, false);
+              if (!maybeRefreshVerification(node, bandId, v)) {
+                renderProvenanceBadge(node, v, false);
+              }
             }
           })
           .catch(() => {});
@@ -10649,7 +10736,16 @@ function downloadPngBlob(blob) {
         const body = await res.json().catch(() => null);
         if (!res.ok || !body || body.ok === false) {
           console.warn('Auto-verify failed for band', bandId, body && body.error);
-          verificationsMap.set(bandId, null);
+          // verify-refresh-v1: a failed refresh never wipes the cached
+          // verdict the visitor is looking at.
+          if (!verificationsMap.get(bandId)) verificationsMap.set(bandId, null);
+          return;
+        }
+        if (body.partial) {
+          // Partial results are uncached server-side and stay uncached
+          // here: the previous verdict (if any) remains the verdict,
+          // and the next session retries.
+          console.warn('Auto-verify partial for band', bandId, body.warnings);
           return;
         }
         verificationsMap.set(bandId, {
@@ -10666,7 +10762,16 @@ function downloadPngBlob(blob) {
         // this node in the meantime (nodeCardState.node is the live
         // selection; comparing by reference is safe since openNodeCard
         // always passes the same object the graph is using for this tick).
-        if (nodeCardState.node === node) populateNodeCard(node);
+        if (nodeCardState.node === node) {
+          const panelWasOpen = !nodeCardVerifyDetails.hidden;
+          populateNodeCard(node);
+          if (panelWasOpen) {
+            const fresh = verificationsMap.get(bandId);
+            if (fresh) renderVerifyDetailsPanel(fresh, node);
+            nodeCardVerifyDetails.hidden = false;
+            nodeCardVerifyToggle.setAttribute('aria-expanded', 'true');
+          }
+        }
         // Refresh just this node's badge in the live graph, without a full
         // renderGraph() (which would rebuild every node and could disrupt
         // an in-progress drag/zoom). d3's selectAll + filter by id finds
