@@ -2241,9 +2241,21 @@ export function initSigmaExplorer({
     const key = normalizeSearchKey(node.name || displayNameForId(node.id));
     personNameCounts.set(key, (personNameCounts.get(key) || 0) + 1);
   }
+  // Solo-name collisions (Devin Townsend band vs person, Jeremy Enigk):
+  // the plain name is two nodes, so both get labeled object rows resolving
+  // by localId, exactly like same-name people. Server picker already does
+  // this; the local path used to offer two identical plain strings.
+  const bandNameKeys = new Set(master.nodes
+    .filter(node => node.type === 'band')
+    .map(node => normalizeSearchKey(node.name || displayNameForId(node.id))));
+  const soloNameKeys = new Set(master.nodes
+    .filter(node => node.type === 'person'
+      && bandNameKeys.has(normalizeSearchKey(node.name || displayNameForId(node.id))))
+    .map(node => normalizeSearchKey(node.name || displayNameForId(node.id))));
   const collidingMemberSuggestions = master.nodes
     .filter(node => node.type === 'person'
-      && personNameCounts.get(normalizeSearchKey(node.name || displayNameForId(node.id))) > 1)
+      && (personNameCounts.get(normalizeSearchKey(node.name || displayNameForId(node.id))) > 1
+        || soloNameKeys.has(normalizeSearchKey(node.name || displayNameForId(node.id)))))
     .map(node => ({
       localId: node.id,
       name: node.name || displayNameForId(node.id),
@@ -2266,6 +2278,20 @@ export function initSigmaExplorer({
   const foldedCollidingMemberNames = collidingMemberSuggestions
     .map(entry => normalizeSearchKey(entry.name));
   const collidingMemberIds = new Set(collidingMemberSuggestions.map(entry => entry.localId));
+  const collidingBandSuggestions = master.nodes
+    .filter(node => node.type === 'band'
+      && soloNameKeys.has(normalizeSearchKey(node.name || displayNameForId(node.id))))
+    .map(node => ({
+      localId: node.id,
+      name: node.name || displayNameForId(node.id),
+      type: 'band',
+      city: node.city || null,
+      state: node.state || null,
+      country: node.country || null,
+      solo: true,
+    }));
+  const foldedCollidingBandNames = collidingBandSuggestions
+    .map(entry => normalizeSearchKey(entry.name));
   // Also computed once per filter, not per view: which nodes can reach which
   // others depends on the filtered graph's shape, not on where the anchor is.
   let components = getConnectedComponents(master.nodes, master.links, adjacency);
@@ -3428,7 +3454,17 @@ export function initSigmaExplorer({
       const arrivedAnchored = INBOUND_ANCHOR_KEYS.some(key => url.searchParams.has(key));
       ['band', 'member', 'node', 'person'].forEach(key => url.searchParams.delete(key));
       if (arrivedAnchored) {
-        url.searchParams.set('anchor', state.anchorId);
+        // Solo-name person anchor: a person landing canonicalises to
+        // ?person=<plain name>, never ?anchor= (which resolves band-first
+        // for a same-name solo band). Bands keep ?anchor= unchanged.
+        const anchorNode = master.nodes.find(node => node.id === state.anchorId);
+        if ((anchorNode && anchorNode.type === 'person')
+          || / \(musician\)$/.test(String(state.anchorId || ''))) {
+          url.searchParams.set('person',
+            String(state.anchorId).replace(/ \(musician\)$/, ''));
+        } else {
+          url.searchParams.set('anchor', state.anchorId);
+        }
       } else {
         url.searchParams.delete('anchor');
       }
@@ -5058,6 +5094,7 @@ export function initSigmaExplorer({
     const starts = [];
     const contains = [];
     for (let i = 0; i < allBandDisplayNames.length; i++) {
+      if (soloNameKeys.has(normalizeSearchKey(allBandDisplayNames[i]))) continue;
       const folded = foldedBandDisplayNames[i];
       if (folded.startsWith(query)) starts.push(allBandDisplayNames[i]);
       else if (folded.includes(query)) contains.push(allBandDisplayNames[i]);
@@ -5067,6 +5104,7 @@ export function initSigmaExplorer({
       // A colliding plain name is offered as its distinct object rows
       // below, never as one ambiguous string row.
       if (personNameCounts.get(normalizeSearchKey(allMemberDisplayNames[i])) > 1) continue;
+      if (soloNameKeys.has(normalizeSearchKey(allMemberDisplayNames[i]))) continue;
       if (collidingMemberIds.has(allMemberDisplayNames[i])) continue;
       const folded = foldedMemberDisplayNames[i];
       if (folded.startsWith(query)) starts.push(allMemberDisplayNames[i]);
@@ -5076,6 +5114,11 @@ export function initSigmaExplorer({
       const folded = foldedCollidingMemberNames[i];
       if (folded.startsWith(query)) starts.push(collidingMemberSuggestions[i]);
       else if (folded.includes(query)) contains.push(collidingMemberSuggestions[i]);
+    }
+    for (let i = 0; i < collidingBandSuggestions.length; i++) {
+      const folded = foldedCollidingBandNames[i];
+      if (folded.startsWith(query)) starts.push(collidingBandSuggestions[i]);
+      else if (folded.includes(query)) contains.push(collidingBandSuggestions[i]);
     }
     const alpha = (a, b) => String(a && a.name ? a.name : a)
       .localeCompare(String(b && b.name ? b.name : b), undefined, { sensitivity: 'base', numeric: true });
