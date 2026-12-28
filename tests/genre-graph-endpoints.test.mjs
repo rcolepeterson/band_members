@@ -473,3 +473,14 @@ test('FOLD_INS resolves long-tail genres through chains, rock and roll to rock',
   assert.equal(resolve('totally made up genre'), null);
   assert.equal(resolve(null), null);
 });
+
+// --- zoom-to-constellation (2026-12-27) -----------------------------------
+test('genre page carries zoom-to-constellation: band dots, dive, breadcrumb, band card in portal', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../genre-graph/index.html', import.meta.url), 'utf8');
+  for (const marker of ['BAND_DOT_SCALE','drawBandDots','diveToBand','portalCrumb','portalBandCard','back to the tree','MAXS = 3.2',
+    /* branding v2: portal always midnight/charcoal, gold accent only */
+    '.portal-backdrop {','--bg: #05080d','--panel: #11161d','--ink: #f4f1e8','--accent: #d29a4a','color-scheme: dark']) {
+    assert.ok(html.includes(marker), marker);
+  }
+});
