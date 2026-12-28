@@ -13,7 +13,9 @@
 //      Crowd-split RETIRED 2026-12-22 (Aaron): shared picks score in
 //      full. Deploy-day lineups submitted before exclusivity shipped
 //      may share members — they settle as-is, nobody is invalidated.
-//   2. win iff final > 69 (strictly greater)
+//   2. win iff final > 69 (strictly greater); tier 'gold' = 1 win,
+//      tier 'cpu' (beat Gold and the best CPU from the stored
+//      draft) = 2 wins toward Gold 10 / Platinum 25
 //   3. store final scores and win flags; record the day in
 //      fantasy_days with its winner (highest final; ties: connection
 //      bonus desc, earliest submission). The shares columns are kept
@@ -52,6 +54,7 @@ import {
   isWin,
   previousPacificDate,
 } from './_fantasy.mjs';
+import { tierForScore } from './_fantasy_cpu.mjs';
 
 // Settle one Pacific date. Returns a summary; with { dryRun: true } it
 // computes everything and writes nothing. Throws on a bad date or on
@@ -68,7 +71,11 @@ export async function settleFantasyDay(
   if (day >= today) throw new Error('cannot settle a day that is not over yet');
 
   const lineups = await sql`
-    select * from fantasy_lineups where play_date = ${day} order by submitted_at asc
+    select l.*, d.cpu_best_score as draft_cpu_best_score
+      from fantasy_lineups l
+      left join fantasy_drafts d
+        on d.user_id = l.user_id and d.play_date = l.play_date
+     where l.play_date = ${day} order by l.submitted_at asc
   `;
   const total = (lineups || []).length;
 
@@ -121,7 +128,14 @@ export async function settleFantasyDay(
   const scored = parsed.map(({ row, picks }) => {
     const result = finalScoreFor(picks);
     const won = isWin(result.final);
-    return { row, picks, result, won };
+    // Two prizes: Gold = 1 win, Gold + beat best CPU = 2. The CPU
+    // best comes from the stored draft; pre-CPU lineups have none
+    // and settle as Gold-or-nothing exactly as before.
+    const cpuBest = row.draft_cpu_best_score == null
+      ? (row.cpu_best_score == null ? null : Number(row.cpu_best_score))
+      : Number(row.draft_cpu_best_score);
+    const t = tierForScore(result.final, cpuBest);
+    return { row, picks, result, won, cpuBest, tier: t.tier, winsEarned: t.winsEarned };
   });
   const ranked = [...scored].sort((a, b) => {
     if (b.result.final !== a.result.final) return b.result.final - a.result.final;
@@ -134,11 +148,14 @@ export async function settleFantasyDay(
   const wins = scored.filter((s) => s.won).length;
 
   if (!dryRun) {
-    for (const { row, result, won } of scored) {
+    for (const { row, result, won, cpuBest, tier, winsEarned } of scored) {
       await sql`
         update fantasy_lineups
            set final_score = ${result.final},
                won = ${won},
+               cpu_best_score = ${cpuBest},
+               tier = ${tier},
+               wins_earned = ${winsEarned},
                shares = '{}'::jsonb,
                settled_at = now()
          where id = ${row.id}
