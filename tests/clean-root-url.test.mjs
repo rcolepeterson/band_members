@@ -8,9 +8,13 @@
 //
 // The fix has two halves and both matter:
 //   1. No inbound anchor parameter -> the address bar is left clean.
-//   2. An inbound ?band= / ?member= / ?node= / ?person= / ?anchor= is still
-//      collapsed to a single canonical ?anchor=, because Share, reload-in-place
-//      and the link-preview edge function all depend on that parameter.
+//   2. An inbound ?band= / ?member= / ?node= / ?person= / ?anchor= is
+//      canonicalised to the view actually shown: ?anchor= for a band
+//      (?anchor= resolves band-first, so ?band= needs no preservation),
+//      ?person=<plain name> for a person landing — ?anchor= would resolve
+//      a same-name solo band first and lose the person (Devin Townsend,
+//      2026-12-27). Share, reload-in-place and link previews depend on the
+//      canonical parameter matching the view.
 //
 // scripts/sigma-explorer.mjs imports sigma/graphology, so node --test cannot
 // execute it (the same constraint sigma-explorer-wiring.test.mjs lives with).
@@ -57,9 +61,19 @@ function runSync(href, anchorId) {
     },
   };
   const state = { anchorId };
+  // syncAddressBar reads master.nodes to tell a person landing from a band
+  // landing; stub the nodes these tests resolve to.
+  const master = { nodes: [
+    { id: 'ZZ Top', type: 'band' },
+    { id: 'Led Zeppelin', type: 'band' },
+    { id: 'KISS', type: 'band' },
+    { id: HOME, type: 'person' },
+    { id: 'Devin Townsend', type: 'band' },
+    { id: 'Devin Townsend (musician)', type: 'person' },
+  ] };
   // eslint-disable-next-line no-new-func
-  const factory = new Function('win', 'state', 'URL', `${SYNC_SOURCE}; return syncAddressBar;`);
-  factory(win, state, URL)();
+  const factory = new Function('win', 'state', 'URL', 'master', `${SYNC_SOURCE}; return syncAddressBar;`);
+  factory(win, state, URL, master)();
   return written;
 }
 
@@ -82,7 +96,7 @@ test('an inbound shared link keeps its anchor, canonicalised', () => {
   assert.ok(result.includes('anchor=KISS'), `Expected the shared anchor to be preserved, got ${result}`);
 });
 
-test('legacy anchor spellings collapse to a single canonical ?anchor=', () => {
+test('legacy band spellings collapse to a single canonical ?anchor=', () => {
   for (const key of ['band', 'member', 'node', 'person']) {
     const result = runSync(`https://example.test/?${key}=ZZ+Top`, 'ZZ Top');
     assert.ok(result.includes('anchor=ZZ+Top'), `Expected ?${key}= to become ?anchor=, got ${result}`);
@@ -99,4 +113,23 @@ test('an inbound anchor that resolved elsewhere is rewritten to the view actuall
 
 test('a malformed location does not throw', () => {
   assert.doesNotThrow(() => runSync('not-a-url', HOME));
+});
+
+test('a person landing canonicalises to ?person=, never band-first ?anchor=', () => {
+  for (const key of ['person', 'member']) {
+    const result = runSync(
+      `https://example.test/?${key}=Devin+Townsend`, 'Devin Townsend (musician)');
+    assert.ok(result.includes('person=Devin+Townsend'),
+      `Expected ?${key}= person landing to canonicalise to ?person=, got ${result}`);
+    assert.ok(!result.includes('anchor='),
+      `Person landing must not stamp band-first ?anchor=, got ${result}`);
+    assert.ok(!result.includes('(musician)'),
+      `Canonical ?person= uses the plain name, got ${result}`);
+  }
+});
+
+test('a band landing via ?band= canonicalises to ?anchor= (band-first is equivalent)', () => {
+  const result = runSync('https://example.test/?band=Devin+Townsend', 'Devin Townsend');
+  assert.ok(result.includes('anchor=Devin+Townsend'), `Expected ?anchor=, got ${result}`);
+  assert.ok(!result.includes('band='), `Expected inbound ?band= cleared, got ${result}`);
 });
