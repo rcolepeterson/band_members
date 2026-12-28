@@ -312,11 +312,35 @@
       /* zoomed in, a dense third ring has room for its labels again */
       .portal-svgwrap svg.dense.zoomed .p-node.ring3-node text { opacity: 1; }
       @media (max-width: 720px) {
-        .portal-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-        .portal-svgwrap svg { max-height: 52vh; }
-        .portal-list { border-left: none; border-top: 1px solid var(--line); overflow-y: visible; }
-        .portal-head { flex-wrap: wrap; }
+        /* Mobile portal (Aaron field report 2026-12-27, Goldfinger):
+           the constellation was squeezed to a sliver between the tall
+           head + pinned card and the member list, nodes clipped top
+           and bottom. The constellation is the point of the portal, so
+           it gets a guaranteed square stage; head/card compact (the
+           pinned card drops its duplicate kicker + title — the head
+           already names the band), the member list scrolls below the
+           stage inside the body, and the whole sheet stops above the
+           floating nav instead of running underneath it. */
+        .portal-backdrop { padding: 8px 8px 88px; align-items: stretch; }
+        .portal { height: 100%; max-height: 100%; }
+        .portal-head { flex-wrap: wrap; padding: 10px 12px 8px; gap: 6px 10px; }
         .portal-head h2 { font-size: 20px; }
+        .portal-sub { font-size: 12.5px; }
+        .portal-tools { gap: 6px; }
+        .portal-tools .deg-btn { padding: 4px 10px; min-height: 2rem; font-size: 12.5px; }
+        .portal-close { min-width: 2rem; }
+        .portal-bandcard { padding: 8px 12px 0; }
+        .portal-bandcard .band-card { padding: 8px 10px; }
+        .portal-bandcard .bc-kicker, .portal-bandcard .band-card h3 { display: none; }
+        .portal-bandcard .bc-meta { font-size: 12.5px; }
+        .portal-bandcard .bc-prov { font-size: 12px; margin-top: 4px; line-height: 1.4; }
+        .portal-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; overflow-y: auto; flex: 1 1 auto; -webkit-overflow-scrolling: touch; }
+        .portal-svgwrap { padding: 4px; min-height: auto; }
+        .portal-svgwrap svg { width: min(100%, 52dvh); height: auto; max-height: none; margin: 0 auto; }
+        .portal-list { border-left: none; border-top: 1px solid var(--line); overflow-y: visible; min-height: auto; }
+        /* the how-to note is 6 lines on a phone — it was eating the
+           stage; desktop keeps it, mobile drops it */
+        .portal-note { display: none; }
       }
       /* hover-along-branch tooltip — band names at the cursor's year,
          shown only while sweeping a branch; never a permanent overlay */
