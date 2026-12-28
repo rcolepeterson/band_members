@@ -89,6 +89,20 @@ export function searchResultLabels(results = []) {
     if (!result?.type) return { name, hint: '' };
     const person = result.type === 'member' || result.type === 'person';
     const hint = [person ? 'Person' : result.solo ? 'Solo' : 'Band'];
+    // verify-refresh-v1: an exact-city match names its relationship --
+    // "Band · home in Detroit, MI", "Band · formed in Phoenix, AZ" --
+    // so a city search result never reads as a name coincidence.
+    const pm = result.placeMatch;
+    if (pm && pm.label) {
+      const rel = {
+        home: `home in ${pm.label}`,
+        formed: `formed in ${pm.label}`,
+        origin: `from ${pm.label}`,
+        based: `based in ${pm.label}`,
+        also: `also in ${pm.label}`,
+      }[pm.role];
+      if (rel) hint.push(rel);
+    }
     if (counts.get(normalizeSearchKey(result.name)) > 1) {
       if (person) {
         // Same-name people (same-name-people-v1): bands first (the name a
@@ -110,4 +124,42 @@ export function searchResultLabels(results = []) {
     }
     return { name, hint: hint.join(' · ') };
   });
+}
+
+/**
+ * verify-refresh-v1: exact-city match for a local-corpus node (the
+ * non-governor suggestion path), mirroring graph-search.mjs
+ * exactPlaceMatch. Home/formation/origin/also places, exact city or
+ * "city state" only -- never substring. Returns { role, label }.
+ */
+export function exactPlaceMatchForNode(node, query) {
+  const needle = normalizeSearchKey(query);
+  if (!needle || !node) return null;
+  const places = [];
+  const push = (city, state, country, role) => {
+    const c = String(city || '').trim();
+    if (!c) return;
+    const st = String(state || '').trim();
+    const co = String(country || '').trim();
+    const label = st ? `${c}, ${st}` : (co && co !== 'USA' && co !== 'US' ? `${c}, ${co}` : c);
+    if (places.some((x) => normalizeSearchKey(x.label) === normalizeSearchKey(label))) return;
+    places.push({ role, label, city: c, state: st, country: co });
+  };
+  const person = node.type === 'person' || node.type === 'member';
+  push(node.city, node.state, node.country, person ? 'based' : 'home');
+  push(node.formedInCity, node.formedInState, node.formedInCountry, 'formed');
+  push(node.originCity, node.originState, node.originCountry, 'origin');
+  for (const c of (Array.isArray(node.alsoCities) ? node.alsoCities : [])) {
+    if (c && c.city) push(c.city, c.state, c.country, 'also');
+  }
+  const order = { home: 0, formed: 1, origin: 1, based: 2, also: 3 };
+  const matches = places.filter((pl) => [
+    normalizeSearchKey(pl.city),
+    normalizeSearchKey(pl.label),
+    pl.state ? normalizeSearchKey(`${pl.city} ${pl.state}`) : '',
+    pl.country ? normalizeSearchKey(`${pl.city} ${pl.country}`) : '',
+  ].includes(needle));
+  if (!matches.length) return null;
+  matches.sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9));
+  return { role: matches[0].role, label: matches[0].label };
 }

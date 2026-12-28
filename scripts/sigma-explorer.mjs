@@ -94,6 +94,7 @@ import {
   normalizeSearchKey,
   exactSearchMatches,
   searchResultLabels,
+  exactPlaceMatchForNode,
 } from './search-picker.mjs';
 import {
   THINKING_TIMING,
@@ -5068,7 +5069,28 @@ export function initSigmaExplorer({
     }
     const alpha = (a, b) => String(a && a.name ? a.name : a)
       .localeCompare(String(b && b.name ? b.name : b), undefined, { sensitivity: 'base', numeric: true });
-    renderSuggestions([...starts.sort(alpha), ...contains.sort(alpha)]
+    // verify-refresh-v1: exact-city matches (home/formation/origin/
+    // also) surface between name-prefix and name-substring, labelled
+    // with their relationship -- Detroit finds Alice Cooper (home),
+    // Phoenix finds her formed-there. Exact city only, no substring.
+    const placeMatches = [];
+    const seenPlaceIds = new Set();
+    for (const node of master.nodes) {
+      const pm = exactPlaceMatchForNode(node, value);
+      if (!pm || seenPlaceIds.has(node.id)) continue;
+      seenPlaceIds.add(node.id);
+      placeMatches.push({
+        localId: node.id,
+        name: node.name || displayNameForId(node.id),
+        type: node.type === 'person' ? 'member' : 'band',
+        city: node.city || null, state: node.state || null, country: node.country || null,
+        placeMatch: pm,
+      });
+    }
+    const roleOrder = { home: 0, formed: 1, origin: 1, based: 2, also: 3 };
+    placeMatches.sort((a, b) =>
+      (roleOrder[a.placeMatch.role] ?? 9) - (roleOrder[b.placeMatch.role] ?? 9) || alpha(a, b));
+    renderSuggestions([...starts.sort(alpha), ...placeMatches, ...contains.sort(alpha)]
       .slice(0, MAX_TYPEAHEAD_SUGGESTIONS));
   });
   // Arrow keys walk the rows, Enter picks the highlighted one (a plain Enter
