@@ -66,8 +66,9 @@ import { normalizeSearchKey } from '../../scripts/search-picker.mjs';
 export const SEARCH_TABLES = ['bands', 'band_members', 'memberships'];
 // v2: payload rows gained contextBands + solo; a v1 blob must never serve
 // the new picker rows without them. v3: rows gained instrument1
-// (same-name-people-v1 picker disambiguation).
-export const SEARCH_BLOB_PREFIX = 'graph-search-names-v3';
+// (same-name-people-v1 picker disambiguation). v4: rows gained places
+// (verify-refresh-v1 exact-city search: home/formation/origin/also).
+export const SEARCH_BLOB_PREFIX = 'graph-search-names-v4';
 
 // Same values as bands_neon.mjs BANDS_CACHE_CONTROL (kept as a local
 // constant so this file does not import the whole bands endpoint).
@@ -77,7 +78,7 @@ export const MAX_LIMIT = 50;
 
 // The ONLY fields a search result may carry. searchNames() maps through
 // this list, so extra columns on a cached/Neon row can never leak out.
-export const SEARCH_RESULT_FIELDS = ['id', 'name', 'type', 'city', 'state', 'country', 'instrument1', 'contextBands', 'solo'];
+export const SEARCH_RESULT_FIELDS = ['id', 'name', 'type', 'city', 'state', 'country', 'instrument1', 'contextBands', 'solo', 'placeMatch'];
 
 /**
  * Clamp a raw `limit` query value into [1, 50]; anything missing or
@@ -107,11 +108,69 @@ export function parseSearchLimit(raw) {
  * Dwarf, Alan Ward... and never War itself ("No Rawk Found"). Yes and X
  * failed the same way. Exact-first ranking fixes the whole class.
  */
+// verify-refresh-v1: every place a row belongs to, with its role --
+// home (known-for), formed (formation), origin (member hometown),
+// also (real relocation). City-formation symmetry: Phoenix finds
+// Alice Cooper as formed-there, Detroit finds her as home. Exact
+// city (or "city state" / "city country") matches only -- substring
+// city matching would break the no-substring-jump rule.
+export function rowPlaces(row) {
+  const places = [];
+  const push = (city, state, country, role) => {
+    const c = String(city || '').trim();
+    if (!c) return;
+    const st = String(state || '').trim();
+    const co = String(country || '').trim();
+    const label = st ? `${c}, ${st}` : (co && co !== 'USA' && co !== 'US' ? `${c}, ${co}` : c);
+    if (places.some((p) => normalizeSearchKey(p.label) === normalizeSearchKey(label))) return;
+    places.push({ role, label, city: c, state: st || null, country: co || null });
+  };
+  const isMember = row?.type === 'member';
+  push(row?.city, row?.state, row?.country, isMember ? 'based' : 'home');
+  if (Array.isArray(row?.places)) {
+    for (const p of row.places) {
+      if (p && p.city) push(p.city, p.state, p.country, p.role || 'also');
+    }
+  }
+  push(row?.formedInCity, row?.formedInState, row?.formedInCountry, 'formed');
+  push(row?.originCity, row?.originState, row?.originCountry, 'origin');
+  if (Array.isArray(row?.alsoCities)) {
+    for (const c of row.alsoCities) {
+      if (c && c.city) push(c.city, c.state, c.country, 'also');
+    }
+  }
+  return places;
+}
+
+const PLACE_ROLE_ORDER = { home: 0, formed: 1, origin: 1, based: 2, also: 3 };
+
+export function exactPlaceMatch(row, needle) {
+  if (!needle) return null;
+  const matches = rowPlaces(row).filter((p) => {
+    const keys = [
+      normalizeSearchKey(p.city),
+      normalizeSearchKey(p.label),
+      p.state ? normalizeSearchKey(`${p.city} ${p.state}`) : '',
+      p.country ? normalizeSearchKey(`${p.city} ${p.country}`) : '',
+    ];
+    return keys.includes(needle);
+  });
+  if (!matches.length) return null;
+  matches.sort((a, b) => (PLACE_ROLE_ORDER[a.role] ?? 9) - (PLACE_ROLE_ORDER[b.role] ?? 9));
+  const m = matches[0];
+  return { role: m.role, label: m.label };
+}
+
 export function searchNames(entries = [], q = '', limit = DEFAULT_LIMIT) {
   const needle = normalizeSearchKey(q);
   if (!needle) return [];
   const capped = parseSearchLimit(limit);
-  const tiers = [[], [], []];
+  // Tier 0 exact name, 1 name prefix, 2 exact place (home/formation/
+  // origin/also city), 3 name/id substring. Exact-place sits above
+  // substring so "Detroit" surfaces Alice Cooper (home) instead of
+  // burying her under Mitch Ryder & the Detroit Wheels et al, while
+  // name-prefix matches still lead -- name search is unchanged.
+  const tiers = [[], [], [], []];
   for (const row of entries) {
     const name = String(row?.name ?? '');
     const id = String(row?.id ?? '');
@@ -119,10 +178,12 @@ export function searchNames(entries = [], q = '', limit = DEFAULT_LIMIT) {
     // not re-fold 35k names; rows without them (tests, old shapes) fold here.
     const keyName = typeof row?.nameKey === 'string' ? row.nameKey : normalizeSearchKey(name);
     const keyId = typeof row?.idKey === 'string' ? row.idKey : normalizeSearchKey(id);
+    const placeMatch = exactPlaceMatch(row, needle);
     let tier = -1;
     if (keyName === needle || keyId === needle) tier = 0;
     else if (keyName.startsWith(needle)) tier = 1;
-    else if (keyName.includes(needle) || keyId.includes(needle)) tier = 2;
+    else if (placeMatch) tier = 2;
+    else if (keyName.includes(needle) || keyId.includes(needle)) tier = 3;
     if (tier < 0) continue;
     tiers[tier].push({
       id,
@@ -138,9 +199,17 @@ export function searchNames(entries = [], q = '', limit = DEFAULT_LIMIT) {
         ? row.contextBands.filter((band) => typeof band === 'string' && band).slice(0, 3)
         : [],
       solo: row?.solo === true,
+      // Relationship label for an exact-city match, sanitized to
+      // role + label only; null when the match was by name alone.
+      placeMatch: placeMatch
+        ? { role: String(placeMatch.role), label: String(placeMatch.label) }
+        : null,
     });
   }
-  return tiers[0].concat(tiers[1], tiers[2]).slice(0, capped);
+  // Exact-place tier: home/formation first, then payload (name) order.
+  tiers[2].sort((a, b) =>
+    (PLACE_ROLE_ORDER[a.placeMatch?.role] ?? 9) - (PLACE_ROLE_ORDER[b.placeMatch?.role] ?? 9));
+  return tiers[0].concat(tiers[1], tiers[2], tiers[3]).slice(0, capped);
 }
 /**
  * Build the full names payload from Neon. One UNION ALL: bands and members
@@ -158,6 +227,11 @@ export async function buildNamesPayload(sql) {
   //     person who is NOT a member does not make a band solo.
   const rows = await sql`
     select b.id, b.name, b.city, b.state, b.country, null as instrument1, 'band' as type,
+           to_jsonb(b) ->> 'formed_in_city' as place_city,
+           to_jsonb(b) ->> 'formed_in_state' as place_state,
+           to_jsonb(b) ->> 'formed_in_country' as place_country,
+           'formed' as place_role,
+           coalesce(to_jsonb(b) -> 'also_cities', '[]'::jsonb) as also_cities,
            '[]'::jsonb as "contextBands",
            exists (
              select 1 from memberships m
@@ -167,6 +241,11 @@ export async function buildNamesPayload(sql) {
     from bands b
     union all
     select p.id, p.name, p.city, p.state, p.country, p.instrument1, 'member' as type,
+           to_jsonb(p) ->> 'origin_city' as place_city,
+           to_jsonb(p) ->> 'origin_state' as place_state,
+           to_jsonb(p) ->> 'origin_country' as place_country,
+           'origin' as place_role,
+           coalesce(to_jsonb(p) -> 'also_cities', '[]'::jsonb) as also_cities,
            coalesce((
              select jsonb_agg(ctx.name order by ctx.weight, ctx.members desc, ctx.name)
              from (
@@ -196,6 +275,26 @@ export async function buildNamesPayload(sql) {
       instrument1: row.instrument1 ?? null,
       contextBands: Array.isArray(row.contextBands) ? row.contextBands : [],
       solo: row.solo === true,
+      // verify-refresh-v1 places: formation/origin + also-cities,
+      // built here from tolerant to_jsonb columns (pre-migration rows
+      // simply carry none).
+      places: [
+        ...(row.place_city ? [{
+          city: row.place_city, state: row.place_state ?? null,
+          country: row.place_country ?? null, role: row.place_role || 'also',
+        }] : []),
+        ...(Array.isArray(row.also_cities)
+          ? row.also_cities.filter((c) => c && c.city).map((c) => ({
+              city: c.city, state: c.state ?? null, country: c.country ?? null, role: 'also',
+            }))
+          : []),
+        ...(Array.isArray(row.places)
+          ? row.places.filter((p) => p && p.city).map((p) => ({
+              city: p.city, state: p.state ?? null, country: p.country ?? null,
+              role: p.role || 'also',
+            }))
+          : []),
+      ],
       // Cache-internal folded keys; searchNames allowlist-maps them out of
       // every response.
       nameKey: normalizeSearchKey(row.name),

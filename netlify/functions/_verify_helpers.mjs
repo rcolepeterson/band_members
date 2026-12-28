@@ -306,15 +306,36 @@ export function parseWikipediaInfobox(wikitext) {
     .replace(/<br\s*\/?>/gi, ', ')
     .replace(/\s+/g, ' ')
     .trim();
-  const listOf = raw => clean(String(raw || '')
+  // verify-refresh-v1: infobox member fields carry template junk --
+  // Rush current_members ends with {{small|(see [[List of Rush band
+  // members|Band members section]])}}. The old listOf stripped only
+  // list templates and bare }}, leaving "{{small" and "(see Band
+  // members section...)" as fake roster names (Rush roster 6/8=75
+  // instead of 6/6=100). Strip every non-list template whole
+  // (innermost first, so nesting collapses), then drop any token
+  // that is still template/see-section debris.
+  const stripTemplates = raw => {
+    let out = String(raw || '');
+    for (let i = 0; i < 8; i++) {
+      const next = out.replace(/\{\{(?!flatlist|hlist|plainlist|ubl\b)[^{}]*\}\}/gi, ' ');
+      if (next === out) break;
+      out = next;
+    }
+    return out;
+  };
+  const isJunkToken = x => !x || x.includes('{{') || x.includes('}}')
+    || /^\(?\s*see\b/i.test(x) || /\bsection\)?$/i.test(x);
+  const listOf = raw => clean(stripTemplates(raw)
       .replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1')
       .replace(/\[\[([^\]]+)\]\]/g, '$1')
       .replace(/\{\{(?:flatlist|hlist|plainlist|ubl)\|/gi, '')
       .replace(/\}\}/g, '')
       .replace(/^\*\s*/gm, ', '))
-    .split(/[,;|\n]/).map(x => x.replace(/^\*\s*/, '').trim()).filter(Boolean);
+    .split(/[,;|\n]/).map(x => x.replace(/^\*\s*/, '').trim())
+    .filter(x => x && !isJunkToken(x));
   const memberList = raw => listOf(raw)
-    .filter(x => !/^list of/i.test(x) && !/former members/i.test(x));
+    .filter(x => !/^list of/i.test(x) && !/former members/i.test(x)
+      && !/band members/i.test(x));
   const origin = clean(fields.origin);
   const genres = listOf(fields.genre);
   const years = clean(fields.years_active || fields.yearsactive);
@@ -811,16 +832,39 @@ function scoreRosterField(ourMembers, wikiPage, wikidataMembers) {
   const ours = (Array.isArray(ourMembers) ? ourMembers : [])
     .map(m => (typeof m === 'string' ? m : m && m.name)).filter(Boolean);
   if (!ours.length) return null;
-  const sourceNames = new Map();
+  // verify-refresh-v1: junk names (template debris, "(see ... section)"
+  // lines) normalize to '' or '{{small' and must never count as source
+  // roster chairs. Drop empty/junk normalized keys on both sides.
+  const cleanName = n => String(n || '').replace(/\{\{[^}]*\}\}/g, ' ').trim();
+  const usable = n => {
+    const key = normalizePersonName(cleanName(n));
+    return key && !key.includes('{{') && !/^(see|list of)\b/.test(key)
+      && !/\bsection$/.test(key) ? key : null;
+  };
+  const wikidataNames = new Map();
   for (const m of (wikidataMembers || [])) {
     const n = typeof m === 'string' ? m : m && m.name;
-    if (n) sourceNames.set(normalizePersonName(n), n);
+    const key = usable(n);
+    if (key) wikidataNames.set(key, cleanName(n));
   }
+  const infoboxNames = new Map();
   const infobox = wikiPage && wikiPage.infobox;
   for (const n of [...((infobox && infobox.current_members) || []), ...((infobox && infobox.past_members) || [])]) {
-    sourceNames.set(normalizePersonName(n), n);
+    const key = usable(n);
+    if (key) infoboxNames.set(key, cleanName(n));
   }
-  if (!sourceNames.size) return null;
+  const sourceNames = new Map([...wikidataNames, ...infoboxNames]);
+  if (!sourceNames.size) {
+    // No roster evidence anywhere: say so, invent no number. The row
+    // still ships (score null, excluded from overall) so a fresh
+    // verdict is distinguishable from a pre-roster legacy cache row.
+    return {
+      ours: ours.length, source_total: 0, matched: 0,
+      missing_from_graph: [], score: null, unverified: true,
+      wikidata_count: 0, wikipedia_count: 0, sources_used: [],
+      notes: 'no roster evidence in Wikidata or Wikipedia infobox',
+    };
+  }
   const ourKeys = new Set(ours.map(normalizePersonName));
   const matched = [...sourceNames.entries()].filter(([k]) => ourKeys.has(k));
   const missing = [...sourceNames.entries()].filter(([k]) => !ourKeys.has(k)).map(([, n]) => n);
@@ -834,6 +878,12 @@ function scoreRosterField(ourMembers, wikiPage, wikidataMembers) {
     matched: matched.length,
     missing_from_graph: missing,
     score,
+    wikidata_count: wikidataNames.size,
+    wikipedia_count: infoboxNames.size,
+    sources_used: [
+      ...(wikidataNames.size ? ['Wikidata'] : []),
+      ...(infoboxNames.size ? ['Wikipedia'] : []),
+    ],
     notes: missing.length
       ? `${matched.length}/${sourceNames.size} source roster in graph; missing: ${missing.join(', ')}`
       : `${matched.length}/${sourceNames.size} source roster in graph`,
