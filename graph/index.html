@@ -5494,7 +5494,16 @@ main.layout { padding: 0 !important; gap: 0 !important; }
           && !arrivedAnchored();
         if (live && !onUnrequestedHomeStar) {
           ['band', 'member', 'node', 'person'].forEach(key => kept.delete(key));
-          kept.set('anchor', live);
+          // Person views share as ?person= (plain display name) so a reshare
+          // of a solo-name musician keeps landing on the person tree, not
+          // the same-name band. Bands keep ?anchor= as before.
+          const liveNode = ((window.RBFT_MASTER_GRAPH || {}).nodes || [])
+            .find(node => node && node.id === live);
+          if ((liveNode && liveNode.type === 'person') || / \(musician\)$/.test(live)) {
+            kept.set('person', live.replace(/ \(musician\)$/, ''));
+          } else {
+            kept.set('anchor', live);
+          }
         } else if (onUnrequestedHomeStar) {
           INBOUND_ANCHOR_PARAMS.forEach(key => kept.delete(key));
         }
@@ -15062,11 +15071,16 @@ function downloadPngBlob(blob) {
       const params = new URLSearchParams(window.location.search);
       let anchor = null;
       let hops = 2;
+      let anchorKind = null;
       for (const param of ['node', 'band', 'member', 'person', 'anchor']) {
         const value = params.get(param);
         if (value && value.trim()) {
           anchor = value.trim();
-          if (param === 'band') hops = 1;
+          if (param === 'band') { hops = 1; anchorKind = 'band'; }
+          // Solo-name person anchor: typed params force person resolution
+          // server-side, so ?person=Devin Townsend lands on the musician,
+          // not his same-name solo band. ?anchor= stays band-first.
+          if (param === 'person' || param === 'member') anchorKind = 'person';
           break;
         }
       }
@@ -15092,7 +15106,7 @@ function downloadPngBlob(blob) {
         // only the quiet news link loads, non-blocking, no cycle step burnt.
         void fetchOpeningPick({ advanceCycle: false }).then((pick) => renderOpeningStrip(pick));
       }
-      const viewUrl = () => `/api/graph-view?anchor=${encodeURIComponent(anchor)}&hops=${Math.min(hops, 2)}&maxNodes=24&satelliteCap=7`; // landing cap 2deg/36 nodes (Aaron 2026-12-21)
+      const viewUrl = () => `/api/graph-view?anchor=${encodeURIComponent(anchor)}${anchorKind ? `&kind=${anchorKind}` : ''}&hops=${Math.min(hops, 2)}&maxNodes=24&satelliteCap=7`; // landing cap 2deg/36 nodes (Aaron 2026-12-21)
       try {
         let viewRes = await fetch(viewUrl(), { signal: AbortSignal.timeout(8000) });
         // A rotation pick can go stale (band renamed or removed after the
