@@ -95,6 +95,7 @@ import {
   exactSearchMatches,
   searchResultLabels,
   exactPlaceMatchForNode,
+  interleavePlaceMatches,
 } from './search-picker.mjs';
 import {
   THINKING_TIMING,
@@ -3791,6 +3792,15 @@ export function initSigmaExplorer({
       highlightFrom(id);
       return true;
     }
+    // member-card-v1: an EXPLICIT person deep link (?anchor=Becky
+    // Baldwin, ?member=, ?person=) asked for that musician -- her own
+    // card opens, not her dominant band's. The rotating opening pick
+    // (source 'opening') and default anchor keep Aaron's 2026-12-20
+    // dominant-band card; only a link naming the person overrides it.
+    if (state.anchorSource === 'deep-link') {
+      highlightFrom(id);
+      return true;
+    }
     let best = null;
     let bestDegree = -1;
     viewGraph.forEachNeighbor(id, neighbor => {
@@ -5087,10 +5097,10 @@ export function initSigmaExplorer({
         placeMatch: pm,
       });
     }
-    const roleOrder = { home: 0, formed: 1, origin: 1, based: 2, also: 3 };
-    placeMatches.sort((a, b) =>
-      (roleOrder[a.placeMatch.role] ?? 9) - (roleOrder[b.placeMatch.role] ?? 9) || alpha(a, b));
-    renderSuggestions([...starts.sort(alpha), ...placeMatches, ...contains.sort(alpha)]
+    // member-card-v1: role interleave, mirroring graph-search -- home
+    // matches must not starve formation matches at the cap (Phoenix).
+    placeMatches.sort(alpha);
+    renderSuggestions([...starts.sort(alpha), ...interleavePlaceMatches(placeMatches), ...contains.sort(alpha)]
       .slice(0, MAX_TYPEAHEAD_SUGGESTIONS));
   });
   // Arrow keys walk the rows, Enter picks the highlighted one (a plain Enter
