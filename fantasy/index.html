@@ -184,6 +184,33 @@
       .wrap::after{opacity:.45}
       .fantasy-slot.is-filled .fantasy-slot-label{padding-right:16px}
     }
+
+    /* CPU draft panel: whose turn, the four drafters, start/rescue */
+    .draft-panel{margin:12px 0 2px;border:1px solid var(--gold-dim);border-radius:12px;
+      padding:10px 12px;background-image:var(--stars),linear-gradient(180deg,#0a1434,#060d24)}
+    .draft-panel[hidden]{display:none}
+    .draft-turn{font-size:15px;font-weight:700;color:var(--ink)}
+    .draft-turn .gold{color:var(--gold)}
+    .draft-sub{font-size:13px;color:var(--muted);margin-top:2px}
+    .drafters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+    .drafter{min-width:0;border:1px solid var(--line);border-radius:10px;padding:7px 8px;
+      background:rgba(255,255,255,.04)}
+    .drafter.is-you{border-color:var(--gold)}
+    .drafter-name{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+      color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .drafter-meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis}
+    .drafter-last{font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .draft-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .draft-actions[hidden]{display:none}
+    .cpu-results{list-style:none;margin-top:10px;display:grid;gap:8px}
+    .cpu-result{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0;
+      background-image:var(--stars),linear-gradient(160deg,#17295c,#0f1e47)}
+    .cpu-result-head{display:flex;align-items:baseline;gap:10px}
+    .cpu-result-name{font-weight:700;font-size:14px}
+    .cpu-result-score{margin-left:auto;font-family:var(--font-display);font-weight:700;
+      font-size:22px;font-variant-numeric:tabular-nums}
+    .cpu-result-picks{color:var(--muted);font-size:13px;margin-top:2px}
     .links{display:flex;flex-wrap:wrap;gap:6px;min-height:26px;align-items:center;margin:4px 0 2px;
       list-style:none}
     .link-chip{background:#22336b;border:1px solid #3d5291;color:var(--ink);border-radius:999px;
@@ -416,7 +443,7 @@
       <main class="game" aria-label="Draft your band">
         <div class="pitch">
           <h1>Draft five. Beat 69.</h1>
-          <p>Under the <b>$100 cap</b> &mdash; picked musicians are off the board.</p>
+          <p>Under the <b>$100 cap</b>, drafting against <b>three CPUs</b> &mdash; beat 69, then beat their best band.</p>
           <span class="fantasy-date" id="fantasy-date"></span>
         </div>
 
@@ -435,6 +462,16 @@
           </div>
         </div>
 
+
+        <section class="draft-panel" id="draft-panel" aria-label="CPU draft" hidden>
+          <p class="draft-turn" id="draft-turn"></p>
+          <p class="draft-sub" id="draft-sub"></p>
+          <div class="drafters" id="drafters"></div>
+          <div class="draft-actions" id="draft-actions" hidden>
+            <button class="add-btn" type="button" id="draft-start">Start today&rsquo;s draft</button>
+            <button class="add-btn" type="button" id="draft-rescue" hidden>Swap out my priciest pick</button>
+          </div>
+        </section>
         <div class="fantasy-slots" id="fantasy-slots" role="group" aria-label="Your five draft slots"></div>
         <ul class="links" id="fantasy-pairs" aria-live="polite"></ul>
 
@@ -487,7 +524,7 @@
 
         <section class="panel" aria-label="Leaderboard">
           <h2>Leaderboard</h2>
-          <p class="lede">Beat the Gold line, or top the board. Scores show once the day settles.</p>
+          <p class="lede">Real players only. Scores show once the day settles.</p>
           <div class="pills" role="group" aria-label="Leaderboard range">
             <button type="button" class="fantasy-board-tab is-active" data-board-scope="daily" aria-pressed="true">Today</button>
             <button type="button" class="fantasy-board-tab" data-board-scope="weekly" aria-pressed="false">This week</button>
@@ -566,10 +603,11 @@
         <ol>
           <li><strong>Draft five</strong> &mdash; vocals, guitar, bass, drums, and a wild card who can be anybody.</li>
           <li><strong>Stay under $100.</strong> Stars cost star money. Cheap bandmates are how you afford them.</li>
-          <li><strong>Beat the Gold line, 69.</strong> Clear it and the day is a win. Ten wins makes Gold, 25 makes Platinum.</li>
+          <li><strong>Draft against three CPUs.</strong> You pick, they pick, back and forth &mdash; the order flips every round and your seat in it moves day to day. A musician a CPU drafts is off your board, same as a real pick. Drafted picks lock, so pick like you mean it.</li>
+          <li><strong>Two prizes.</strong> Beat the Gold line, 69, and the day is a win. Beat the best CPU band too and it counts double. Ten wins makes Gold, 25 makes Platinum.</li>
           <li><strong>Connection bonus:</strong> bandmates in your lineup add <strong>+4 a pair</strong>, up to +16. Three members of one band is three pairs.</li>
           <li><strong>First come, first served:</strong> once a musician is picked today, they&rsquo;re off the board for everybody else. Picked cards stay visible and greyed out, but nobody&rsquo;s lineup is shown &mdash; so get your band in early.</li>
-          <li><strong>One band a day.</strong> Submitting locks it in. Your score is career value plus connection bonus &mdash; that&rsquo;s the whole formula.</li>
+          <li><strong>One band a day.</strong> Finish the draft, then submitting locks it in and reveals the CPU bands. Your score is career value plus connection bonus &mdash; that&rsquo;s the whole formula. Leave mid-draft and it waits for you &mdash; no restarting for a better board.</li>
         </ol>
         <p>Tap a card to open it &mdash; bands, price, points, and what they connect to in your lineup &mdash; then draft them into the slot you&rsquo;re filling.</p>
         <p>Free to play. No ads, no entry fee, no real money. Fantasy value never feeds back into the Six Degrees graph.</p>

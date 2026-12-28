@@ -268,11 +268,13 @@ export function sinkTaken(list, pickedIds, takenIds) {
 
 // --- share text (Daily's copy-first-then-share pattern) -------------------
 
-export function fantasyShareText({ date, picks, provisional, final, win, handle }) {
+export function fantasyShareText({ date, picks, provisional, final, win, tier, handle }) {
   const lines = picks.map((p) => `${p.name} — $${p.price0}`);
-  const scoreLine = final != null
-    ? (win ? `I beat the Gold line — ${final} (line is 69).` : `Scored ${final} — the Gold line is 69.`)
-    : `Provisional score ${provisional} — settles tonight.`;
+  const scoreLine = tier === 'cpu'
+    ? `I beat the CPUs — ${final ?? provisional} (Gold line is 69).`
+    : final != null
+      ? (win ? `I beat the Gold line — ${final} (line is 69).` : `Scored ${final} — the Gold line is 69.`)
+      : `Score ${provisional} — Gold line is 69, CPUs revealed at submit.`;
   return [
     `Fantasy Band Game — ${date}`,
     ...lines,
@@ -283,10 +285,12 @@ export function fantasyShareText({ date, picks, provisional, final, win, handle 
 
 // Share text for a SETTLED day: title line with date and final score,
 // won/beat-the-Gold-line line, then the five pick names.
-export function fantasyResultsShareText({ date, picks, finalScore, win, handle }) {
-  const scoreLine = win
-    ? `I beat the Gold line — ${finalScore} (line is 69).`
-    : `Scored ${finalScore} — the Gold line is 69.`;
+export function fantasyResultsShareText({ date, picks, finalScore, win, tier, handle }) {
+  const scoreLine = tier === 'cpu'
+    ? `I beat the CPUs — ${finalScore} (Gold line is 69).`
+    : win
+      ? `I beat the Gold line — ${finalScore} (line is 69).`
+      : `Scored ${finalScore} — the Gold line is 69.`;
   return [
     `Fantasy Band Game — ${date} · ${finalScore}`,
     scoreLine,
@@ -338,7 +342,13 @@ async function initFantasyPage() {
     activeSlot: 'V',
     query: '',
     sort: 'value',
-    taken: new Set(), // member ids already picked today (signed-in surface)
+    taken: new Set(), // off the board: real picks + CPU picks + snapshot
+    realTaken: new Set(), // submitted by real players today
+    cpuTaken: new Map(), // member_id -> CPU drafter name
+    draft: null, // server CPU-draft state (publicDraft shape)
+    cpuResult: null, // reveal after submit
+    swapSlot: null, // drafted pick taken mid-draft: slot open for swap
+    revealing: false, // CPU picks animating in
     submitted: null, // server lineup once submitted / loaded
     todayData: null,
   };
@@ -358,6 +368,9 @@ async function initFantasyPage() {
     pastGames: $('fantasy-past-games'), pastList: $('past-games-list'),
     pastEmpty: $('past-games-empty'),
     cardPopover: $('card-popover'), cardTitle: $('card-title'), cardDetail: $('card-detail'),
+    draftPanel: $('draft-panel'), draftTurn: $('draft-turn'), draftSub: $('draft-sub'),
+    drafters: $('drafters'), draftActions: $('draft-actions'),
+    draftStart: $('draft-start'), draftRescue: $('draft-rescue'),
   };
   const locked = () => !!state.submitted;
 
@@ -415,11 +428,19 @@ async function initFantasyPage() {
     if (!res.ok) throw new Error(`fantasy-play HTTP ${res.status}`);
     const data = await res.json();
     state.todayData = data;
-    if (Array.isArray(data.takenMemberIds)) state.taken = new Set(data.takenMemberIds);
+    if (Array.isArray(data.takenMemberIds)) state.realTaken = new Set(data.takenMemberIds);
+    state.draft = data.draft || null;
+    state.cpuResult = data.cpuResult || null;
+    syncTaken();
     if (data.lineup) {
       state.submitted = data;
       const slotsMap = data.lineup.slots || data.lineup;
       state.slots = { V: null, G: null, B: null, D: null, W: null, ...slotsMap };
+    } else if (state.draft) {
+      state.slots = { V: null, G: null, B: null, D: null, W: null, ...state.draft.slots };
+      const firstEmpty = SLOTS.find((s2) => !state.slots[s2]);
+      if (firstEmpty) state.activeSlot = firstEmpty;
+      detectSwapSlot();
     } else {
       clearTakenPicks();
     }
@@ -449,6 +470,42 @@ async function initFantasyPage() {
       if (els.status) els.status.textContent = `${cleared.join(', ')} came off the board — already picked today. Slot reopened.`;
     }
     return cleared;
+  }
+
+  // Off-the-board set = real submitted picks + CPU picks in this
+  // draft + the unavailable snapshot from draft start.
+  function syncTaken() {
+    state.cpuTaken = new Map();
+    if (state.draft) {
+      for (const d of state.draft.drafters) {
+        if (d.id === 'player') continue;
+        for (const pick of d.picks) state.cpuTaken.set(pick.member_id, d.name);
+      }
+    }
+    state.taken = new Set([
+      ...state.realTaken,
+      ...state.cpuTaken.keys(),
+      ...((state.draft && state.draft.unavailable) || []),
+    ]);
+  }
+
+  // A drafted pick another real player submitted mid-draft: that one
+  // slot reopens for a swap at submit time. CPUs do not re-pick.
+  function detectSwapSlot() {
+    state.swapSlot = null;
+    if (!state.draft || state.draft.status !== 'complete' || state.submitted) return;
+    for (const s2 of SLOTS) {
+      const id = state.draft.slots[s2];
+      if (id && state.realTaken.has(id) && state.slots[s2] === id) {
+        state.swapSlot = s2;
+        state.activeSlot = s2;
+        if (els.status) {
+          const name = state.byId[id] ? state.byId[id].name : 'A pick';
+          els.status.textContent = `${name} was submitted by another player while you drafted — swap that one slot, then submit.`;
+        }
+        return;
+      }
+    }
   }
 
   async function loadPublicBoards() {
@@ -491,10 +548,77 @@ async function initFantasyPage() {
   }
 
   function renderAll() {
+    renderDraftPanel();
     renderSlots();
     renderPool();
     renderScores();
     renderSubmit();
+  }
+
+  function renderDraftPanel() {
+    if (!els.draftPanel) return;
+    if (!isSignedIn()) { els.draftPanel.hidden = true; return; }
+    els.draftPanel.hidden = false;
+    const d = state.draft;
+    const setTurn = (main, sub) => {
+      if (els.draftTurn) els.draftTurn.textContent = main;
+      if (els.draftSub) els.draftSub.textContent = sub || '';
+    };
+    if (state.submitted) {
+      const r = state.cpuResult;
+      setTurn(
+        r && r.tier === 'cpu' ? 'You beat the CPUs.'
+          : r && r.gold ? 'You beat the Gold line.'
+          : 'Band submitted.',
+        r ? `Best CPU band scored ${r.cpuBest.toFixed(2)}. Full reveal below.` : 'Locked for today.',
+      );
+    } else if (!d) {
+      setTurn('Draft against three CPUs.',
+        'You pick, they pick, order flips every round. Beat 69 for a win — beat their best band and it counts double.');
+    } else if (d.status === 'complete') {
+      setTurn(state.swapSlot ? 'One swap, then submit.' : 'Draft complete.',
+        'Submit to reveal the CPU bands and claim your tier.');
+    } else if (state.revealing) {
+      setTurn('CPUs are picking…', 'Their picks come off your board.');
+    } else if (d.deadEnd) {
+      setTurn('No legal pick left under the cap.',
+        'Swap out your priciest pick for a cheaper one and keep drafting.');
+    } else {
+      setTurn(`Your pick — round ${d.round} of 5.`,
+        `Seat ${d.seat + 1} of 4 today. Drafted picks lock.`);
+    }
+    if (els.drafters) {
+      els.drafters.innerHTML = '';
+      const rows = d ? d.drafters : [
+        { id: 'player', name: 'You', picks: [], spent: 0 },
+        { id: 'cpu-value', name: 'CPU · Value', picks: [], spent: 0 },
+        { id: 'cpu-connection', name: 'CPU · Connection', picks: [], spent: 0 },
+        { id: 'cpu-star', name: 'CPU · Star', picks: [], spent: 0 },
+      ];
+      for (const row of rows) {
+        const cell = document.createElement('div');
+        cell.className = `drafter${row.id === 'player' ? ' is-you' : ''}`;
+        const name = document.createElement('div');
+        name.className = 'drafter-name';
+        name.textContent = row.name.replace('CPU · ', '');
+        const meta = document.createElement('div');
+        meta.className = 'drafter-meta';
+        meta.textContent = `${row.picks.length}/5 picks · $${row.spent} spent`;
+        const last = document.createElement('div');
+        last.className = 'drafter-last';
+        const lastPick = row.picks[row.picks.length - 1];
+        last.textContent = lastPick ? `Last: ${lastPick.name}` : 'No picks yet';
+        cell.append(name, meta, last);
+        els.drafters.appendChild(cell);
+      }
+    }
+    if (els.draftActions) {
+      const showStart = !d && !state.submitted;
+      const showRescue = !!(d && d.deadEnd && !state.submitted);
+      els.draftActions.hidden = !(showStart || showRescue);
+      if (els.draftStart) els.draftStart.hidden = !showStart;
+      if (els.draftRescue) els.draftRescue.hidden = !showRescue;
+    }
   }
 
   function renderSlots() {
@@ -530,7 +654,7 @@ async function initFantasyPage() {
         price.textContent = `$${player.price0}`;
         meta.append(price, ` · ${player.V}pts`);
         btn.append(name, meta);
-        if (!locked()) {
+        if (!locked() && !state.draft) {
           const remove = document.createElement('span');
           remove.className = 'fantasy-slot-remove';
           remove.dataset.remove = s;
@@ -547,6 +671,10 @@ async function initFantasyPage() {
           if (els.status) els.status.textContent = 'Band submitted — locked for the day.';
           return;
         }
+        if (state.draft && state.slots[s] && state.swapSlot !== s) {
+          if (els.status) els.status.textContent = 'Drafted picks lock — fill an open slot.';
+          return;
+        }
         state.activeSlot = s;
         renderAll();
       });
@@ -555,7 +683,7 @@ async function initFantasyPage() {
   }
 
   function removePick(slot) {
-    if (locked()) return;
+    if (locked() || state.draft) return;
     state.slots = removePickPure(state.slots, slot);
     state.activeSlot = slot;
     saveDraft();
@@ -615,7 +743,9 @@ async function initFantasyPage() {
       band.className = 'fantasy-card-band';
       band.textContent = miniBandLine(p);
       card.append(name, band);
-      const tagText = inBand ? 'In your band' : taken ? 'Picked' : !afford ? 'Over cap' : '';
+      const tagText = inBand ? 'In your band'
+        : state.cpuTaken.has(p.member_id) ? state.cpuTaken.get(p.member_id)
+        : taken ? 'Picked' : !afford ? 'Over cap' : '';
       if (tagText) {
         const tag = document.createElement('span');
         tag.className = 'card-tag';
@@ -656,7 +786,9 @@ async function initFantasyPage() {
     const taken = isTaken(p);
     const afford = p.price0 <= remainingForActive();
     const fits = canFillSlot(p, state.activeSlot);
-    const canAdd = !locked() && !inSlot && !taken && afford && fits;
+    const draftTurn = !isSignedIn() || (state.draft && state.draft.yourTurn && !state.revealing)
+      || (state.draft && state.draft.status === 'complete' && state.swapSlot === state.activeSlot);
+    const canAdd = !locked() && !inSlot && !taken && afford && fits && draftTurn;
     if (els.cardTitle) els.cardTitle.textContent = `Filling ${SLOT_LABELS[state.activeSlot]}`;
     els.cardDetail.innerHTML = '';
 
@@ -691,7 +823,9 @@ async function initFantasyPage() {
       const status = document.createElement('div');
       status.className = `oc-status${taken ? ' taken' : ''}`;
       status.textContent = taken
-        ? 'Already picked — off the board today'
+        ? (state.cpuTaken.has(p.member_id)
+          ? `Drafted by ${state.cpuTaken.get(p.member_id)} — off your board`
+          : 'Already picked — off the board today')
         : `In your band · ${SLOT_LABELS[inSlot]}`;
       big.appendChild(status);
     }
@@ -704,13 +838,17 @@ async function initFantasyPage() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'add-btn';
-    btn.textContent = inSlot ? 'Remove from your band'
+    btn.textContent = inSlot && !state.draft ? 'Remove from your band'
+      : inSlot ? 'In your band — drafted picks lock'
       : locked() ? 'Band locked'
       : taken ? 'Unavailable — already picked'
       : !fits ? `Doesn't play ${SLOT_LABELS[state.activeSlot].toLowerCase()}`
       : !afford ? 'Over the remaining cap'
-      : `${state.slots[state.activeSlot] ? 'Swap into' : 'Add to'} ${SLOT_LABELS[state.activeSlot]}`;
-    btn.disabled = !(canAdd || (inSlot && !locked()));
+      : isSignedIn() && !state.draft ? 'Start the draft first'
+      : state.draft && state.draft.status === 'complete' && state.swapSlot !== state.activeSlot
+        ? 'Draft complete — submit your band'
+      : `${state.slots[state.activeSlot] ? 'Swap into' : 'Draft into'} ${SLOT_LABELS[state.activeSlot]}`;
+    btn.disabled = !(canAdd || (inSlot && !locked() && !state.draft));
     btn.addEventListener('click', () => {
       if (inSlot) { removePick(inSlot); closeCard(); }
       else if (canAdd) { draftPlayer(p); closeCard(); }
@@ -737,8 +875,73 @@ async function initFantasyPage() {
     });
   }
 
-  function draftPlayer(p) {
-    if (locked()) return;
+  async function draftAction(payload) {
+    const res = await fetch('/api/fantasy-play', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${authToken()}` },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+  }
+
+  // Reveal CPU picks one by one so the board visibly shrinks.
+  async function revealCpuPicks(picks) {
+    if (!picks || !picks.length) return;
+    state.revealing = true;
+    renderAll();
+    for (const pick of picks) {
+      const drafter = state.draft.drafters.find((d) => d.id === pick.drafter);
+      if (els.status) {
+        els.status.textContent = `${drafter ? drafter.name : 'CPU'} drafted ${pick.name} (${SLOT_LABELS[pick.slot]}).`;
+      }
+      await new Promise((r) => setTimeout(r, 650));
+    }
+    state.revealing = false;
+    if (els.status && state.draft && state.draft.status === 'drafting') {
+      els.status.textContent = 'Your pick.';
+    }
+    renderAll();
+  }
+
+  async function startDraft() {
+    if (els.status) els.status.textContent = 'Starting today\u2019s draft…';
+    try {
+      const { res, data } = await draftAction({ action: 'start' });
+      if (!res.ok || !data.draft) throw new Error(data.error || 'start failed');
+      const initialCpuPicks = data.draft.log.filter((e) => e.drafter !== 'player');
+      state.draft = data.draft;
+      state.slots = { V: null, G: null, B: null, D: null, W: null, ...data.draft.slots };
+      const firstEmpty = SLOTS.find((s2) => !state.slots[s2]);
+      if (firstEmpty) state.activeSlot = firstEmpty;
+      syncTaken();
+      renderAll();
+      await revealCpuPicks(initialCpuPicks);
+    } catch (err) {
+      console.error('fantasy draft start failed', err);
+      if (els.status) els.status.textContent = 'Could not start the draft — check your connection and try again.';
+    }
+  }
+
+  async function rescueDraft() {
+    try {
+      const { res, data } = await draftAction({ action: 'rescue' });
+      if (!res.ok || !data.draft) throw new Error(data.error || 'rescue failed');
+      state.draft = data.draft;
+      state.slots = { V: null, G: null, B: null, D: null, W: null, ...data.draft.slots };
+      syncTaken();
+      if (els.status && data.swapped) {
+        els.status.textContent = `Swapped in ${data.swapped.name}. Your pick.`;
+      }
+      renderAll();
+    } catch (err) {
+      console.error('fantasy draft rescue failed', err);
+      if (els.status) els.status.textContent = 'That swap could not be made. Try again in a moment.';
+    }
+  }
+
+  async function draftPlayer(p) {
+    if (locked() || state.revealing) return;
     if (isTaken(p)) {
       if (els.status) els.status.textContent = `${p.name} was already picked — off the board today.`;
       return;
@@ -747,16 +950,56 @@ async function initFantasyPage() {
       if (els.status) els.status.textContent = `${p.name} cannot play ${SLOT_LABELS[state.activeSlot]}.`;
       return;
     }
-    state.slots = movePick(state.slots, state.activeSlot, p.member_id);
-    saveDraft();
-    if (els.status) els.status.textContent = '';
-    const nextEmpty = SLOTS.find((s) => !state.slots[s]);
-    if (nextEmpty) state.activeSlot = nextEmpty;
-    renderAll();
-    if (!nextEmpty && els.status) {
-      els.status.textContent = capTotal(pickedPlayers()) <= SALARY_CAP
-        ? "That's five, under the cap. Submit when ready."
-        : "That's five — but over the cap.";
+    // Signed-out: local browsing draft, unchanged. Sign-in starts
+    // the real CPU draft.
+    if (!isSignedIn()) {
+      state.slots = movePick(state.slots, state.activeSlot, p.member_id);
+      saveDraft();
+      if (els.status) els.status.textContent = '';
+      const nextEmpty = SLOTS.find((s2) => !state.slots[s2]);
+      if (nextEmpty) state.activeSlot = nextEmpty;
+      renderAll();
+      return;
+    }
+    if (!state.draft) {
+      if (els.status) els.status.textContent = 'Start today\u2019s draft first — the CPUs are waiting.';
+      return;
+    }
+    // Swap exception: drafted pick taken mid-draft, replace that slot.
+    if (state.draft.status === 'complete') {
+      if (state.swapSlot === state.activeSlot) {
+        state.slots = { ...state.slots, [state.activeSlot]: p.member_id };
+        state.swapSlot = null;
+        if (els.status) els.status.textContent = 'Swap made. Submit when ready.';
+        renderAll();
+      }
+      return;
+    }
+    if (!state.draft.yourTurn) return;
+    const slot = state.activeSlot;
+    try {
+      const { res, data } = await draftAction({ action: 'pick', slot, member_id: p.member_id });
+      if (!res.ok) {
+        if (data.draft) { state.draft = data.draft; syncTaken(); }
+        if (els.status) els.status.textContent = data.error || 'That pick could not be made.';
+        renderAll();
+        return;
+      }
+      state.draft = data.draft;
+      state.slots = { V: null, G: null, B: null, D: null, W: null, ...data.draft.slots };
+      const nextEmpty = SLOTS.find((s2) => !state.slots[s2]);
+      if (nextEmpty) state.activeSlot = nextEmpty;
+      syncTaken();
+      renderAll();
+      await revealCpuPicks(data.cpuPicks);
+      if (state.draft.status === 'complete' && els.status) {
+        els.status.textContent = capTotal(pickedPlayers()) <= SALARY_CAP
+          ? "That's five, under the cap. Submit to reveal the CPU bands."
+          : "That's five — but over the cap.";
+      }
+    } catch (err) {
+      console.error('fantasy draft pick failed', err);
+      if (els.status) els.status.textContent = 'Could not reach the server — your draft is saved. Try that pick again.';
     }
   }
 
@@ -826,14 +1069,21 @@ async function initFantasyPage() {
     const check = validateDraft(state.slots, state.byId);
     const filled = SLOTS.filter((s) => state.slots[s]).length;
     const total = capTotal(pickedPlayers());
-    els.submit.disabled = !check.ok || locked();
+    const draftReady = !isSignedIn()
+      || (state.draft && state.draft.status === 'complete' && !state.swapSlot);
+    els.submit.disabled = !check.ok || locked() || !draftReady || state.revealing;
     els.submit.textContent = locked() ? 'Band submitted' : 'Submit band';
     if (els.submitNote) {
       els.submitNote.textContent = locked()
-        ? 'Locked for today. Scores show once the day settles tonight.'
-        : filled < 5 ? 'Fill all five slots to submit. One band a day, locked once submitted.'
-        : total > SALARY_CAP ? 'Over the $100 cap — swap somebody cheaper to submit.'
-        : 'Under the cap with five drafted. Submitting locks it for the day.';
+        ? 'Locked for today. The CPU reveal is below; the board settles tonight.'
+        : isSignedIn() && !state.draft
+          ? 'Start the draft above. One band a day, locked once submitted.'
+          : isSignedIn() && state.draft && state.draft.status !== 'complete'
+            ? 'Finish the draft — five picks, CPUs between turns.'
+            : state.swapSlot ? 'Swap the taken pick, then submit.'
+            : filled < 5 ? 'Fill all five slots to submit. One band a day, locked once submitted.'
+            : total > SALARY_CAP ? 'Over the $100 cap — swap somebody cheaper to submit.'
+            : 'Under the cap with five drafted. Submitting locks it and reveals the CPUs.';
     }
   }
 
@@ -841,32 +1091,69 @@ async function initFantasyPage() {
     if (!els.result || !state.todayData) return;
     const d = state.todayData;
     const slotsMap = d.lineup && (d.lineup.slots || d.lineup);
-    const picks = SLOTS.map((s) => slotsMap && slotsMap[s]).filter(Boolean).map((id) => state.byId[id]).filter(Boolean);
+    const picks = SLOTS.map((s2) => slotsMap && slotsMap[s2]).filter(Boolean).map((id) => state.byId[id]).filter(Boolean);
     if (!picks.length) return;
     const prov = d.provisional != null ? Number(d.provisional) : provisionalScore(picks).total;
+    const score = d.settled && d.final != null ? Number(d.final) : prov;
+    const r = state.cpuResult;
     els.result.hidden = false;
     const title = els.result.querySelector('[data-result-title]');
     const body = els.result.querySelector('[data-result-body]');
-    if (d.settled && d.final != null) {
+    if (body) body.innerHTML = '';
+    const addP = (text) => {
+      if (!body) return;
+      const p = document.createElement('p');
+      p.textContent = text;
+      body.appendChild(p);
+    };
+    if (r) {
+      if (title) {
+        title.textContent = r.tier === 'cpu'
+          ? `You beat the CPUs — ${score.toFixed(2)}`
+          : r.gold ? `You beat the Gold line — ${score.toFixed(2)}`
+          : `${score.toFixed(2)} — the Gold line is 69`;
+      }
+      const f = finalScore(picks);
+      addP(`Career value ${f.value.toFixed(2)} + connection bonus ${f.connectionBonus} = ${score.toFixed(2)}. `
+        + (r.tier === 'cpu'
+          ? `Best CPU band: ${r.cpuBest.toFixed(2)}. Two wins today.`
+          : r.gold
+            ? `Best CPU band: ${r.cpuBest.toFixed(2)} — they take the top tier today. One win.`
+            : `Best CPU band: ${r.cpuBest.toFixed(2)}.`));
+      if (body) {
+        const list = document.createElement('ul');
+        list.className = 'cpu-results';
+        for (const cpu of r.cpus) {
+          const li = document.createElement('li');
+          li.className = 'cpu-result';
+          const head = document.createElement('div');
+          head.className = 'cpu-result-head';
+          const name = document.createElement('span');
+          name.className = 'cpu-result-name';
+          name.textContent = cpu.name;
+          const sc = document.createElement('span');
+          sc.className = 'cpu-result-score';
+          sc.textContent = cpu.score.toFixed(2);
+          head.append(name, sc);
+          const picksLine = document.createElement('p');
+          picksLine.className = 'cpu-result-picks';
+          picksLine.textContent = cpu.picks.map((cp) => `${cp.name} $${cp.price}`).join(' · ');
+          li.append(head, picksLine);
+          list.appendChild(li);
+        }
+        body.appendChild(list);
+      }
+      renderShareResults(picks, { final: score, tier: r.tier });
+    } else if (d.settled && d.final != null) {
       const final = Number(d.final);
       const f = finalScore(picks);
       const win = isWin(final);
       if (title) title.textContent = win ? `You beat the Gold line — ${final.toFixed(2)}` : `Settled at ${final.toFixed(2)} — the Gold line is 69`;
-      if (body) {
-        body.innerHTML = '';
-        const p = document.createElement('p');
-        p.textContent = `Career value ${f.value.toFixed(2)} + connection bonus ${f.connectionBonus} = ${final.toFixed(2)}.`;
-        body.appendChild(p);
-      }
+      addP(`Career value ${f.value.toFixed(2)} + connection bonus ${f.connectionBonus} = ${final.toFixed(2)}.`);
       renderShareResults(picks, { final });
     } else {
       if (title) title.textContent = `Projected score ${prov.toFixed(2)} — settles tonight`;
-      if (body) {
-        body.innerHTML = '';
-        const p = document.createElement('p');
-        p.textContent = 'Your band is in for today. That projected score is your final score when the day settles.';
-        body.appendChild(p);
-      }
+      addP('Your band is in for today. That projected score is your final score when the day settles.');
       removeShareResults();
     }
     renderBandCard(picks, d);
@@ -901,12 +1188,14 @@ async function initFantasyPage() {
       date: today,
       finalScore: f.final,
       won: isWin(f.final),
+      tier: f.tier || null,
       picks: picks.map((p) => p.member_id),
     });
     if (!code) { if (old) old.remove(); return; }
     preloadFantasyResultCard(code);
     const text = fantasyResultsShareText({
-      date: today, picks, finalScore: f.final, win: isWin(f.final), handle: myHandle(),
+      date: today, picks, finalScore: f.final, win: isWin(f.final),
+      tier: f.tier || null, handle: myHandle(),
     });
     const url = `https://sixdegreesofrock.com/fantasy?s=1&r=${code}`;
     let btn = old;
@@ -948,7 +1237,8 @@ async function initFantasyPage() {
     const final = d && d.settled && d.final != null ? d.final : null;
     const win = final != null ? final > GOLD_LINE : null;
     const text = fantasyShareText({
-      date: today, picks, provisional: prov.total, final, win, handle: myHandle(),
+      date: today, picks, provisional: prov.total, final, win,
+      tier: state.cpuResult ? state.cpuResult.tier : null, handle: myHandle(),
     });
     els.card.hidden = false;
     const pre = els.card.querySelector('[data-card-text]');
@@ -1106,7 +1396,8 @@ async function initFantasyPage() {
       const final = game.final != null ? Number(game.final) : null;
       const stamp = document.createElement('span');
       stamp.className = `fantasy-past-stamp${final == null ? ' is-pending' : game.won ? ' is-win' : ' is-loss'}`;
-      stamp.textContent = final == null ? 'PENDING' : game.won ? 'WIN' : 'LOSS';
+      stamp.textContent = final == null ? 'PENDING'
+        : game.tier === 'cpu' ? 'BEAT CPUS' : game.won ? 'WIN' : 'LOSS';
       const score = document.createElement('span');
       score.className = 'fantasy-past-score';
       score.textContent = final != null ? final.toFixed(2) : Number(game.provisional || 0).toFixed(2);
@@ -1151,6 +1442,8 @@ async function initFantasyPage() {
       });
     });
   }
+  if (els.draftStart) els.draftStart.addEventListener('click', startDraft);
+  if (els.draftRescue) els.draftRescue.addEventListener('click', rescueDraft);
   if (els.submit) {
     els.submit.addEventListener('click', async () => {
       const check = validateDraft(state.slots, state.byId);
@@ -1177,8 +1470,10 @@ async function initFantasyPage() {
           // Exclusivity race lost (or another clear server refusal):
           // show the server's words, grey the taken picks, reopen
           // those slots so the band can be fixed and resubmitted.
-          if (Array.isArray(data.takenMemberIds)) state.taken = new Set(data.takenMemberIds);
-          const cleared = clearTakenPicks();
+          if (Array.isArray(data.takenMemberIds)) state.realTaken = new Set(data.takenMemberIds);
+          syncTaken();
+          detectSwapSlot();
+          const cleared = state.swapSlot ? [state.swapSlot] : clearTakenPicks();
           if (els.status) {
             els.status.textContent = data.error
               || 'That band could not be submitted. Check your picks and try again.';
@@ -1189,6 +1484,7 @@ async function initFantasyPage() {
           renderAll();
           return;
         }
+        state.cpuResult = data.cpuResult || null;
         state.submitted = { lineup: { ...state.slots }, provisional: data.provisional };
         state.todayData = { ...state.todayData, lineup: { ...state.slots }, provisional: data.provisional, settled: false };
         for (const id of Object.values(state.slots)) if (id) state.taken.add(id);
