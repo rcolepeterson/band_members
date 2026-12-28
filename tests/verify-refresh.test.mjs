@@ -266,3 +266,57 @@ test('King Diamond shape: low roster score carries the missing-names hole list',
   assert.match(graphHtml, /Missing<\/span>/);
   assert.match(graphHtml, /missing\.join\(', '\)/);
 });
+
+// --- 5. Maiden exact fixture + refresh-in-flight race (Dec 27) -------------
+// Aaron signed-in open fired the POST; fresh verdict landed overall 99
+// (City/Genre/Years 100, Roster 95) at 2026-12-28T00:42:45Z, but the
+// panel he read still showed City 80 / Genre 0 / Years 50. Scoring was
+// already correct; a repopulate during refresh resurrected the old
+// clickable badge because in-flight and done shared one guard set.
+
+test('Maiden exact inputs score City/Genre/Years 100', () => {
+  const band = {
+    name: 'Iron Maiden', city: 'Leyton', country: 'GBR',
+    genre: 'heavy metal, nwobhm', years_active: '1975-present',
+  };
+  const mb = {
+    id: 'ca891d65-d9b0-4258-89f7-e6ba29d83767', name: 'Iron Maiden',
+    type: 'Group', country: 'GB', score: 100,
+    'begin-area': { name: 'Leyton' }, area: { name: 'United Kingdom' },
+    'life-span': { begin: '1975-12-25', ended: null },
+    tags: [{ name: 'heavy metal' }, { name: 'nwobhm' },
+      { name: 'new wave of british heavy metal' }],
+  };
+  const wiki = {
+    title: 'Iron Maiden',
+    extract: 'Iron Maiden are an English heavy metal band formed in Leyton, East London, in 1975.',
+    infobox: parseWikipediaInfobox(`{{Infobox musical artist
+| name = Iron Maiden
+| origin = [[London]], England
+| genre = [[Heavy metal music|Heavy metal]]
+| years_active = 1975–present
+| current_members = {{flatlist|
+* [[Steve Harris]]
+* [[Dave Murray]]
+}}
+}}`),
+  };
+  const r = scoreVerification(band, mb, wiki, { ourMembers: ['Steve Harris', 'Dave Murray'], wikidataMembers: [] });
+  assert.equal(r.breakdown.city.score, 100);
+  assert.match(r.breakdown.city.matched, /home city \(Leyton\)/);
+  assert.equal(r.breakdown.genre.score, 100);
+  assert.equal(r.breakdown.years_active.score, 100);
+});
+
+test('refresh in-flight state survives repopulate; partial retries', () => {
+  assert.match(graphHtml, /const verifyInFlight = new Set\(\)/);
+  assert.match(graphHtml, /if \(verifyInFlight\.has\(bandId\)\) \{\s*renderProvenanceBadge\(node, verification, true\);/);
+  assert.match(graphHtml, /verifyRetryAfter\.set\(bandId, Date\.now\(\) \+ 60 \* 1000\)/);
+  assert.match(graphHtml, /verifyInFlight\.delete\(bandId\)/);
+  // Done only on success, never at trigger time.
+  assert.doesNotMatch(graphHtml, /async function triggerAutoVerify\(node, bandId, user\) \{\s*verifyInFlightOrDone\.add/);
+  // Panel updates by node id, not object reference.
+  assert.match(graphHtml, /nodeCardState\.node\.id === node\.id\) \{\s*const panelWasOpen/);
+  // Pending panel labels previous scores honestly.
+  assert.match(graphHtml, /scores below are the previous verdict/);
+});
