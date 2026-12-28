@@ -137,7 +137,20 @@ export default async (req) => {
       // cannot loop.
       const legacy = !(cached.breakdown && cached.breakdown.roster);
       const legacyExpired = legacy && Date.now() - verifiedAtMs > 60 * 60 * 1000;
-      if (isFresh && !isStale && !degradedExpired && !legacyExpired) {
+      // Roster-fill packets insert memberships via SQL without bumping
+      // bands.updated_at (King Diamond Dec 27: verdict ours=6, roster
+      // filled to 21 same evening, red 33 served as current). A count
+      // mismatch against the cached roster row means stale, full stop.
+      let rosterMismatch = false;
+      const cachedOurs = cached.breakdown && cached.breakdown.roster
+        ? cached.breakdown.roster.ours : null;
+      if (typeof cachedOurs === 'number') {
+        const countRows = await sql`
+          select count(*)::int as n from memberships where band_id = ${bandId}
+        `.catch(() => null);
+        if (countRows && countRows[0] && countRows[0].n !== cachedOurs) rosterMismatch = true;
+      }
+      if (isFresh && !isStale && !degradedExpired && !legacyExpired && !rosterMismatch) {
         return ok({
           cached: true,
           band_id: band.id,

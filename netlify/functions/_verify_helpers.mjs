@@ -640,7 +640,7 @@ export const GENRE_ALIASES = {
 };
 
 export function normalizeGenre(raw) {
-  return String(raw || '').toLowerCase()
+  return String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/\s+music$/, '')
     .replace(/[-_]/g, ' ')
     .replace(/\s+/g, ' ')

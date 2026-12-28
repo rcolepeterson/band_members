@@ -41,6 +41,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 function verificationOf(row) {
   return {
     overall_score: row.overall_score,
+    roster_count: row.roster_count == null ? null : Number(row.roster_count),
     verified_at: row.verified_at,
     breakdown: row.breakdown,
     sources: {
@@ -69,9 +70,10 @@ export default async (req) => {
   if (url.searchParams.get('all') === '1') {
     try {
       const rows = await getSql()`
-        select band_id, verified_at, overall_score, breakdown,
-               musicbrainz_mbid, musicbrainz_url, wikipedia_title, wikipedia_url
-        from verifications
+        select v.band_id, v.verified_at, v.overall_score, v.breakdown,
+               v.musicbrainz_mbid, v.musicbrainz_url, v.wikipedia_title, v.wikipedia_url,
+               (select count(*) from memberships ms where ms.band_id = v.band_id) as roster_count
+        from verifications v
       `;
       const verifications = {};
       for (const row of rows) verifications[row.band_id] = verificationOf(row);
@@ -126,10 +128,11 @@ export default async (req) => {
     // comparison. This is the same batch-read shape as bands_neon.mjs's
     // selects — one round trip regardless of how many ids were requested.
     const rows = await sql`
-      select band_id, verified_at, overall_score, breakdown,
-             musicbrainz_mbid, musicbrainz_url, wikipedia_title, wikipedia_url
-      from verifications
-      where band_id = any(${bandIds}::uuid[])
+      select v.band_id, v.verified_at, v.overall_score, v.breakdown,
+             v.musicbrainz_mbid, v.musicbrainz_url, v.wikipedia_title, v.wikipedia_url,
+             (select count(*) from memberships ms where ms.band_id = v.band_id) as roster_count
+      from verifications v
+      where v.band_id = any(${bandIds}::uuid[])
     `;
 
     const byId = new Map(rows.map(row => [row.band_id, row]));
