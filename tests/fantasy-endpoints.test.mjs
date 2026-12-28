@@ -570,9 +570,25 @@ async function makeFantasySql() {
       provisional_score numeric(8,2) not null,
       final_score numeric(8,2),
       won boolean,
+      cpu_best_score numeric(8,2),
+      tier text,
+      wins_earned integer,
       shares jsonb not null default '{}'::jsonb,
       submitted_at timestamptz not null default now(),
       settled_at timestamptz,
+      unique (user_id, play_date)
+    );
+    create table fantasy_drafts (
+      id uuid primary key,
+      user_id uuid not null references users(id) on delete cascade,
+      play_date text not null,
+      seat integer not null,
+      status text not null default 'drafting',
+      state jsonb not null,
+      cpu_lineups jsonb,
+      cpu_best_score numeric(8,2),
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
       unique (user_id, play_date)
     );
     create table fantasy_days (

@@ -58,7 +58,7 @@ test('result code round-trips for a win', () => {
   const code = fantasyResultCode({ date: DATE, finalScore: WIN_SCORE, won: true, picks: PICKS });
   assert.equal(code, `20261107-72.40-w-${PICKS.join('.')}`);
   const back = parseFantasyResultCode(code);
-  assert.deepEqual(back, { date: DATE, finalScore: WIN_SCORE, won: true, picks: PICKS });
+  assert.deepEqual(back, { date: DATE, finalScore: WIN_SCORE, won: true, tier: 'gold', picks: PICKS });
   assert.equal(
     fantasyResultTitle(back),
     'Fantasy Band Game · 2026-11-07 · 72.40 — beat the Gold line',
@@ -69,7 +69,7 @@ test('result code round-trips for a loss', () => {
   const code = fantasyResultCode({ date: DATE, finalScore: LOSS_SCORE, won: false, picks: PICKS });
   assert.equal(code, `20261107-64.90-x-${PICKS.join('.')}`);
   const back = parseFantasyResultCode(code);
-  assert.deepEqual(back, { date: DATE, finalScore: LOSS_SCORE, won: false, picks: PICKS });
+  assert.deepEqual(back, { date: DATE, finalScore: LOSS_SCORE, won: false, tier: null, picks: PICKS });
   assert.equal(
     fantasyResultTitle(back),
     'Fantasy Band Game · 2026-11-07 · 64.90 — below the Gold line (69)',
@@ -233,4 +233,20 @@ test('card is a gold-framed trading card, stamp gold on a win and grey on a loss
   // Stamp top edge: gold WIN, grey LOSS.
   assert.ok([398, 399, 400, 401, 402].some((y) => isGold(px(win, 938, y))), 'gold WIN stamp');
   assert.ok([398, 399, 400, 401, 402].some((y) => isGrey(px(loss, 938, y))), 'grey LOSS stamp');
+});
+
+test('result code carries the CPU top tier as a c flag', () => {
+  const code = fantasyResultCode({ date: DATE, finalScore: 76.5, won: true, tier: 'cpu', picks: PICKS });
+  assert.equal(code, `20261107-76.50-c-${PICKS.join('.')}`);
+  const back = parseFantasyResultCode(code);
+  assert.equal(back.won, true);
+  assert.equal(back.tier, 'cpu');
+  assert.equal(
+    fantasyResultTitle(back),
+    'Fantasy Band Game \u00b7 2026-11-07 \u00b7 76.50 \u2014 beat the CPUs',
+  );
+  // A cpu tier on a loss never upgrades the flag.
+  const loss = fantasyResultCode({ date: DATE, finalScore: 60, won: false, tier: 'cpu', picks: PICKS });
+  assert.ok(loss.includes('-x-'));
+  assert.equal(fantasyResultCode({ date: DATE, finalScore: 76.5, won: true, tier: 'platinum', picks: PICKS }), null);
 });
