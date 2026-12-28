@@ -441,7 +441,7 @@ export async function renderOgCard({ graph, search = '', host = 'sixdegreesofroc
       ? `${shown} of ${total} connections`
       : `${total} connection${total === 1 ? '' : 's'}`;
     ctx.fillText(
-      `${resolved.anchorId} — ${count}, ${NEIGHBORHOOD_BUDGET.MAX_HOPS} degrees out from this ${descriptor}`,
+      `${String(resolved.anchorId).replace(/ \(musician\)$/, '')} — ${count}, ${NEIGHBORHOOD_BUDGET.MAX_HOPS} degrees out from this ${descriptor}`,
       90,
       112
     );
@@ -454,8 +454,10 @@ export async function renderOgCard({ graph, search = '', host = 'sixdegreesofroc
     // A person reads this strip; a browser never follows it. encodeURIComponent would
     // print "Aaron%20McRae", so spaces become the '+' form a query string also accepts
     // and the rest is left alone.
-    const prettyAnchor = String(resolved.anchorId).replace(/\s+/g, '+');
-    ctx.fillText(`${url.host}/?anchor=${prettyAnchor}`, 90, stripTop + 39);
+    const prettyAnchor = String(resolved.anchorId)
+      .replace(/ \(musician\)$/, '').replace(/\s+/g, '+');
+    const stripParam = kind && kind.type === 'band' ? 'anchor' : 'person';
+    ctx.fillText(`${url.host}/?${stripParam}=${prettyAnchor}`, 90, stripTop + 39);
 
     // A real PassThrough rather than a hand-rolled sink. pureimage writes to the stream
     // and resolves on its 'finish' event, so a fake that merely collects chunks leaves
@@ -486,9 +488,9 @@ export default async (req) => {
         'content-type': 'image/png',
         // Crawlers re-fetch, and several will hit the same URL at once when a link is
         // posted. s-maxage lets Netlify's CDN answer those from the edge; the graph
-        // changes rarely enough that a day of staleness is invisible, and
+        // changes in backfill waves a preview must not hide for a day, and
         // stale-while-revalidate means nobody waits for the refresh.
-        'cache-control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800',
+        'cache-control': 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400',
       },
     });
   } catch (error) {
