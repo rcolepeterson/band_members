@@ -5082,6 +5082,171 @@ main.layout { padding: 0 !important; gap: 0 !important; }
      * selectMemberNode resolve an id through graphState.master, so they do not
      * need the SVG render to have happened.
      */
+    // member-card-v1: ONE governor enrichment path. Sigma selection,
+    // band-card member chips, and member-card band chips all merge the
+    // graph-card payload (bio + attribution, links/badges, origin/
+    // formation + also-cities, every membership thread with tenure)
+    // into the page master before/with the card. Before this, chips
+    // bypassed the bridge: Becky Baldwin clicked from Fury showed
+    // only "bass / BAND - 1 Fury" while her bio, links, and other
+    // threads sat in the API. Fetch failure leaves the local card.
+    async function enrichGovernorCard(detail) {
+      try {
+    const masterNode = graphState && graphState.master
+      ? graphState.master.nodes.find(n => n.id === detail.id)
+      : null;
+    // TRAVELLED-TO CARD FIX, part 2 (2026-11-04): for a node
+    // reached by search/travel the page master has no row, so
+    // the uuid lookup above misses and cardId falls back to the
+    // plain name -- which graph-card rejects (uuid cast 500).
+    // The module's CURRENT view always carries the uuid for the
+    // node just selected, so prefer it before the name fallback.
+    const viewNodes = (window.RBFT_SIGMA && window.RBFT_SIGMA.state && window.RBFT_SIGMA.state.view && window.RBFT_SIGMA.state.view.nodes) || [];
+    const viewNode = viewNodes.find(n => n.id === detail.id) || viewNodes.find(n => n.name === detail.id);
+    const cardId = (masterNode && masterNode.uuid) || (viewNode && viewNode.uuid) || (masterNode && (masterNode.name || masterNode.id)) || detail.id;
+    const type = detail.type === 'band' ? 'band' : 'member';
+    const res = await fetch(`/api/graph-card?type=${type}&id=${encodeURIComponent(cardId)}`, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) {
+      const payload = await res.json();
+      const master = graphState && graphState.master;
+      if (master && payload && payload.entity) {
+        const entity = payload.entity;
+        // TRAVELLED-TO CARD FIX (2026-11-04): the page master is
+        // frozen at the boot landing view, so a node reached by
+        // search/travel is usually ABSENT from it, and the card
+        // lookup below then returns null and no card opens (the
+        // pill still shows, because selection is module-side).
+        // Insert the fetched entity as the target node first, so
+        // the field patch, membership links and open() all have a
+        // node to work on. Page node types are 'band'/'person',
+        // and uuid is kept so badge lookup resolves as before.
+        let target = master.nodes.find(n => n.id === detail.id);
+        if (!target) {
+          target = { id: detail.id, name: entity.name || detail.id, type: detail.type === 'band' ? 'band' : 'person' };
+          if (entity.id) target.uuid = entity.id;
+          if (entity.city != null) target.city = entity.city;
+          if (entity.state != null) target.state = entity.state;
+          if (entity.country != null) target.country = entity.country;
+          master.nodes.push(target);
+        }
+        if (target) {
+          if (entity.id) target.uuid = entity.id;
+          if (entity.name) target.name = entity.name;
+          ['city', 'state', 'country'].forEach(field => {
+            if (entity[field] != null) target[field] = entity[field];
+          });
+          ['bio', 'genre', 'label', 'albums', 'instrument1', 'instrument2'].forEach(field => {
+            if (entity[field] != null) target[field] = entity[field];
+          });
+          if (entity.years_active != null) target.yearsActive = entity.years_active;
+          // license-attribution-v1: attribution rides graph-card.
+          target.bioSource = entity.bio_source || '';
+          target.bioSourceUrl = entity.bio_source_url || '';
+          target.bioLicense = entity.bio_license || '';
+          target.bioAttributedAt = entity.bio_attributed_at || '';
+          // city-formation-v1: formation/origin + also-cities ride graph-card.
+          target.formedInCity = entity.formed_in_city || '';
+          target.formedInState = entity.formed_in_state || '';
+          target.formedInCountry = entity.formed_in_country || '';
+          target.originCity = entity.origin_city || '';
+          target.originState = entity.origin_state || '';
+          target.originCountry = entity.origin_country || '';
+          target.alsoCities = Array.isArray(entity.also_cities) ? entity.also_cities : [];
+        }
+        const memberships = Array.isArray(payload.memberships) ? payload.memberships : [];
+        const seenLinks = new Set(master.links.map(link => {
+          const s = typeof link.source === 'object' ? link.source.id : link.source;
+          const t = typeof link.target === 'object' ? link.target.id : link.target;
+          return `${s}|${t}`;
+        }));
+        memberships.forEach(m => {
+          const otherName = type === 'band' ? m.member_name : m.band_name;
+          if (!otherName) return;
+          const otherType = type === 'band' ? 'person' : 'band';
+          // Same-name people (same-name-people-v1): resolve the
+          // other node by its Neon uuid -- in the page master or
+          // the current view -- never by plain name alone, which
+          // would fuse the Coral Reefer Amy Lee onto the plain
+          // Evanescence node in the card's band/member list.
+          const otherUuid = type === 'band' ? m.member_id : m.band_id;
+          let otherNode = (otherUuid && master.nodes.find(n => n.uuid === otherUuid))
+            || (otherUuid && viewNodes.find(n => n.uuid === otherUuid)
+              && master.nodes.find(n => n.id === viewNodes.find(v => v.uuid === otherUuid).id))
+            || master.nodes.find(n => n.name === otherName && n.type === otherType
+              && (!otherUuid || !n.uuid))
+            || master.nodes.find(n => n.id === otherName && (!otherUuid || !n.uuid));
+          if (!otherNode) {
+            // Not in the page master yet: seed it under the view's
+            // id for that uuid when known (the suffixed twin id),
+            // else the plain name, carrying the uuid so later
+            // cards resolve exactly.
+            const viewOther = otherUuid ? viewNodes.find(n => n.uuid === otherUuid) : null;
+            otherNode = {
+              id: viewOther ? viewOther.id : otherName,
+              name: otherName,
+              type: otherType,
+              uuid: otherUuid || '',
+              city: viewOther ? (viewOther.city || '') : '',
+              state: viewOther ? (viewOther.state || '') : '',
+              country: viewOther ? (viewOther.country || '') : '',
+              instrument1: viewOther ? (viewOther.instrument1 || '') : '',
+              instrument2: viewOther ? (viewOther.instrument2 || '') : '',
+            };
+            master.nodes.push(otherNode);
+          }
+          const source = type === 'band' ? detail.id : otherNode.id;
+          const targetId = type === 'band' ? otherNode.id : detail.id;
+          const key = `${source}|${targetId}`;
+          if (!seenLinks.has(key)) {
+            seenLinks.add(key);
+            master.links.push({ source, target: targetId, relation: m.relation || 'member', weight: m.weight || 1, yearsActive: m.tenure || '' });
+          } else if (m.tenure) {
+            // Contextual link already drawn (Becky from Fury) may
+            // carry no tenure; the card payload is the truth.
+            const existing = master.links.find(link => {
+              const ls = typeof link.source === 'object' ? link.source.id : link.source;
+              const lt = typeof link.target === 'object' ? link.target.id : link.target;
+              return `${ls}|${lt}` === key;
+            });
+            if (existing && !existing.yearsActive) existing.yearsActive = m.tenure;
+          }
+        });
+        if (target) target.__cardEnriched = true;
+        if (graphState.rendered) {
+          graphState.rendered.nodes = master.nodes.slice();
+          graphState.rendered.links = master.links.slice();
+        }
+        if (type === 'band' && Array.isArray(payload.links)) {
+          if (!rawBandsData) rawBandsData = { bands: [], band_links: [] };
+          if (!Array.isArray(rawBandsData.bands)) rawBandsData.bands = [];
+          if (entity.id && !rawBandsData.bands.find(b => b.id === entity.id)) {
+            rawBandsData.bands.push({ id: entity.id, name: entity.name, city: entity.city, country: entity.country });
+          }
+          const badgeMap = {};
+          payload.links.forEach(link => { if (link.platform && link.url) badgeMap[link.platform] = link.url; });
+          if (entity.id) bandLinksByBandId.set(entity.id, badgeMap);
+        }
+        // Member badges, mirroring the band fold above: seed the
+        // member map from the graph-card payload, and keep a
+        // rawBandsData.members row so memberLinksForNode's
+        // name fallback can resolve this member later.
+        if (type === 'member' && Array.isArray(payload.links)) {
+          if (!rawBandsData) rawBandsData = { bands: [], members: [], member_links: [] };
+          if (!Array.isArray(rawBandsData.members)) rawBandsData.members = [];
+          if (entity.id && !rawBandsData.members.find(m => m.id === entity.id)) {
+            rawBandsData.members.push({ id: entity.id, name: entity.name });
+          }
+          const badgeMap = {};
+          payload.links.forEach(link => { if (link.platform && link.url) badgeMap[link.platform] = link.url; });
+          if (entity.id) memberLinksByMemberId.set(entity.id, badgeMap);
+        }
+      }
+    }
+      } catch (error) {
+        console.warn('Governor card fetch failed; opening the view-local card.', error);
+      }
+    }
+
     function bindSigmaSelectionToNodeCard() {
       // Island state, republished by the explorer's updateChrome() on
       // every view change: the anchor band is an island when its whole
@@ -5135,153 +5300,7 @@ main.layout { padding: 0 !important; gap: 0 !important; }
         // Without a uuid it falls back to the plain name, as before. Any
         // fetch failure still opens the view-local card.
         if (window.RBFT_GOVERNOR_MODE) {
-          (async () => {
-            try {
-              const masterNode = graphState && graphState.master
-                ? graphState.master.nodes.find(n => n.id === detail.id)
-                : null;
-              // TRAVELLED-TO CARD FIX, part 2 (2026-11-04): for a node
-              // reached by search/travel the page master has no row, so
-              // the uuid lookup above misses and cardId falls back to the
-              // plain name -- which graph-card rejects (uuid cast 500).
-              // The module's CURRENT view always carries the uuid for the
-              // node just selected, so prefer it before the name fallback.
-              const viewNodes = (window.RBFT_SIGMA && window.RBFT_SIGMA.state && window.RBFT_SIGMA.state.view && window.RBFT_SIGMA.state.view.nodes) || [];
-              const viewNode = viewNodes.find(n => n.id === detail.id) || viewNodes.find(n => n.name === detail.id);
-              const cardId = (masterNode && masterNode.uuid) || (viewNode && viewNode.uuid) || (masterNode && (masterNode.name || masterNode.id)) || detail.id;
-              const type = detail.type === 'band' ? 'band' : 'member';
-              const res = await fetch(`/api/graph-card?type=${type}&id=${encodeURIComponent(cardId)}`, { signal: AbortSignal.timeout(5000) });
-              if (res.ok) {
-                const payload = await res.json();
-                const master = graphState && graphState.master;
-                if (master && payload && payload.entity) {
-                  const entity = payload.entity;
-                  // TRAVELLED-TO CARD FIX (2026-11-04): the page master is
-                  // frozen at the boot landing view, so a node reached by
-                  // search/travel is usually ABSENT from it, and the card
-                  // lookup below then returns null and no card opens (the
-                  // pill still shows, because selection is module-side).
-                  // Insert the fetched entity as the target node first, so
-                  // the field patch, membership links and open() all have a
-                  // node to work on. Page node types are 'band'/'person',
-                  // and uuid is kept so badge lookup resolves as before.
-                  let target = master.nodes.find(n => n.id === detail.id);
-                  if (!target) {
-                    target = { id: detail.id, name: entity.name || detail.id, type: detail.type === 'band' ? 'band' : 'person' };
-                    if (entity.id) target.uuid = entity.id;
-                    if (entity.city != null) target.city = entity.city;
-                    if (entity.state != null) target.state = entity.state;
-                    if (entity.country != null) target.country = entity.country;
-                    master.nodes.push(target);
-                  }
-                  if (target) {
-                    if (entity.id) target.uuid = entity.id;
-                    if (entity.name) target.name = entity.name;
-                    ['city', 'state', 'country'].forEach(field => {
-                      if (entity[field] != null) target[field] = entity[field];
-                    });
-                    ['bio', 'genre', 'label', 'albums', 'instrument1', 'instrument2'].forEach(field => {
-                      if (entity[field] != null) target[field] = entity[field];
-                    });
-                    if (entity.years_active != null) target.yearsActive = entity.years_active;
-                    // license-attribution-v1: attribution rides graph-card.
-                    target.bioSource = entity.bio_source || '';
-                    target.bioSourceUrl = entity.bio_source_url || '';
-                    target.bioLicense = entity.bio_license || '';
-                    target.bioAttributedAt = entity.bio_attributed_at || '';
-                    // city-formation-v1: formation/origin + also-cities ride graph-card.
-                    target.formedInCity = entity.formed_in_city || '';
-                    target.formedInState = entity.formed_in_state || '';
-                    target.formedInCountry = entity.formed_in_country || '';
-                    target.originCity = entity.origin_city || '';
-                    target.originState = entity.origin_state || '';
-                    target.originCountry = entity.origin_country || '';
-                    target.alsoCities = Array.isArray(entity.also_cities) ? entity.also_cities : [];
-                  }
-                  const memberships = Array.isArray(payload.memberships) ? payload.memberships : [];
-                  const seenLinks = new Set(master.links.map(link => {
-                    const s = typeof link.source === 'object' ? link.source.id : link.source;
-                    const t = typeof link.target === 'object' ? link.target.id : link.target;
-                    return `${s}|${t}`;
-                  }));
-                  memberships.forEach(m => {
-                    const otherName = type === 'band' ? m.member_name : m.band_name;
-                    if (!otherName) return;
-                    const otherType = type === 'band' ? 'person' : 'band';
-                    // Same-name people (same-name-people-v1): resolve the
-                    // other node by its Neon uuid -- in the page master or
-                    // the current view -- never by plain name alone, which
-                    // would fuse the Coral Reefer Amy Lee onto the plain
-                    // Evanescence node in the card's band/member list.
-                    const otherUuid = type === 'band' ? m.member_id : m.band_id;
-                    let otherNode = (otherUuid && master.nodes.find(n => n.uuid === otherUuid))
-                      || (otherUuid && viewNodes.find(n => n.uuid === otherUuid)
-                        && master.nodes.find(n => n.id === viewNodes.find(v => v.uuid === otherUuid).id))
-                      || master.nodes.find(n => n.name === otherName && n.type === otherType
-                        && (!otherUuid || !n.uuid))
-                      || master.nodes.find(n => n.id === otherName && (!otherUuid || !n.uuid));
-                    if (!otherNode) {
-                      // Not in the page master yet: seed it under the view's
-                      // id for that uuid when known (the suffixed twin id),
-                      // else the plain name, carrying the uuid so later
-                      // cards resolve exactly.
-                      const viewOther = otherUuid ? viewNodes.find(n => n.uuid === otherUuid) : null;
-                      otherNode = {
-                        id: viewOther ? viewOther.id : otherName,
-                        name: otherName,
-                        type: otherType,
-                        uuid: otherUuid || '',
-                        city: viewOther ? (viewOther.city || '') : '',
-                        state: viewOther ? (viewOther.state || '') : '',
-                        country: viewOther ? (viewOther.country || '') : '',
-                        instrument1: viewOther ? (viewOther.instrument1 || '') : '',
-                        instrument2: viewOther ? (viewOther.instrument2 || '') : '',
-                      };
-                      master.nodes.push(otherNode);
-                    }
-                    const source = type === 'band' ? detail.id : otherNode.id;
-                    const targetId = type === 'band' ? otherNode.id : detail.id;
-                    const key = `${source}|${targetId}`;
-                    if (!seenLinks.has(key)) {
-                      seenLinks.add(key);
-                      master.links.push({ source, target: targetId, relation: m.relation || 'member', weight: m.weight || 1, yearsActive: m.tenure || '' });
-                    }
-                  });
-                  if (graphState.rendered) {
-                    graphState.rendered.nodes = master.nodes.slice();
-                    graphState.rendered.links = master.links.slice();
-                  }
-                  if (type === 'band' && Array.isArray(payload.links)) {
-                    if (!rawBandsData) rawBandsData = { bands: [], band_links: [] };
-                    if (!Array.isArray(rawBandsData.bands)) rawBandsData.bands = [];
-                    if (entity.id && !rawBandsData.bands.find(b => b.id === entity.id)) {
-                      rawBandsData.bands.push({ id: entity.id, name: entity.name, city: entity.city, country: entity.country });
-                    }
-                    const badgeMap = {};
-                    payload.links.forEach(link => { if (link.platform && link.url) badgeMap[link.platform] = link.url; });
-                    if (entity.id) bandLinksByBandId.set(entity.id, badgeMap);
-                  }
-                  // Member badges, mirroring the band fold above: seed the
-                  // member map from the graph-card payload, and keep a
-                  // rawBandsData.members row so memberLinksForNode's
-                  // name fallback can resolve this member later.
-                  if (type === 'member' && Array.isArray(payload.links)) {
-                    if (!rawBandsData) rawBandsData = { bands: [], members: [], member_links: [] };
-                    if (!Array.isArray(rawBandsData.members)) rawBandsData.members = [];
-                    if (entity.id && !rawBandsData.members.find(m => m.id === entity.id)) {
-                      rawBandsData.members.push({ id: entity.id, name: entity.name });
-                    }
-                    const badgeMap = {};
-                    payload.links.forEach(link => { if (link.platform && link.url) badgeMap[link.platform] = link.url; });
-                    if (entity.id) memberLinksByMemberId.set(entity.id, badgeMap);
-                  }
-                }
-              }
-            } catch (error) {
-              console.warn('Governor card fetch failed; opening the view-local card.', error);
-            }
-            open();
-          })();
+          enrichGovernorCard(detail).then(open);
           return;
         }
         open();
@@ -10677,7 +10696,15 @@ function downloadPngBlob(blob) {
       nodeCardVerifyDetails.hidden = true;
       nodeCardVerifyToggle.onclick = null;
 
-      if (node.type !== 'band') return;
+      if (node.type !== 'band') {
+        // member-card-v1: provenance parity where data exists -- an
+        // attributed member bio gets the same badge + license panel
+        // as a band; unverified members get no badge (never invented).
+        if (effectiveAttribution(node).source !== 'unverified') {
+          renderProvenanceBadge(node, null, false);
+        }
+        return;
+      }
       const bandId = bandUuidForNode(node);
       const verification = bandId ? verificationsMap.get(bandId) : null;
       if (verification && typeof verification.overall_score === 'number') {
@@ -11310,7 +11337,23 @@ function downloadPngBlob(blob) {
       // to re-render and would wipe the highlight classes.
       highlightMemberBands(node.id);
       openNodeCard(node);
+      maybeEnrichGovernorNode(node);
       return node;
+    }
+
+    // member-card-v1: chip selections open instantly with local data,
+    // then governor enrichment merges the full card and re-populates
+    // in place if this node is still selected. Sigma selections are
+    // already enriched by the bridge (__cardEnriched), so no refetch.
+    function maybeEnrichGovernorNode(node) {
+      if (typeof window === 'undefined' || !window.RBFT_GOVERNOR_MODE || !node || node.__cardEnriched) return;
+      enrichGovernorCard({ id: node.id, type: node.type === 'band' ? 'band' : 'member' })
+        .then(() => {
+          if (nodeCardState.node && nodeCardState.node.id === node.id) {
+            populateNodeCard(node);
+            positionNodeCard();
+          }
+        });
     }
 
     // Band counterpart. Band click behavior is unchanged (detail panel + card,
@@ -11333,6 +11376,7 @@ function downloadPngBlob(blob) {
       // positioning logic can eventually be made band-highlight-aware too.
       highlightBandMembers(node.id);
       openNodeCard(node);
+      maybeEnrichGovernorNode(node);
       return node;
     }
 
