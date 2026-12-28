@@ -58,7 +58,7 @@ import {
   MAX_BLOB_AGE_MS,
   getGraphStore,
 } from './_graph_cache.mjs';
-import { normalizeSearchKey } from '../../scripts/search-picker.mjs';
+import { normalizeSearchKey, interleavePlaceMatches } from '../../scripts/search-picker.mjs';
 
 // Tables whose changes invalidate the names payload. Memberships joined in
 // search-picker-v1: they carry no names of their own, but the picker context
@@ -206,9 +206,12 @@ export function searchNames(entries = [], q = '', limit = DEFAULT_LIMIT) {
         : null,
     });
   }
-  // Exact-place tier: home/formation first, then payload (name) order.
-  tiers[2].sort((a, b) =>
-    (PLACE_ROLE_ORDER[a.placeMatch?.role] ?? 9) - (PLACE_ROLE_ORDER[b.placeMatch?.role] ?? 9));
+  // Exact-place tier: interleave by relationship role (member-card-v1).
+  // Home-before-formed sorting starved formation matches at the cap:
+  // Phoenix home bands filled all 20 slots before Alice Cooper's
+  // formed-there row. Round-robin keeps home/formation/origin/also
+  // at parity, payload (name) order inside each role.
+  tiers[2] = interleavePlaceMatches(tiers[2]);
   return tiers[0].concat(tiers[1], tiers[2], tiers[3]).slice(0, capped);
 }
 /**
