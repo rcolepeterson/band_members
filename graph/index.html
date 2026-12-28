@@ -10666,6 +10666,10 @@ function downloadPngBlob(blob) {
       const verifiedAtMs = new Date(verification.verified_at).getTime();
       if (!Number.isFinite(verifiedAtMs)) return true;
       const ageMs = (nowMs || Date.now()) - verifiedAtMs;
+      const bd0 = verification.breakdown || {};
+      if (bd0.roster && typeof verification.roster_count === 'number'
+          && typeof bd0.roster.ours === 'number'
+          && verification.roster_count !== bd0.roster.ours) return true;
       if (ageMs > 24 * 60 * 60 * 1000) return true;
       if (ageMs <= 60 * 60 * 1000) return false;
       const sources = verification.sources || {};
@@ -10675,6 +10679,9 @@ function downloadPngBlob(blob) {
       if (!hasMb && !hasWiki) return true;
       const breakdown = verification.breakdown || {};
       if (!breakdown.roster) return true;
+      if (typeof verification.roster_count === 'number'
+          && typeof breakdown.roster.ours === 'number'
+          && verification.roster_count !== breakdown.roster.ours) return true;
       return false;
     }
 
