@@ -1431,28 +1431,53 @@ function drawBandDots() {
   if (!svg) return;
   var old = svg.querySelector("#bandDots");
   if (old) old.parentNode.removeChild(old);
-  if (!selected || scale < BAND_DOT_SCALE) return;
-  var node = nodes[selected];
-  if (!node || node.descriptor || node.laneY === undefined) return;
-  var bands = BANDS[selected] || [];
-  if (!bands.length) return;
+  if (scale < BAND_DOT_SCALE) return;
   var sc = document.getElementById("chartScroll");
-  var vx0 = sc ? sc.scrollLeft / scale - 80 : 0;
-  var vx1 = sc ? (sc.scrollLeft + sc.clientWidth) / scale + 80 : chartW;
-  var perYear = {}, html = [], labels = 0;
-  bands.forEach(function (pair) {
-    var year = pair[0], name = pair[1];
-    var x = xOf(year);
-    if (x < vx0 || x > vx1) return;
-    var k = perYear[year] = (perYear[year] || 0) + 1;
-    var spread = Math.max(6, Math.min(26, thickAt(node, year)));
-    var off = ((k * 37) % 11 - 5) / 5 * spread * 0.42;
-    var y = node.laneY + off;
-    html.push('<circle class="band-dot" data-band-dot="1" data-band="' + esc(name) + '" data-band-genre="' + esc(selected) + '" data-band-year="' + year + '" data-band-id="' + esc(pair[2] || "") + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="3.4"><title>' + esc(name) + " · " + year + "</title></circle>");
-    if (scale >= BAND_LABEL_SCALE && labels < 70) {
-      labels++;
-      html.push('<text class="band-dot-label" x="' + r1(x + 6) + '" y="' + r1(y + 3) + '">' + esc(name) + "</text>");
-    }
+  var vx0 = sc ? sc.scrollLeft / scale - 60 : 0;
+  var vx1 = sc ? (sc.scrollLeft + sc.clientWidth) / scale + 60 : chartW;
+  var vy0 = sc ? sc.scrollTop / scale - 40 : 0;
+  var vy1 = sc ? (sc.scrollTop + sc.clientHeight) / scale + 40 : totalH;
+  /* Visible branches, selected first — zooming reveals bands wherever
+     you are, selection or not (mobile field report Dec 27). */
+  var genres = Object.keys(BANDS).filter(function (g) {
+    var n = nodes[g];
+    return n && !n.descriptor && n.laneY !== undefined && n.laneY >= vy0 && n.laneY <= vy1;
+  }).sort(function (a, b) {
+    if (a === selected) return -1;
+    if (b === selected) return 1;
+    return Math.abs(nodes[a].laneY - (vy0 + vy1) / 2) - Math.abs(nodes[b].laneY - (vy0 + vy1) / 2);
+  });
+  var html = [], placed = [], dots = 0, MAXDOTS = 900;
+  genres.forEach(function (g) {
+    var node = nodes[g], perYear = {};
+    (BANDS[g] || []).forEach(function (pair) {
+      if (dots >= MAXDOTS) return;
+      var year = pair[0], name = pair[1], x = xOf(year);
+      if (x < vx0 || x > vx1) return;
+      var k = perYear[year] = (perYear[year] || 0) + 1;
+      var spread = Math.max(6, Math.min(26, thickAt(node, year)));
+      var off = ((k * 37) % 11 - 5) / 5 * spread * 0.42;
+      var y = node.laneY + off;
+      dots++;
+      html.push('<circle class="band-dot" data-band-dot="1" data-band="' + esc(name) + '" data-band-genre="' + esc(g) + '" data-band-year="' + year + '" data-band-id="' + esc(pair[2] || "") + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(4.2 / scale) + '"><title>' + esc(name) + " · " + year + "</title></circle>");
+      if (scale < BAND_LABEL_SCALE) return;
+      /* Labels: stagger above/below, first free slot wins, overlap = no
+         label (dot stays, tap/hover names it). Screen-space boxes. */
+      var w = (name.length * 5.6 + 10) / scale, h = 13 / scale;
+      var slots = [y - 9 / scale, y + 15 / scale, y - 22 / scale, y + 28 / scale];
+      for (var si = 0; si < slots.length; si++) {
+        var ly = slots[si], lx = x + 6 / scale, clash = false;
+        for (var pi = 0; pi < placed.length; pi++) {
+          var b = placed[pi];
+          if (lx < b.x + b.w && lx + w > b.x && ly - h < b.y && ly > b.y - h) { clash = true; break; }
+        }
+        if (!clash) {
+          placed.push({ x: lx, y: ly, w: w });
+          html.push('<text class="band-dot-label" style="font-size:' + r1(11 / scale) + 'px" x="' + r1(lx) + '" y="' + r1(ly) + '">' + esc(name) + "</text>");
+          break;
+        }
+      }
+    });
   });
   if (html.length) svg.insertAdjacentHTML("beforeend", '<g id="bandDots">' + html.join("") + "</g>");
   drawBandMarker();
