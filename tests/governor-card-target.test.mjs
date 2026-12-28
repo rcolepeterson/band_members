@@ -17,15 +17,13 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML = readFileSync(join(__dirname, '..', 'graph', 'index.html'), 'utf8');
 
-const bridgeStart = INDEX_HTML.indexOf('GOVERNOR card bridge');
-assert.ok(bridgeStart >= 0, 'governor card bridge comment must exist in graph/index.html');
-// Window covers the whole bridge: 8000 was enough until the member-links
-// fold (Dec 2026) lengthened the governor branch by ~1k; the same-name
-// people uuid resolution (Dec 2026) lengthened it again, so the bridge's
-// own open() calls now sit just past 10000. city-formation-v1 added
-// formation/origin fields to the entity patch (~450 chars), pushing
-// them to ~10900. 11500 still stops short of unrelated open() calls.
-const bridge = INDEX_HTML.slice(bridgeStart, bridgeStart + 11500);
+// member-card-v1 extracted the bridge body into enrichGovernorCard(),
+// defined ~11k before the bridge comment, so anchor the window there.
+// Window covers the whole enrichment + bridge: insertion, field patch,
+// membership links, governor open via .then(open), and the plain open().
+const bridgeStart = INDEX_HTML.indexOf('async function enrichGovernorCard(detail)');
+assert.ok(bridgeStart >= 0, 'enrichGovernorCard must exist in graph/index.html');
+const bridge = INDEX_HTML.slice(bridgeStart, bridgeStart + 12500);
 
 test('bridge looks the target up by the selected node id', () => {
   assert.ok(
@@ -56,9 +54,9 @@ test('inserted target keeps uuid and place fields for badge and subtitle lookup'
 test('insertion runs before the entity field patch and before open()', () => {
   const insertAt = bridge.indexOf('if (!target) {');
   const patchAt = bridge.indexOf("['bio', 'genre', 'label', 'albums', 'instrument1', 'instrument2']");
-  const openAt = bridge.indexOf('open();');
+  const openAt = bridge.indexOf('enrichGovernorCard(detail).then(open);');
   assert.ok(insertAt > 0 && patchAt > insertAt, 'insertion must precede the field patch');
-  assert.ok(openAt > patchAt, 'open() must run after the patch, so the card reads the inserted node');
+  assert.ok(openAt > patchAt, 'governor open must run after enrichment, so the card reads the inserted node');
 });
 
 test('card id prefers the current view uuid over the plain-name fallback', () => {
@@ -85,7 +83,7 @@ test('card id prefers the current view uuid over the plain-name fallback', () =>
 
 test('non-governor card path is untouched', () => {
   assert.ok(bridge.includes('if (window.RBFT_GOVERNOR_MODE) {'), 'governor branch must still exist');
-  const governorClose = bridge.indexOf('open();');
-  const rest = bridge.slice(governorClose + 'open();'.length);
+  const governorClose = bridge.indexOf('enrichGovernorCard(detail).then(open);');
+  const rest = bridge.slice(governorClose + 'enrichGovernorCard(detail).then(open);'.length);
   assert.ok(rest.includes('open();'), 'the plain (non-governor) open() path must still follow the governor branch');
 });
