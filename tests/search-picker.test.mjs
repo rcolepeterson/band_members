@@ -131,7 +131,7 @@ test('search payload: context sanitized, solo boolean, nothing else rides along'
   assert.ok(!('bio' in row) && !('memberships' in row));
   // Context is derived in the cached build, and memberships invalidate it.
   assert.match(SEARCH, /'memberships'\]/);
-  assert.match(SEARCH, /graph-search-names-v3/);
+  assert.match(SEARCH, /graph-search-names-v4/);
   assert.match(SEARCH, /lower\(p\.name\) = lower\(b\.name\)/, 'solo = the band name is one of its members');
 });
 
