@@ -218,6 +218,18 @@ export function getConnectedComponents(nodes = [], links = [], adjacency = null)
  * invented. Weight/role were previously NOT ordering inputs at all, which
  * is why founders lost opening slots to journeymen.
  *
+ * FAN PROMINENCE (fan-prominence-v1, Aaron 2026-12-27 Vivian Campbell
+ * field report): the founder-first rule above is for a BAND's member fan.
+ * Applied to a PERSON's band fan it inverted fame: Vivian's weight-1
+ * Clock/Trinity/Riverdogs filled the 7-cap and Dio + Def Leppard
+ * (weight 2, his two biggest chairs) never rendered, though both sat in
+ * his card. Band neighbors therefore rank by band prominence first --
+ * roster degree + 3 per official link (the same prominence score that
+ * decides plain-name twins), so a small-roster giant (Def Leppard:
+ * 7 roster + 8 links = 31) beats an obscure founder band (Clock: 6 + 0).
+ * Full-before-short-term and founder status break prominence ties only.
+ * Member fans are unchanged.
+ *
  * HUB CAP: the anchor's own neighbors use `hubSatellites` (default: the
  * same as maxSatellites when not passed) and are pageable by `hubGroup`
  * (0-based; clamped to the last group, never empty). Deeper nodes always
@@ -275,15 +287,28 @@ export function getNeighborhood({
   });
   const linkBetween = (a, b) => linkByPair.get(`${a}|${b}`) || null;
 
+  // Band prominence: roster size + 3 per official link (linkCount is
+  // attached by both master builders; absent it, degree alone ranks).
+  const bandProminence = id => degree(id) + 3 * (Number(byId.get(id)?.linkCount) || 0);
+
   // First-group ordering for one parent's neighbors (see header comment).
   const compareNeighbors = parent => (a, b) => {
     const linkA = linkBetween(parent, a);
     const linkB = linkBetween(parent, b);
     const shortA = linkA && isShortTermMembership(linkA) ? 1 : 0;
     const shortB = linkB && isShortTermMembership(linkB) ? 1 : 0;
-    if (shortA !== shortB) return shortA - shortB;
     const founderA = linkA && Number(linkA.weight) === 1 ? 0 : 1;
     const founderB = linkB && Number(linkB.weight) === 1 ? 0 : 1;
+    // A person's band fan ranks by band prominence (fan-prominence-v1);
+    // a band's member fan keeps founders-first below.
+    if (byId.get(a)?.type === 'band' && byId.get(b)?.type === 'band') {
+      return bandProminence(b) - bandProminence(a)
+        || shortA - shortB
+        || founderA - founderB
+        || degree(b) - degree(a)
+        || String(a).localeCompare(String(b));
+    }
+    if (shortA !== shortB) return shortA - shortB;
     if (founderA !== founderB) return founderA - founderB;
     const popA = byId.get(a)?.popularity_score || 0;
     const popB = byId.get(b)?.popularity_score || 0;
@@ -335,8 +360,11 @@ export function getNeighborhood({
         candidates.push({ id: neighbor, from: id });
       });
     });
-    // Candidates are already per-node capped and sorted; sort globally by degree
-    candidates.sort((a, b) => degree(b.id) - degree(a.id) || String(a.id).localeCompare(String(b.id)));
+    // Candidates are already per-node capped and sorted; sort globally so a
+    // tight node budget keeps the prominent bands (fan-prominence-v1) and,
+    // for people, the most-connected, exactly as degree did before.
+    const candidateRank = id => byId.get(id)?.type === 'band' ? bandProminence(id) : degree(id);
+    candidates.sort((a, b) => candidateRank(b.id) - candidateRank(a.id) || String(a.id).localeCompare(String(b.id)));
 
     const admitted = [];
     candidates.forEach(({ id, from }) => {
