@@ -7816,7 +7816,7 @@ function downloadPngBlob(blob) {
           // suffix when several bands share one name (see
           // normalizeNeonToRows), so titles stay clean while ids stay unique.
           const bandDisplayName = (row.bandName || '').trim() || source;
-          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, formedInCity: normalizeLocationField(row.bandFormedInCity), formedInState: normalizeState(row.bandFormedInState, normalizeCountry(row.bandFormedInCountry)), formedInCountry: normalizeCountry(row.bandFormedInCountry), alsoCities: Array.isArray(row.bandAlsoCities) ? row.bandAlsoCities : [], genre, yearsActive: bandYearsActive, bio: bandBio, bioSource: row.bandBioSource || '', bioSourceUrl: row.bandBioSourceUrl || '', bioLicense: row.bandBioLicense || '', bioAttributedAt: row.bandBioAttributedAt || '', createdAt: bandCreatedAt, uuid: (row.bandUuid || '').trim() });
+          nodeMap.set(source, { id: source, name: bandDisplayName, type: 'band', city, state, country, formedInCity: normalizeLocationField(row.bandFormedInCity), formedInState: normalizeState(row.bandFormedInState, normalizeCountry(row.bandFormedInCountry)), formedInCountry: normalizeCountry(row.bandFormedInCountry), alsoCities: Array.isArray(row.bandAlsoCities) ? row.bandAlsoCities : [], genre, yearsActive: bandYearsActive, bio: bandBio, bioSource: row.bandBioSource || '', bioSourceUrl: row.bandBioSourceUrl || '', bioLicense: row.bandBioLicense || '', bioAttributedAt: row.bandBioAttributedAt || '', createdAt: bandCreatedAt, uuid: (row.bandUuid || '').trim(), linkCount: Number(row.bandLinkCount) || 0 });
         } else {
           const existingBand = nodeMap.get(source);
           if (genre && !existingBand.genre) existingBand.genre = genre;
@@ -7831,6 +7831,7 @@ function downloadPngBlob(blob) {
             existingBand.bioAttributedAt = row.bandBioAttributedAt || '';
           }
           if (bandCreatedAt && !existingBand.createdAt) existingBand.createdAt = bandCreatedAt;
+          if ((Number(row.bandLinkCount) || 0) > (existingBand.linkCount || 0)) existingBand.linkCount = Number(row.bandLinkCount) || 0;
           if (row.bandFormedInCity && !existingBand.formedInCity) {
             existingBand.formedInCity = normalizeLocationField(row.bandFormedInCity);
             existingBand.formedInState = normalizeState(row.bandFormedInState, normalizeCountry(row.bandFormedInCountry));
@@ -8021,6 +8022,16 @@ function downloadPngBlob(blob) {
             { nodeId: bandNodeId, band: bandsById.get(membership.band_id) || {} });
         }
       }
+      // Official-link count per band NODE id (summed over same-name rows
+      // sharing the node) for capped-fan prominence (fan-prominence-v1),
+      // mirroring netlify/functions/_graph_view.mjs.
+      const linkCountByNodeId = new Map();
+      for (const band of bandsById.values()) {
+        const nodeId = nodeIdByBandId.get(band.id);
+        if (!nodeId) continue;
+        linkCountByNodeId.set(nodeId,
+          (linkCountByNodeId.get(nodeId) || 0) + (linkCountByBandId.get(band.id) || 0));
+      }
       const personIdByMemberId = assignPersonNodeIds(data.members || [], {
         membershipCounts: new Map(
           [...memberBandIds.entries()].map(([id, set]) => [id, set.size])),
@@ -8042,6 +8053,7 @@ function downloadPngBlob(blob) {
           source: nodeIdByBandId.get(membership.band_id) || band.name || '',
           bandName: band.name || '',
           bandUuid: band.id || '',
+          bandLinkCount: linkCountByNodeId.get(nodeIdByBandId.get(membership.band_id) || band.name || '') || 0,
           target: member.name || '',
           // The minted person node id + the member's own identity fields,
           // so buildMasterGraph never re-derives identity from the name.
