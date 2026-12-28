@@ -320,3 +320,12 @@ test('refresh in-flight state survives repopulate; partial retries', () => {
   // Pending panel labels previous scores honestly.
   assert.match(graphHtml, /scores below are the previous verdict/);
 });
+
+test('King Diamond Dec 27: roster filled 6->21 after verdict forces refresh', () => {
+  const v = { overall_score: 87, verified_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+    sources: { musicbrainz: {}, wikipedia: {} },
+    breakdown: { roster: { ours: 6, score: 33 } }, roster_count: 21 };
+  assert.equal(verificationNeedsRefresh(v), true);
+  assert.equal(verificationNeedsRefresh({ ...v, roster_count: 6 }), false);
+  assert.match(graphHtml, /verification\.roster_count !== breakdown\.roster\.ours/);
+});
