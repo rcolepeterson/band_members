@@ -163,3 +163,37 @@ export function exactPlaceMatchForNode(node, query) {
   matches.sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9));
   return { role: matches[0].role, label: matches[0].label };
 }
+
+/**
+ * member-card-v1: interleave exact-place matches by relationship role.
+ * Sorting home before formed buried Alice Cooper under every Phoenix
+ * home-city band before the suggestion cap (live Dec 27, 2026), while
+ * Detroit surfaced her -- formation and home are first-class equals
+ * (Aaron symmetry rule), so neither role may starve the other.
+ * Round-robin across role buckets (home, formed, origin, based, also),
+ * preserving each bucket's incoming (name) order. Pure; shared by the
+ * governor endpoint and the local-corpus suggestion path.
+ */
+export function interleavePlaceMatches(rows = []) {
+  const buckets = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const role = row?.placeMatch?.role || 'also';
+    if (!buckets.has(role)) buckets.set(role, []);
+    buckets.get(role).push(row);
+  }
+  const order = ['home', 'formed', 'origin', 'based', 'also'];
+  const roles = [...order.filter((r) => buckets.has(r)),
+    ...[...buckets.keys()].filter((r) => !order.includes(r))];
+  const out = [];
+  let round = 0;
+  while (out.length < (rows?.length || 0)) {
+    let progressed = false;
+    for (const role of roles) {
+      const bucket = buckets.get(role);
+      if (round < bucket.length) { out.push(bucket[round]); progressed = true; }
+    }
+    if (!progressed) break;
+    round += 1;
+  }
+  return out;
+}
