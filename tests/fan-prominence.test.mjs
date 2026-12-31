@@ -145,7 +145,7 @@ test('fan prominence: server attaches linkCount and selects famous bands', () =>
 test('fan prominence: cache namespace retires pre-fix views', () => {
   assert.match(
     cacheKeyFor('v1', { anchor: 'Sweet Savage' }),
-    /^graph-view-people1-comet1-untangle1-fast1-fanrank1-v[0-9a-z]+-[0-9a-z]+$/,
+    /^graph-view-people1-comet1-untangle1-fast1-fanrank2-v[0-9a-z]+-[0-9a-z]+$/,
   );
 });
 
@@ -153,4 +153,58 @@ test('fan prominence: client master carries linkCount like the server', () => {
   const page = readFileSync(join(__dirname, '../graph/index.html'), 'utf8');
   assert.match(page, /bandLinkCount: linkCountByNodeId\.get\(/);
   assert.match(page, /linkCount: Number\(row\.bandLinkCount\) \|\| 0/);
+});
+
+// Fan rank v2 (Aaron 2026-12-31): Clapton's founding Cream (weight 1,
+// prominence 27) ranked 19th under weight-3 guest chairs on huge-roster
+// nodes. Formal chairs earn a gated bonus: +25 weight 1, +15 weight 2,
+// prominence >= 10 only, never short-term.
+const CLAPTON_BANDS = [
+  // [band, weight, roster, official links] -- live 2026-12-31 shapes
+  ['Santana', 3, 77, 6],
+  ['Guitar Heroes', 3, 65, 2],
+  ['Paul McCartney', 3, 22, 8],
+  ['Roger Waters', 3, 19, 7],
+  ['The Who', 3, 17, 7],
+  ['The Rolling Stones', 3, 12, 8],
+  ['The Beatles', 3, 10, 8],
+  ['Eric Clapton', 1, 7, 8],
+  ['Phil Collins', 3, 7, 8],
+  ['John Mayall & the Bluesbreakers', 2, 22, 2],
+  ['Cream', 1, 3, 8],
+  ['Derek and the Dominos', 1, 6, 3],
+  ['Blind Faith', 1, 4, 3],
+  ['The Yardbirds', 2, 14, 1],
+  ['The Roosters', 1, 5, 0],
+];
+
+function claptonFixture() {
+  const nodes = [{ id: 'Eric Clapton (musician)', type: 'person' }];
+  const links = [];
+  for (const [band, weight, roster, linkCount] of CLAPTON_BANDS) {
+    nodes.push({ id: band, type: 'band', linkCount });
+    links.push({ source: band, target: 'Eric Clapton (musician)', relation: 'member_of', weight });
+    for (let i = 1; i < roster; i += 1) {
+      const filler = `${band} member ${i}`;
+      nodes.push({ id: filler, type: 'person' });
+      links.push({ source: band, target: filler, relation: 'member_of', weight: 2 });
+    }
+  }
+  return { nodes, links };
+}
+
+test('fan rank v2: Cream and Dominos make Clapton hub, thin founding band stays cut', () => {
+  const view = getNeighborhood({
+    ...claptonFixture(),
+    anchorId: 'Eric Clapton (musician)',
+    maxHops: 1, maxNodes: 100, maxSatellites: 7, hubSatellites: 10, hubGroup: 0,
+  });
+  const hop1 = view.nodes.filter(n => n.hop === 1).map(n => n.id);
+  assert.equal(hop1.length, 10);
+  assert.ok(hop1.includes('Cream'), `Cream missing from ${hop1}`);
+  assert.ok(hop1.includes('Derek and the Dominos'), `Dominos missing from ${hop1}`);
+  assert.ok(hop1.includes('John Mayall & the Bluesbreakers'));
+  // Gate: prominence 5 founding band earns no bonus and stays cut,
+  // the Vivian Clock/Trinity protection.
+  assert.ok(!hop1.includes('The Roosters'));
 });
