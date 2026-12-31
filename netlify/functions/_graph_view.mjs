@@ -196,13 +196,16 @@ export function hashString(value) {
 // (roster + 3/official link) instead of founder-first, so WHICH bands a
 // person's constellation shows changes with no data edit (Vivian Campbell
 // gains Dio + Def Leppard). 'fanrank1' retires fast1 views once.
+// NAMESPACE (fan-rank-v2): formal chairs earn a gated bonus over
+// prominence (Clapton gains Cream in his hub), so WHICH bands show
+// changes again with no data edit. 'fanrank2' retires fanrank1 views.
 export function cacheKeyFor(version, params) {
   const p = normalizeViewParams(params);
   const versionHash = hashString(version);
   const paramsHash = hashString(JSON.stringify([
     p.anchor, p.kind, p.hops, p.maxNodes, p.satelliteCap, p.hubSatelliteCap, p.hubGroup, p.minSeparation,
   ]));
-  return `graph-view-people1-comet1-untangle1-fast1-fanrank1-v${versionHash}-${paramsHash}`;
+  return `graph-view-people1-comet1-untangle1-fast1-fanrank2-v${versionHash}-${paramsHash}`;
 }
 
 // --- Identity helpers (mirrors graph/index.html) ---------------------------
