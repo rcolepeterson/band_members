@@ -230,6 +230,25 @@ export function getConnectedComponents(nodes = [], links = [], adjacency = null)
  * Full-before-short-term and founder status break prominence ties only.
  * Member fans are unchanged.
  *
+ * FAN RANK v2 (fan-rank-v2, Aaron 2026-12-31 Clapton field report):
+ * prominence alone then buried founding/formal chairs under guest chairs
+ * on huge-roster nodes -- Cream (weight 1, prominence 27) ranked 19th in
+ * Eric Clapton's own fan, below weight-3 guest spots in Santana (95),
+ * Guitar Heroes (71) and McCartney (46), whose roster degree is inflated
+ * by the guest census itself. A formal chair therefore earns a bonus on
+ * top of prominence: +25 founding (weight 1), +15 member (weight 2),
+ * never for short-term chairs (weight >= 3 or a moon relation). The
+ * bonus is gated on prominence >= 10 so it lifts established formal
+ * bands without manufacturing prominence for thin nodes -- Vivian's
+ * Clock/Trinity (prominence 6/8) stay cut exactly as v1 left them, and
+ * Devin's Casualties/Punky Bruester (9/9) cannot displace Wildhearts.
+ * Simulated on live data 2026-12-31: Clapton hub gains Cream (#4),
+ * Bluesbreakers and Derek and the Dominos; Haynes gains Gov't Mule;
+ * Devin keeps SYL/Vai/Gojira/Lamb/Wildhearts; Sklar/Kunkel unchanged
+ * (uniform weight-2 chairs). Strict weight-tier ordering was rejected:
+ * it buries famous guest chairs (Clapton's Beatles) under obscure
+ * founding bands, the Vivian failure in reverse.
+ *
  * HUB CAP: the anchor's own neighbors use `hubSatellites` (default: the
  * same as maxSatellites when not passed) and are pageable by `hubGroup`
  * (0-based; clamped to the last group, never empty). Deeper nodes always
@@ -291,6 +310,21 @@ export function getNeighborhood({
   // attached by both master builders; absent it, degree alone ranks).
   const bandProminence = id => degree(id) + 3 * (Number(byId.get(id)?.linkCount) || 0);
 
+  // Fan rank v2: prominence plus the formal-chair bonus (see header).
+  // The bonus reads the membership edge between this parent and band, so
+  // the same band can rank as a founding chair in one person's fan and a
+  // guest chair in another's.
+  const bandFanScore = (parent, id) => {
+    const prominence = bandProminence(id);
+    if (prominence < 10) return prominence;
+    const link = linkBetween(parent, id);
+    if (!link || isShortTermMembership(link)) return prominence;
+    const weight = Number(link.weight);
+    if (weight === 1) return prominence + 25;
+    if (weight === 2) return prominence + 15;
+    return prominence;
+  };
+
   // First-group ordering for one parent's neighbors (see header comment).
   const compareNeighbors = parent => (a, b) => {
     const linkA = linkBetween(parent, a);
@@ -299,10 +333,10 @@ export function getNeighborhood({
     const shortB = linkB && isShortTermMembership(linkB) ? 1 : 0;
     const founderA = linkA && Number(linkA.weight) === 1 ? 0 : 1;
     const founderB = linkB && Number(linkB.weight) === 1 ? 0 : 1;
-    // A person's band fan ranks by band prominence (fan-prominence-v1);
-    // a band's member fan keeps founders-first below.
+    // A person's band fan ranks by fan score (fan-rank-v2: prominence
+    // plus formal-chair bonus); a band's member fan keeps founders-first.
     if (byId.get(a)?.type === 'band' && byId.get(b)?.type === 'band') {
-      return bandProminence(b) - bandProminence(a)
+      return bandFanScore(parent, b) - bandFanScore(parent, a)
         || shortA - shortB
         || founderA - founderB
         || degree(b) - degree(a)
@@ -361,10 +395,11 @@ export function getNeighborhood({
       });
     });
     // Candidates are already per-node capped and sorted; sort globally so a
-    // tight node budget keeps the prominent bands (fan-prominence-v1) and,
-    // for people, the most-connected, exactly as degree did before.
-    const candidateRank = id => byId.get(id)?.type === 'band' ? bandProminence(id) : degree(id);
-    candidates.sort((a, b) => candidateRank(b.id) - candidateRank(a.id) || String(a.id).localeCompare(String(b.id)));
+    // tight node budget keeps the prominent bands (fan-rank-v2 score, read
+    // through the admitting parent's membership edge) and, for people, the
+    // most-connected, exactly as degree did before.
+    const candidateRank = ({ id, from }) => byId.get(id)?.type === 'band' ? bandFanScore(from, id) : degree(id);
+    candidates.sort((a, b) => candidateRank(b) - candidateRank(a) || String(a.id).localeCompare(String(b.id)));
 
     const admitted = [];
     candidates.forEach(({ id, from }) => {
