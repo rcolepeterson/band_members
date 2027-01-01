@@ -99,6 +99,23 @@ const CSS = `
     .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
     .dial-dot{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;border:0;box-shadow:0 0 0 2px var(--bg);transform:translate(-50%,-50%)}
     .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
+    /* YOUR Δ (Aaron, 2026-12-31): blue dot drags, tick marks our
+       editorial call, white dot is the community average — hidden
+       until you vote, like a Facebook poll. */
+    .dial-track{touch-action:none}
+    .dial-dot.c{width:18px;height:18px;cursor:grab;touch-action:none;z-index:2}
+    .dial-dot.c:active{cursor:grabbing}
+    .dial-dot.c:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+    .dial-dot.w{background:#fff;box-shadow:0 0 0 2px #17130a;z-index:1}
+    .dial-dot.w[hidden]{display:none}
+    .dial-tick{position:absolute;top:50%;width:2px;height:16px;background:var(--ink-dim);transform:translate(-50%,-50%);border-radius:1px}
+    .vote-box{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+    .vote-readout{font-size:13px;color:var(--ink-dim);line-height:1.55;margin:0 0 10px}
+    .vote-readout strong{color:var(--ink)}
+    .vote-btn{width:100%;min-height:46px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
+    .vote-btn:disabled{opacity:.6;cursor:default}
+    .vote-status{font-size:12px;color:var(--ink-faint);min-height:1.2em;margin:8px 0 0}
+    .community-readout{font-weight:700;color:var(--ink)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
     .beat-rail{display:flex;flex-direction:column;align-items:center}
@@ -194,12 +211,18 @@ ${GA}
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="dark" />
   <meta name="description" content="${esc(description)}" />
-  <link rel="icon" href="/favicon-32.png" />
   <meta property="og:title" content="${esc(title)}" />
   <meta property="og:description" content="${esc(description)}" />
   <meta property="og:image" content="https://sixdegreesofrock.com/og-image.png" />
   <meta property="og:url" content="${esc(url)}" />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.ico?v=4" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+  <link rel="icon" type="image/png" href="/favicon-32.png?v=4" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon-96.png?v=4" sizes="96x96" />
+  <link rel="icon" type="image/png" href="/favicon-16.png?v=4" sizes="16x16" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" sizes="180x180" />
+  <link rel="manifest" href="/site.webmanifest?v=4" />
   <title>${esc(title)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -208,13 +231,125 @@ ${GA}
 </head>`;
 }
 
-function dialHtml(d) {
+function dialHtml(d, i) {
   const lo = Math.min(d.original, d.changed);
   const span = Math.abs(d.original - d.changed);
-  return `<div>
-      <div class="dial-head"><span>${esc(d.label)}</span><span>Δ ${span}</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:${lo}%;width:${span}%"></div><div class="dial-dot o" style="left:${d.original}%"></div><div class="dial-dot c" style="left:${d.changed}%"></div></div>
+  // Gold = original, locked. Blue = changed side, draggable (Your Δ);
+  // the tick keeps our editorial call visible after a drag. White =
+  // community average, hidden until the visitor votes.
+  return `<div class="dial" data-dial="${i}" data-original="${d.original}" data-editorial="${d.changed}">
+      <div class="dial-head"><span>${esc(d.label)}</span><span class="dial-span-label">Δ ${span}</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:${lo}%;width:${span}%"></div><div class="dial-tick" style="left:${d.changed}%" title="Our call"></div><div class="dial-dot o" style="left:${d.original}%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:${d.changed}%" role="slider" tabindex="0" aria-label="${esc(d.label)} — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${d.changed}"></div></div>
     </div>`;
+}
+
+// Inline Your Δ vote script for detail pages. Results are fetched
+// ONLY after voting (or on a return visit with a stored vote), so
+// the community numbers are never in the page before a vote.
+function voteScript(h) {
+  return `<script>
+(function(){
+  var slug=${JSON.stringify(h.slug)};
+  var editorialDelta=${deltaOf(h)};
+  var dials=[].slice.call(document.querySelectorAll('.dial'));
+  var values=dials.map(function(d){return Number(d.getAttribute('data-editorial'));});
+  var originals=dials.map(function(d){return Number(d.getAttribute('data-original'));});
+  var yourDeltaEl=document.getElementById('your-delta');
+  var hiddenNote=document.getElementById('vote-hidden-note');
+  var btn=document.getElementById('cast-delta');
+  var status=document.getElementById('vote-status');
+  var communityEl=document.getElementById('community-readout');
+  function yourDelta(){return Math.round(values.reduce(function(s,v,i){return s+Math.abs(originals[i]-v);},0)/values.length);}
+  function render(i){
+    var d=dials[i],track=d.querySelector('.dial-track'),span=d.querySelector('.dial-span'),
+        blue=d.querySelector('.dial-dot.c'),label=d.querySelector('.dial-span-label');
+    blue.style.left=values[i]+'%';
+    blue.setAttribute('aria-valuenow',values[i]);
+    var lo=Math.min(originals[i],values[i]),w=Math.abs(originals[i]-values[i]);
+    span.style.left=lo+'%';span.style.width=w+'%';
+    label.textContent='Δ '+w;
+    yourDeltaEl.textContent='Δ'+yourDelta();
+  }
+  function renderAll(){values.forEach(function(_,i){render(i);});}
+  function setFromEvent(i,e){
+    var rect=dials[i].querySelector('.dial-track').getBoundingClientRect();
+    var pct=(e.clientX-rect.left)/rect.width*100;
+    values[i]=Math.max(0,Math.min(100,Math.round(pct)));
+    render(i);
+  }
+  dials.forEach(function(d,i){
+    var track=d.querySelector('.dial-track'),blue=d.querySelector('.dial-dot.c'),dragging=false;
+    track.addEventListener('pointerdown',function(e){
+      dragging=true;track.setPointerCapture(e.pointerId);setFromEvent(i,e);e.preventDefault();
+    });
+    track.addEventListener('pointermove',function(e){if(dragging)setFromEvent(i,e);});
+    track.addEventListener('pointerup',function(){dragging=false;});
+    track.addEventListener('pointercancel',function(){dragging=false;});
+    blue.addEventListener('keydown',function(e){
+      var step=e.shiftKey?10:1;
+      if(e.key==='ArrowLeft'||e.key==='ArrowDown'){values[i]=Math.max(0,values[i]-step);}
+      else if(e.key==='ArrowRight'||e.key==='ArrowUp'){values[i]=Math.min(100,values[i]+step);}
+      else return;
+      e.preventDefault();render(i);
+    });
+  });
+  function token(){
+    var t=null;
+    try{t=localStorage.getItem('hinge-voter-token');}catch(e){}
+    if(!t){
+      var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
+      t=[].map.call(bytes,function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+      try{localStorage.setItem('hinge-voter-token',t);}catch(e){}
+    }
+    return t;
+  }
+  function reveal(stats){
+    if(!stats||!stats.votes)return;
+    dials.forEach(function(d,i){
+      var white=d.querySelector('.dial-dot.w');
+      white.style.left=stats.averages[i]+'%';
+      white.hidden=false;
+    });
+    communityEl.textContent='Editorial Δ'+editorialDelta+' · Community Δ'+stats.communityDelta+' ('+stats.votes+(stats.votes===1?' vote':' votes')+')';
+    communityEl.hidden=false;
+    hiddenNote.hidden=true;
+    btn.textContent='Update my Δ';
+  }
+  function fetchStats(){
+    return fetch('/api/hinge-vote?slug='+encodeURIComponent(slug))
+      .then(function(r){return r.json();})
+      .then(function(data){if(data&&data.ok)reveal(data);})
+      .catch(function(){});
+  }
+  btn.addEventListener('click',function(){
+    btn.disabled=true;status.textContent='Casting…';
+    fetch('/api/hinge-vote',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({slug:slug,token:token(),dials:values})})
+      .then(function(r){return r.json();})
+      .then(function(data){
+        btn.disabled=false;
+        if(data&&data.ok){
+          try{localStorage.setItem('hinge-vote:'+slug,JSON.stringify(values));}catch(e){}
+          reveal(data);
+          status.textContent='Your Δ'+data.yourDelta+' is in. Drag and re-cast any time to change it.';
+        }else{
+          status.textContent='That did not go through — try again in a moment.';
+        }
+      })
+      .catch(function(){btn.disabled=false;status.textContent='That did not go through — try again in a moment.';});
+  });
+  // Return visit: restore your dots, then (and only then) load results.
+  var stored=null;
+  try{stored=JSON.parse(localStorage.getItem('hinge-vote:'+slug)||'null');}catch(e){}
+  if(Array.isArray(stored)&&stored.length===values.length){
+    values=stored.map(function(v){return Math.max(0,Math.min(100,Math.round(v)));});
+    renderAll();
+    fetchStats();
+  }else{
+    renderAll();
+  }
+})();
+</script>`;
 }
 
 function eraHtml(e, cls, legend) {
@@ -264,9 +399,14 @@ function hingePage(h, published) {
   <div class="fault">
     ${faultSvg(faultRows)}
     <div class="fault-row"><div class="fault-card left"><div class="when">Original · ${esc(h.original.date)}</div><h2>${esc(h.original.label)}</h2><p class="tags">${h.original.tags.map(esc).join(' · ')}</p><p>${esc(h.original.blurb)}</p></div><div class="fault-node delta">Δ${deltaOf(h)}</div><div class="fault-card right"><div class="when">Changed · ${esc(h.changed.date)}</div><h2>${esc(h.changed.label)}</h2><p class="tags">${h.changed.tags.map(esc).join(' · ')}</p><p>${esc(h.changed.blurb)}</p></div></div>
-    <div class="fault-note">Δ ${deltaOf(h)} — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below.</div>
+    <div class="fault-note">Δ ${deltaOf(h)} — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below. <span class="community-readout" id="community-readout" hidden></span></div>
     ${beatRows.join('\n')}
-    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials">${h.dials.map(dialHtml).join('\n')}</div></div><div class="fault-node o"></div><div class="payoff">
+    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials">${h.dials.map(dialHtml).join('\n')}</div>
+      <div class="vote-box">
+        <p class="vote-readout">Drag the blue dots to where <strong>you</strong> think the sound landed. Your Δ: <strong id="your-delta">Δ${deltaOf(h)}</strong>. <span id="vote-hidden-note">The community Δ is hidden until you vote.</span></p>
+        <button class="vote-btn" id="cast-delta" type="button">Cast my Δ</button>
+        <p class="vote-status" id="vote-status" role="status"></p>
+      </div></div><div class="fault-node o"></div><div class="payoff">
         <h3>Why this isn’t just a connection</h3>
         <p><strong>What the graph alone says:</strong> ${esc(h.payoff.graphSays)}</p>
         <p><strong>What the story adds:</strong> ${esc(h.payoff.storyAdds)}</p>
@@ -286,6 +426,8 @@ function hingePage(h, published) {
   <p class="sources">Sources: ${h.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(' · ')}. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
   <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
 </div>
+${voteScript(h)}
+<script type="module" src="/scripts/floater-nav.mjs"></script>
 </body>
 </html>
 `;
@@ -372,6 +514,7 @@ function indexPage(published) {
   });
 })();
 </script>
+<script type="module" src="/scripts/floater-nav.mjs"></script>
 </body>
 </html>
 `;
