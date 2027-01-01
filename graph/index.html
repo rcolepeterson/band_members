@@ -841,12 +841,11 @@ body {
      Aaron, 2026-12-03: the UFO is all white/silver, not band blue. */
   color: #e8eef6;
 }
-@media (max-width: 720px) {
-  /* bottom-nav-mobile-v1: the saucer moved to the bottom nav action
-     row (with its count badge); the search pill gives the room back
-     to the field. The pill element stays -- the nav presses it. */
-  #sigma-stage .sigma-prompt button.wander-pill { display: none; }
-}
+/* Aaron, 2027-01-01: the saucer lives in the main nav (with its count
+   badge) -- no duplicate inside the search bar at any width. The pill
+   element stays hidden in the form; the nav presses it, and the badge
+   sync reads its count. Snowflake + magnifier own the bar. */
+#sigma-stage .sigma-prompt button.wander-pill { display: none; }
 .wander-pill-count {
   font-variant-numeric: tabular-nums;
   font-size: 13px;
