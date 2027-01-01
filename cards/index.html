@@ -732,7 +732,7 @@
     .face-mini .card-top { height: 15px; }
     .face-mini .card-no { font-size: .56rem; }
     .face-mini .constellation { margin: 3px 0 2px; }
-    .face-mini .band-name { height: auto; max-height: calc(1.08em * 2); margin: 1px 0 2px; font-size: .8rem; line-height: 1.08; }
+    .face-mini .band-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; height: auto; max-height: calc(1.08em * 3); margin: 1px 0 2px; font-size: .8rem; line-height: 1.08; overflow: hidden; overflow-wrap: anywhere; }
     .face-mini .mini-count { margin-top: auto; color: #a7b6c1; font-size: .62rem; letter-spacing: .02em; white-space: nowrap; }
     .face-mini .mini-via { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--card-amber); font-size: .62rem; font-weight: 700; line-height: 1.25; }
     .face-mini .mini-mark { display: grid; place-items: center; width: 100%; aspect-ratio: 220 / 77; margin: 4px 0 3px; color: var(--card-amber); font-family: var(--font-display); font-size: 2rem; line-height: .8; }
@@ -837,17 +837,25 @@
       .last-play { grid-area: last; width: 100%; max-width: none; text-align: center; font-size: .76rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .stage .pile-zone:last-child { grid-area: played; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding-top: 0; }
       #reveal-slot { max-width: none; width: 100%; }
-      .stage .band-card, .stage .reveal-card { aspect-ratio: 63 / 88; width: 100%; max-width: 148px; margin-inline: auto; padding: 7px 8px; border-radius: 11px; corner-shape: squircle; cursor: pointer; }
+      /* Stage cards ~20% smaller (148px -> 118px, Aaron Dec 31): the height
+         they give back goes to the hand tray below, whose minis run taller
+         than true card proportion so band names show whole. */
+      .stage .band-card, .stage .reveal-card { aspect-ratio: 63 / 88; width: 100%; max-width: 118px; margin-inline: auto; padding: 7px 8px; border-radius: 11px; corner-shape: squircle; cursor: pointer; }
       .stage .reveal-card { box-shadow: -3px 3px 0 #121f2c, -6px 6px 0 #1a2b3b, 0 10px 22px rgba(0,0,0,.35); }
       .stage .reveal-card.can-draw { box-shadow: -3px 3px 0 #121f2c, -6px 6px 0 #1a2b3b, 0 0 0 2px rgba(255,180,84,.25), 0 10px 22px rgba(0,0,0,.35); }
-      .stage .reveal-empty { aspect-ratio: 63 / 88; width: 100%; max-width: 148px; margin-inline: auto; }
+      .stage .reveal-empty { aspect-ratio: 63 / 88; width: 100%; max-width: 118px; margin-inline: auto; }
       .stage .card-top { height: 16px; }
-      .stage .constellation { width: 55%; margin: 2px auto 1px; }
-      .stage .band-name { font-size: .95rem; }
-      .stage .band-meta { font-size: .64rem; }
+      .stage .constellation { width: 48%; margin: 2px auto 1px; }
+      /* Smaller stage type + a clean three-line clamp: at 118px wide a long
+         name (Fear and the Nervous System) wraps to three lines and must
+         never slice mid-letter the way the fixed two-line height did. */
+      .stage .band-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; height: auto; max-height: calc(1.08em * 3); font-size: .84rem; line-height: 1.08; overflow: hidden; overflow-wrap: anywhere; }
+      /* Genre · city wraps to two lines into the stage card's empty lower
+         half instead of ellipsizing at the narrower width. */
+      .stage .band-meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; height: auto; white-space: normal; font-size: .58rem; line-height: 1.3; }
       .stage-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
       .stage-members { color: #a7b6c1; font-size: .62rem; letter-spacing: .05em; text-transform: uppercase; }
-      .more-chip { padding: 1px 7px; border: 1px dashed rgba(143,232,246,.4); border-radius: 999px; color: #8fa4b5; font-size: .6rem; white-space: nowrap; }
+      .more-chip { padding: 1px 5px; border: 1px dashed rgba(143,232,246,.4); border-radius: 999px; color: #8fa4b5; font-size: .54rem; letter-spacing: -.01em; white-space: nowrap; }
       .stage-compact .mini-mark { display: grid; place-items: center; width: 100%; margin: 4px 0 2px; color: var(--card-amber); font-family: var(--font-display); font-size: 1.55rem; line-height: .85; }
       .played-stack { width: auto; height: 26px; padding: 0 14px; font-size: .95rem; box-shadow: -3px 3px 0 #101a26, -6px 6px 0 #16222f; }
       .instruction { order: 0; flex: none; position: relative; z-index: 2; min-height: 18px; margin: 5px auto 0; font-size: .8rem; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -863,7 +871,11 @@
       /* Card size is capped at the 7-card layout width, so a small hand
          (3 cards) stays the same height as a full 7-card hand instead of
           enlarging into the status line and controls (Aaron, Dec 22). */
-      .hand-card { flex: 1 1 0; min-width: 0; max-width: calc((100% - 36px) / 7); aspect-ratio: 63 / 88; height: auto; padding: 5px 4px; border-radius: 9px; corner-shape: squircle; }
+      /* Minis run taller than the true 63/88 card proportion on phone
+         (63/116): width is fixed by seven-across, so the extra length —
+         paid for by the smaller stage cards above — is what lets the
+         whole band name, member count and via line fit unsliced. */
+      .hand-card { flex: 1 1 0; min-width: 0; max-width: calc((100% - 36px) / 7); aspect-ratio: 63 / 116; height: auto; padding: 5px 3px; border-radius: 9px; corner-shape: squircle; }
       /* Overlap beats wrap: the hand always stays ONE row, so a grown hand
          fans solitaire-style — each mini slides under its neighbour while
          the number, sky and name stay readable, and playable minis lift
@@ -877,18 +889,24 @@
       .hand-card.playable::before { top: -8px; right: 6px; padding: 2px 6px; font-size: .56rem; }
       .hand-card > .face-full { display: none; }
       .face-mini { display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
-      .face-mini .card-top { height: 10px; }
+      .face-mini .card-top { height: 9px; flex: none; }
       .face-mini .card-no { font-size: .42rem; }
-      .face-mini .constellation { width: 68%; margin: 1px auto 0; }
-      .face-mini .band-name { height: auto; max-height: calc(1.05em * 2); margin: 1px 0; font-size: .53rem; line-height: 1.05; }
-      .face-mini .mini-count { margin-top: auto; color: #a7b6c1; font-size: .48rem; line-height: 1.15; letter-spacing: .02em; white-space: nowrap; }
-      .face-mini .mini-via { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; color: var(--card-amber); font-size: .48rem; font-weight: 700; line-height: 1.2; }
+      .face-mini .constellation { width: 54%; margin: 1px auto 0; flex: none; }
+      /* Up to four clean lines: at seven-across width the longest names
+         (Fear and the Nervous System, Jihad Jerry & The Evildoers) need
+         four, and anywhere-wrapping keeps a long single word
+         (Tendencies, Evildoers) inside the card instead of clipped. */
+      .face-mini .band-name { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; flex: none; height: auto; max-height: calc(1.04em * 4); margin: 1px 0; font-size: .5rem; letter-spacing: -.015em; line-height: 1.04; overflow: hidden; overflow-wrap: anywhere; }
+      .face-mini .mini-count { flex: none; margin-top: auto; color: #a7b6c1; font-size: .41rem; line-height: 1.15; letter-spacing: -.02em; white-space: nowrap; }
+      /* Two lines so "via Josh Freese" shows whole instead of "via Jos…";
+         the taller mini has the length for it. */
+      .face-mini .mini-via { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; flex: none; overflow: hidden; overflow-wrap: anywhere; color: var(--card-amber); font-size: .46rem; font-weight: 700; line-height: 1.15; }
       .face-mini .mini-mark { display: grid; place-items: center; width: 100%; aspect-ratio: 220 / 77; margin: 4px 0 3px; color: var(--card-amber); font-family: var(--font-display); font-size: 1.5rem; line-height: .8; }
       .hand.cols-5 .face-mini .band-name { font-size: .52rem; }
       .hand.cols-6 .face-mini .card-top { height: 9px; }
       .hand.cols-6 .face-mini .card-no { font-size: .4rem; }
       .hand.cols-6 .face-mini .band-name { font-size: .5rem; }
-      .hand.cols-6 .face-mini .mini-count { font-size: .45rem; }
+      .hand.cols-6 .face-mini .mini-count { font-size: .42rem; }
       .hand.cols-6 .face-mini .mini-via { font-size: .45rem; }
       .stats-strip { flex: none; padding: 5px 12px; font-size: .72rem; gap: 5px 14px; }
       .stats-strip .stats-note { display: none; }
@@ -930,7 +948,7 @@
        give back room so the hand row keeps its full 7-card height clear
        of the status line above and the controls below. */
     @media (any-pointer: coarse) and (max-width: 950px) and (max-height: 720px) and (orientation: portrait) {
-      .stage .band-card, .stage .reveal-card, .stage .reveal-empty { max-width: 104px; }
+      .stage .band-card, .stage .reveal-card, .stage .reveal-empty { max-width: 90px; }
       .stats-strip { display: none; }
       .hand { padding-top: 10px; }
     }
@@ -947,8 +965,8 @@
       .stage { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'reveal top played'; align-items: center; gap: 14px; }
       .stage .pile-zone { gap: 4px; padding-top: 0; }
       .pile-label { display: none; }
-      #reveal-slot { width: min(190px, 26dvh); }
-      #top-slot { flex: none; width: min(190px, 26dvh); }
+      #reveal-slot { width: min(168px, 24dvh); }
+      #top-slot { flex: none; width: min(168px, 24dvh); }
       .stage .band-card, .stage .reveal-card { max-width: none; padding: 8px; }
       .stage .card-top { height: 14px; }
       .stage .card-no { font-size: .5rem; }
@@ -1019,7 +1037,7 @@
        cards by height and keep the hand label on one row; tall phones
        (420x720 and up) keep their look. */
     @media (any-pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
-      .stage .band-card, .stage .reveal-card, .stage .reveal-empty { max-width: min(148px, 19svh); }
+      .stage .band-card, .stage .reveal-card, .stage .reveal-empty { max-width: min(118px, 15.5svh); }
       .hand-label { flex-wrap: nowrap; gap: 6px; }
       .hand-actions { flex-wrap: nowrap; gap: 6px; }
       .hand-actions .rules-btn, .hand-actions .options-btn { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
@@ -1424,7 +1442,7 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
           return '<div class="face-mini" aria-hidden="true"><div class="card-top"><span class="card-no">6* FREEZE</span></div>' +
             freezeConstellationSVG() +
             '<div class="band-name ice">FREEZE</div>' +
-            '<div class="mini-count">Josh Freese · Special</div>' +
+            '<div class="mini-count">Josh Freese</div>' +
             '<div class="mini-via ice">Blocks the next player’s Josh Freese connections</div></div>';
         }
         if (card.joker) {
@@ -1438,7 +1456,7 @@ var BANDS = [{"n":"Foo Fighters","g":"Alternative Rock","l":"Seattle, WA","y":"1
         var html = '<div class="face-mini" aria-hidden="true"><div class="card-top"><span class="card-no">6* ' + pad3(card.band + 1) + '</span></div>';
         html += constellationSVG(card.band, false);
         html += '<div class="band-name">' + esc(b.n) + '</div>';
-        html += '<div class="mini-count">Members · ' + b.m.length + '</div>';
+        html += '<div class="mini-count">Members ' + b.m.length + '</div>';
         if (playable && shared.length) html += '<div class="mini-via">via ' + esc(PEOPLE[shared[0]]) + (shared.length > 1 ? ' +' + (shared.length - 1) : '') + '</div>';
         html += '</div>';
         return html;
