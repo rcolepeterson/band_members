@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { HINGES, HINGE_COLORS } from '../scripts/hinge-data.mjs';
+import { HINGE_ORIGINALS } from '../netlify/functions/hinge_vote.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const published = HINGES.filter((h) => h.published);
@@ -95,5 +96,47 @@ test('hinge pages keep the 12px font floor', () => {
     for (const m of html.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
       assert.ok(Number(m[1]) >= 12, `${f} has font-size ${m[1]}px`);
     }
+  }
+});
+
+test('your delta vote: draggable blue dots, hidden community node, cast button', () => {
+  for (const h of published) {
+    const html = read(`hinge/${h.slug}.html`);
+    // One draggable blue slider per dial, gold stays locked markup.
+    assert.equal((html.match(/class="dial-dot c"[^>]*role="slider"/g) || []).length, h.dials.length, h.slug);
+    assert.equal((html.match(/class="dial-dot o"/g) || []).length, h.dials.length, h.slug);
+    // Editorial tick + white community node present but hidden pre-vote.
+    assert.equal((html.match(/class="dial-tick"/g) || []).length, h.dials.length, h.slug);
+    assert.equal((html.match(/class="dial-dot w" hidden/g) || []).length, h.dials.length, h.slug);
+    // Results hidden until you vote: readout empty + hidden, note says so.
+    assert.match(html, /id="community-readout" hidden/);
+    assert.match(html, /The community Δ is hidden until you vote/);
+    assert.match(html, /id="cast-delta"[^>]*>Cast my Δ</);
+    assert.match(html, /id="your-delta"/);
+    // Vote wiring: POSTs to the function, remembers via localStorage.
+    assert.match(html, /\/api\/hinge-vote/);
+    assert.match(html, new RegExp(`hinge-vote:'\\+slug|hinge-vote:${h.slug}`));
+  }
+  // Index stays a read-only list: no vote UI there.
+  assert.doesNotMatch(read('hinge/index.html'), /cast-delta/);
+});
+
+test('your delta vote backend: function, migration, originals in sync', () => {
+  assert.ok(existsSync(new URL('../netlify/functions/hinge_vote.mjs', import.meta.url)));
+  const fn = read('netlify/functions/hinge_vote.mjs');
+  assert.match(fn, /path: '\/api\/hinge-vote'/);
+  assert.match(fn, /on conflict \(slug, voter_token\)/);
+  const sql = read('sql/hinge-votes-v1.sql');
+  assert.match(sql, /create table if not exists hinge_votes/);
+  assert.match(sql, /unique \(slug, voter_token\)/);
+  // The function's allowlist must mirror the published hinge data,
+  // or votes for a new hinge would 400 (or worse, score against
+  // stale originals).
+  assert.deepEqual(
+    Object.keys(HINGE_ORIGINALS).sort(),
+    published.map((h) => h.slug).sort()
+  );
+  for (const h of published) {
+    assert.deepEqual(HINGE_ORIGINALS[h.slug], h.dials.map((d) => d.original), h.slug);
   }
 });
