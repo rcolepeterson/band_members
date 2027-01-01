@@ -103,6 +103,23 @@
     .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
     .dial-dot{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;border:0;box-shadow:0 0 0 2px var(--bg);transform:translate(-50%,-50%)}
     .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
+    /* YOUR Δ (Aaron, 2026-12-31): blue dot drags, tick marks our
+       editorial call, white dot is the community average — hidden
+       until you vote, like a Facebook poll. */
+    .dial-track{touch-action:none}
+    .dial-dot.c{width:18px;height:18px;cursor:grab;touch-action:none;z-index:2}
+    .dial-dot.c:active{cursor:grabbing}
+    .dial-dot.c:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+    .dial-dot.w{background:#fff;box-shadow:0 0 0 2px #17130a;z-index:1}
+    .dial-dot.w[hidden]{display:none}
+    .dial-tick{position:absolute;top:50%;width:2px;height:16px;background:var(--ink-dim);transform:translate(-50%,-50%);border-radius:1px}
+    .vote-box{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+    .vote-readout{font-size:13px;color:var(--ink-dim);line-height:1.55;margin:0 0 10px}
+    .vote-readout strong{color:var(--ink)}
+    .vote-btn{width:100%;min-height:46px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
+    .vote-btn:disabled{opacity:.6;cursor:default}
+    .vote-status{font-size:12px;color:var(--ink-faint);min-height:1.2em;margin:8px 0 0}
+    .community-readout{font-weight:700;color:var(--ink)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
     .beat-rail{display:flex;flex-direction:column;align-items:center}
@@ -201,26 +218,31 @@
   <div class="fault">
     <svg class="fault-svg" viewBox="0 0 60 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points="30,0 42,250 18,500 42,750 30,1000" /></svg>
     <div class="fault-row"><div class="fault-card left"><div class="when">Original · Feb 11, 1997</div><h2>Strapping Young Lad — City</h2><p class="tags">Extreme / industrial metal · Anger as fuel · Gene Hoglan · Jed Simon · Byron Stroud</p><p>A wall of controlled chaos. Devin screaming at the city.</p></div><div class="fault-node delta">Δ75</div><div class="fault-card right"><div class="when">Changed · July 21, 1997</div><h2>Ocean Machine: Biomech</h2><p class="tags">Prog / ambient / hard rock · Reverb, ocean, searching · Released on his own HevyDevy label</p><p>The other Devin. Songs carried since the Steve Vai tour, dissolved in reverb.</p></div></div>
-    <div class="fault-note">Δ 75 — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below.</div>
+    <div class="fault-note">Δ 75 — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below. <span class="community-readout" id="community-readout" hidden></span></div>
     <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">1993 — Discovered by a demo</h3><p>Relativity Records gets his Noisescapes demo and hands him to Steve Vai. At 21 he is singing lead on Sex &amp; Religion and touring the world.</p></div><div class="fault-node o"></div><div class="fault-card right"><h3 class="beat-title">The industry turns him off <span class="turning-tag">TURNING POINT</span></h3><p>Discouraged by what he finds in the business, he vents it under a pseudonym so nobody connects it to the Vai kid: Heavy as a Really Heavy Thing (1995), as “Strapping Young Lad.”</p></div></div>
 <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">Feb 1997 — City</h3><p>Now a real band, with Gene Hoglan, Jed Simon and Byron Stroud. The anger gets a rhythm section and becomes a landmark extreme-metal record.</p></div><div class="fault-node o"></div><div class="fault-card right"><h3 class="beat-title">July 1997 — Ocean Machine <span class="turning-tag">TURNING POINT</span></h3><p>Five months later, the other Devin. Material dating back to the Vai tour, released on his own label. Same voice — bark to whisper in one song.</p></div></div>
 <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">Aftermath — he keeps both doors open</h3><p>Strapping Young Lad runs until 2007 alongside a whole solo career. The hinge was not a phase. It was the career.</p></div><div class="fault-node"></div><div></div></div>
-    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials"><div>
-      <div class="dial-head"><span>Aggression</span><span>Δ 76</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:22%;width:76%"></div><div class="dial-dot o" style="left:98%"></div><div class="dial-dot c" style="left:22%"></div></div>
+    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials"><div class="dial" data-dial="0" data-original="98" data-editorial="22">
+      <div class="dial-head"><span>Aggression</span><span class="dial-span-label">Δ 76</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:22%;width:76%"></div><div class="dial-tick" style="left:22%" title="Our call"></div><div class="dial-dot o" style="left:98%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:22%" role="slider" tabindex="0" aria-label="Aggression — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="22"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Speed / chaos</span><span>Δ 68</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:28%;width:68%"></div><div class="dial-dot o" style="left:96%"></div><div class="dial-dot c" style="left:28%"></div></div>
+<div class="dial" data-dial="1" data-original="96" data-editorial="28">
+      <div class="dial-head"><span>Speed / chaos</span><span class="dial-span-label">Δ 68</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:28%;width:68%"></div><div class="dial-tick" style="left:28%" title="Our call"></div><div class="dial-dot o" style="left:96%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:28%" role="slider" tabindex="0" aria-label="Speed / chaos — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="28"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Melody / space</span><span>Δ 74</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:18%;width:74%"></div><div class="dial-dot o" style="left:18%"></div><div class="dial-dot c" style="left:92%"></div></div>
+<div class="dial" data-dial="2" data-original="18" data-editorial="92">
+      <div class="dial-head"><span>Melody / space</span><span class="dial-span-label">Δ 74</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:18%;width:74%"></div><div class="dial-tick" style="left:92%" title="Our call"></div><div class="dial-dot o" style="left:18%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:92%" role="slider" tabindex="0" aria-label="Melody / space — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Rage → surrender</span><span>Δ 83</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:12%;width:83%"></div><div class="dial-dot o" style="left:95%"></div><div class="dial-dot c" style="left:12%"></div></div>
-    </div></div></div><div class="fault-node o"></div><div class="payoff">
+<div class="dial" data-dial="3" data-original="95" data-editorial="12">
+      <div class="dial-head"><span>Rage → surrender</span><span class="dial-span-label">Δ 83</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:12%;width:83%"></div><div class="dial-tick" style="left:12%" title="Our call"></div><div class="dial-dot o" style="left:95%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:12%" role="slider" tabindex="0" aria-label="Rage → surrender — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="12"></div></div>
+    </div></div>
+      <div class="vote-box">
+        <p class="vote-readout">Drag the blue dots to where <strong>you</strong> think the sound landed. Your Δ: <strong id="your-delta">Δ75</strong>. <span id="vote-hidden-note">The community Δ is hidden until you vote.</span></p>
+        <button class="vote-btn" id="cast-delta" type="button">Cast my Δ</button>
+        <p class="vote-status" id="vote-status" role="status"></p>
+      </div></div><div class="fault-node o"></div><div class="payoff">
         <h3>Why this isn’t just a connection</h3>
         <p><strong>What the graph alone says:</strong> Devin Townsend connects Strapping Young Lad, Vai and Devin Townsend Project — a short thread.</p>
         <p><strong>What the story adds:</strong> In a single year he released two records that sound like enemies. The connection is not a career arc. It is a split.</p>
@@ -245,6 +267,109 @@
   <p class="sources">Sources: <a href="https://en.wikipedia.org/wiki/Devin_Townsend_discography">Devin Townsend — biography &amp; discography</a> · <a href="https://en.wikipedia.org/wiki/Ocean_Machine:_Biomech">Ocean Machine: Biomech</a>. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
   <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
 </div>
+<script>
+(function(){
+  var slug="devin-townsend";
+  var editorialDelta=75;
+  var dials=[].slice.call(document.querySelectorAll('.dial'));
+  var values=dials.map(function(d){return Number(d.getAttribute('data-editorial'));});
+  var originals=dials.map(function(d){return Number(d.getAttribute('data-original'));});
+  var yourDeltaEl=document.getElementById('your-delta');
+  var hiddenNote=document.getElementById('vote-hidden-note');
+  var btn=document.getElementById('cast-delta');
+  var status=document.getElementById('vote-status');
+  var communityEl=document.getElementById('community-readout');
+  function yourDelta(){return Math.round(values.reduce(function(s,v,i){return s+Math.abs(originals[i]-v);},0)/values.length);}
+  function render(i){
+    var d=dials[i],track=d.querySelector('.dial-track'),span=d.querySelector('.dial-span'),
+        blue=d.querySelector('.dial-dot.c'),label=d.querySelector('.dial-span-label');
+    blue.style.left=values[i]+'%';
+    blue.setAttribute('aria-valuenow',values[i]);
+    var lo=Math.min(originals[i],values[i]),w=Math.abs(originals[i]-values[i]);
+    span.style.left=lo+'%';span.style.width=w+'%';
+    label.textContent='Δ '+w;
+    yourDeltaEl.textContent='Δ'+yourDelta();
+  }
+  function renderAll(){values.forEach(function(_,i){render(i);});}
+  function setFromEvent(i,e){
+    var rect=dials[i].querySelector('.dial-track').getBoundingClientRect();
+    var pct=(e.clientX-rect.left)/rect.width*100;
+    values[i]=Math.max(0,Math.min(100,Math.round(pct)));
+    render(i);
+  }
+  dials.forEach(function(d,i){
+    var track=d.querySelector('.dial-track'),blue=d.querySelector('.dial-dot.c'),dragging=false;
+    track.addEventListener('pointerdown',function(e){
+      dragging=true;track.setPointerCapture(e.pointerId);setFromEvent(i,e);e.preventDefault();
+    });
+    track.addEventListener('pointermove',function(e){if(dragging)setFromEvent(i,e);});
+    track.addEventListener('pointerup',function(){dragging=false;});
+    track.addEventListener('pointercancel',function(){dragging=false;});
+    blue.addEventListener('keydown',function(e){
+      var step=e.shiftKey?10:1;
+      if(e.key==='ArrowLeft'||e.key==='ArrowDown'){values[i]=Math.max(0,values[i]-step);}
+      else if(e.key==='ArrowRight'||e.key==='ArrowUp'){values[i]=Math.min(100,values[i]+step);}
+      else return;
+      e.preventDefault();render(i);
+    });
+  });
+  function token(){
+    var t=null;
+    try{t=localStorage.getItem('hinge-voter-token');}catch(e){}
+    if(!t){
+      var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
+      t=[].map.call(bytes,function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+      try{localStorage.setItem('hinge-voter-token',t);}catch(e){}
+    }
+    return t;
+  }
+  function reveal(stats){
+    if(!stats||!stats.votes)return;
+    dials.forEach(function(d,i){
+      var white=d.querySelector('.dial-dot.w');
+      white.style.left=stats.averages[i]+'%';
+      white.hidden=false;
+    });
+    communityEl.textContent='Editorial Δ'+editorialDelta+' · Community Δ'+stats.communityDelta+' ('+stats.votes+(stats.votes===1?' vote':' votes')+')';
+    communityEl.hidden=false;
+    hiddenNote.hidden=true;
+    btn.textContent='Update my Δ';
+  }
+  function fetchStats(){
+    return fetch('/api/hinge-vote?slug='+encodeURIComponent(slug))
+      .then(function(r){return r.json();})
+      .then(function(data){if(data&&data.ok)reveal(data);})
+      .catch(function(){});
+  }
+  btn.addEventListener('click',function(){
+    btn.disabled=true;status.textContent='Casting…';
+    fetch('/api/hinge-vote',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({slug:slug,token:token(),dials:values})})
+      .then(function(r){return r.json();})
+      .then(function(data){
+        btn.disabled=false;
+        if(data&&data.ok){
+          try{localStorage.setItem('hinge-vote:'+slug,JSON.stringify(values));}catch(e){}
+          reveal(data);
+          status.textContent='Your Δ'+data.yourDelta+' is in. Drag and re-cast any time to change it.';
+        }else{
+          status.textContent='That did not go through — try again in a moment.';
+        }
+      })
+      .catch(function(){btn.disabled=false;status.textContent='That did not go through — try again in a moment.';});
+  });
+  // Return visit: restore your dots, then (and only then) load results.
+  var stored=null;
+  try{stored=JSON.parse(localStorage.getItem('hinge-vote:'+slug)||'null');}catch(e){}
+  if(Array.isArray(stored)&&stored.length===values.length){
+    values=stored.map(function(v){return Math.max(0,Math.min(100,Math.round(v)));});
+    renderAll();
+    fetchStats();
+  }else{
+    renderAll();
+  }
+})();
+</script>
 <script type="module" src="/scripts/floater-nav.mjs"></script>
 </body>
 </html>

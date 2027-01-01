@@ -103,6 +103,23 @@
     .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
     .dial-dot{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;border:0;box-shadow:0 0 0 2px var(--bg);transform:translate(-50%,-50%)}
     .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
+    /* YOUR Δ (Aaron, 2026-12-31): blue dot drags, tick marks our
+       editorial call, white dot is the community average — hidden
+       until you vote, like a Facebook poll. */
+    .dial-track{touch-action:none}
+    .dial-dot.c{width:18px;height:18px;cursor:grab;touch-action:none;z-index:2}
+    .dial-dot.c:active{cursor:grabbing}
+    .dial-dot.c:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+    .dial-dot.w{background:#fff;box-shadow:0 0 0 2px #17130a;z-index:1}
+    .dial-dot.w[hidden]{display:none}
+    .dial-tick{position:absolute;top:50%;width:2px;height:16px;background:var(--ink-dim);transform:translate(-50%,-50%);border-radius:1px}
+    .vote-box{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+    .vote-readout{font-size:13px;color:var(--ink-dim);line-height:1.55;margin:0 0 10px}
+    .vote-readout strong{color:var(--ink)}
+    .vote-btn{width:100%;min-height:46px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
+    .vote-btn:disabled{opacity:.6;cursor:default}
+    .vote-status{font-size:12px;color:var(--ink-faint);min-height:1.2em;margin:8px 0 0}
+    .community-readout{font-weight:700;color:var(--ink)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
     .beat-rail{display:flex;flex-direction:column;align-items:center}
@@ -201,26 +218,31 @@
   <div class="fault">
     <svg class="fault-svg" viewBox="0 0 60 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points="30,0 42,250 18,500 42,750 30,1000" /></svg>
     <div class="fault-row"><div class="fault-card left"><div class="when">Original · 1997</div><h2>OK Computer</h2><p class="tags">Guitar-led alternative rock · Anthems with choruses · Critical + commercial peak</p><p>The version everyone knew: five guys, guitars up front, songs you could hum.</p></div><div class="fault-node delta">Δ60</div><div class="fault-card right"><div class="when">Changed · Oct 2, 2000</div><h2>Kid A</h2><p class="tags">Electronica / ambient / krautrock · No singles, no videos · Voice used as an instrument</p><p>Synthesisers, drum machines and cut-up lyrics. It still debuted at No. 1 in the UK and US.</p></div></div>
-    <div class="fault-note">Δ 60 — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below.</div>
+    <div class="fault-note">Δ 60 — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below. <span class="community-readout" id="community-readout" hidden></span></div>
     <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">1997 — OK Computer lands</h3><p>Critical and commercial success — and then burnout. Thom Yorke describes himself in that period as completely unhinged, ill and hostile to the press.</p></div><div class="fault-node o"></div><div class="fault-card right"><h3 class="beat-title">Writer’s block on guitar <span class="turning-tag">TURNING POINT</span></h3><p>Yorke cannot finish songs on guitar: start, stop after 16 bars, tear it up. The instrument that built the band stops working for him.</p></div></div>
 <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">The Warp records</h3><p>He listens almost exclusively to Warp-label electronic music — Aphex Twin, Autechre — structures with no human voices, and finds it just as emotional as guitar music.</p></div><div class="fault-node"></div><div class="fault-card right"><h3 class="beat-title">1999–2000 — Sessions across Europe</h3><p>Paris, Copenhagen, Gloucestershire, Oxfordshire, with OK Computer producer Nigel Godrich. The sessions produce enough material for two albums; half is held for Amnesiac (2001).</p></div></div>
 <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">Oct 2000 — Kid A <span class="turning-tag">TURNING POINT</span></h3><p>No singles, few interviews, short animations instead of videos, a sponsor-free tent tour. Listeners are divided; some call it wilfully obscure. It debuts at No. 1 in the UK and becomes their first US No. 1.</p></div><div class="fault-node o"></div><div class="fault-card right"><h3 class="beat-title">Aftermath</h3><p>The “pretentious” record becomes the consensus pick for greatest album of the 2000s. The hinge did not end the band — it reset what the band was allowed to be.</p></div></div>
-    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials"><div>
-      <div class="dial-head"><span>Guitars up front</span><span>Δ 70</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:15%;width:70%"></div><div class="dial-dot o" style="left:85%"></div><div class="dial-dot c" style="left:15%"></div></div>
+    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials"><div class="dial" data-dial="0" data-original="85" data-editorial="15">
+      <div class="dial-head"><span>Guitars up front</span><span class="dial-span-label">Δ 70</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:15%;width:70%"></div><div class="dial-tick" style="left:15%" title="Our call"></div><div class="dial-dot o" style="left:85%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:15%" role="slider" tabindex="0" aria-label="Guitars up front — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Electronics</span><span>Δ 75</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:20%;width:75%"></div><div class="dial-dot o" style="left:20%"></div><div class="dial-dot c" style="left:95%"></div></div>
+<div class="dial" data-dial="1" data-original="20" data-editorial="95">
+      <div class="dial-head"><span>Electronics</span><span class="dial-span-label">Δ 75</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:20%;width:75%"></div><div class="dial-tick" style="left:95%" title="Our call"></div><div class="dial-dot o" style="left:20%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:95%" role="slider" tabindex="0" aria-label="Electronics — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="95"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Conventional song structure</span><span>Δ 45</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:35%;width:45%"></div><div class="dial-dot o" style="left:80%"></div><div class="dial-dot c" style="left:35%"></div></div>
+<div class="dial" data-dial="2" data-original="80" data-editorial="35">
+      <div class="dial-head"><span>Conventional song structure</span><span class="dial-span-label">Δ 45</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:35%;width:45%"></div><div class="dial-tick" style="left:35%" title="Our call"></div><div class="dial-dot o" style="left:80%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:35%" role="slider" tabindex="0" aria-label="Conventional song structure — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Voice as lead → instrument</span><span>Δ 50</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:40%;width:50%"></div><div class="dial-dot o" style="left:90%"></div><div class="dial-dot c" style="left:40%"></div></div>
-    </div></div></div><div class="fault-node o"></div><div class="payoff">
+<div class="dial" data-dial="3" data-original="90" data-editorial="40">
+      <div class="dial-head"><span>Voice as lead → instrument</span><span class="dial-span-label">Δ 50</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:40%;width:50%"></div><div class="dial-tick" style="left:40%" title="Our call"></div><div class="dial-dot o" style="left:90%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:40%" role="slider" tabindex="0" aria-label="Voice as lead → instrument — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"></div></div>
+    </div></div>
+      <div class="vote-box">
+        <p class="vote-readout">Drag the blue dots to where <strong>you</strong> think the sound landed. Your Δ: <strong id="your-delta">Δ60</strong>. <span id="vote-hidden-note">The community Δ is hidden until you vote.</span></p>
+        <button class="vote-btn" id="cast-delta" type="button">Cast my Δ</button>
+        <p class="vote-status" id="vote-status" role="status"></p>
+      </div></div><div class="fault-node o"></div><div class="payoff">
         <h3>Why this isn’t just a connection</h3>
         <p><strong>What the graph alone says:</strong> Same five members, same band node, three years apart.</p>
         <p><strong>What the story adds:</strong> The change was not a new member or a new producer. It was the songwriter deciding his own instrument was the problem.</p>
@@ -245,6 +267,109 @@
   <p class="sources">Sources: <a href="https://en.wikipedia.org/wiki/Kid_17">Kid A — background &amp; release</a> · <a href="https://riffology.co/posts/the-making-of-kid-a-by-radiohead/">The complete story of Kid A</a>. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
   <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
 </div>
+<script>
+(function(){
+  var slug="radiohead";
+  var editorialDelta=60;
+  var dials=[].slice.call(document.querySelectorAll('.dial'));
+  var values=dials.map(function(d){return Number(d.getAttribute('data-editorial'));});
+  var originals=dials.map(function(d){return Number(d.getAttribute('data-original'));});
+  var yourDeltaEl=document.getElementById('your-delta');
+  var hiddenNote=document.getElementById('vote-hidden-note');
+  var btn=document.getElementById('cast-delta');
+  var status=document.getElementById('vote-status');
+  var communityEl=document.getElementById('community-readout');
+  function yourDelta(){return Math.round(values.reduce(function(s,v,i){return s+Math.abs(originals[i]-v);},0)/values.length);}
+  function render(i){
+    var d=dials[i],track=d.querySelector('.dial-track'),span=d.querySelector('.dial-span'),
+        blue=d.querySelector('.dial-dot.c'),label=d.querySelector('.dial-span-label');
+    blue.style.left=values[i]+'%';
+    blue.setAttribute('aria-valuenow',values[i]);
+    var lo=Math.min(originals[i],values[i]),w=Math.abs(originals[i]-values[i]);
+    span.style.left=lo+'%';span.style.width=w+'%';
+    label.textContent='Δ '+w;
+    yourDeltaEl.textContent='Δ'+yourDelta();
+  }
+  function renderAll(){values.forEach(function(_,i){render(i);});}
+  function setFromEvent(i,e){
+    var rect=dials[i].querySelector('.dial-track').getBoundingClientRect();
+    var pct=(e.clientX-rect.left)/rect.width*100;
+    values[i]=Math.max(0,Math.min(100,Math.round(pct)));
+    render(i);
+  }
+  dials.forEach(function(d,i){
+    var track=d.querySelector('.dial-track'),blue=d.querySelector('.dial-dot.c'),dragging=false;
+    track.addEventListener('pointerdown',function(e){
+      dragging=true;track.setPointerCapture(e.pointerId);setFromEvent(i,e);e.preventDefault();
+    });
+    track.addEventListener('pointermove',function(e){if(dragging)setFromEvent(i,e);});
+    track.addEventListener('pointerup',function(){dragging=false;});
+    track.addEventListener('pointercancel',function(){dragging=false;});
+    blue.addEventListener('keydown',function(e){
+      var step=e.shiftKey?10:1;
+      if(e.key==='ArrowLeft'||e.key==='ArrowDown'){values[i]=Math.max(0,values[i]-step);}
+      else if(e.key==='ArrowRight'||e.key==='ArrowUp'){values[i]=Math.min(100,values[i]+step);}
+      else return;
+      e.preventDefault();render(i);
+    });
+  });
+  function token(){
+    var t=null;
+    try{t=localStorage.getItem('hinge-voter-token');}catch(e){}
+    if(!t){
+      var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
+      t=[].map.call(bytes,function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+      try{localStorage.setItem('hinge-voter-token',t);}catch(e){}
+    }
+    return t;
+  }
+  function reveal(stats){
+    if(!stats||!stats.votes)return;
+    dials.forEach(function(d,i){
+      var white=d.querySelector('.dial-dot.w');
+      white.style.left=stats.averages[i]+'%';
+      white.hidden=false;
+    });
+    communityEl.textContent='Editorial Δ'+editorialDelta+' · Community Δ'+stats.communityDelta+' ('+stats.votes+(stats.votes===1?' vote':' votes')+')';
+    communityEl.hidden=false;
+    hiddenNote.hidden=true;
+    btn.textContent='Update my Δ';
+  }
+  function fetchStats(){
+    return fetch('/api/hinge-vote?slug='+encodeURIComponent(slug))
+      .then(function(r){return r.json();})
+      .then(function(data){if(data&&data.ok)reveal(data);})
+      .catch(function(){});
+  }
+  btn.addEventListener('click',function(){
+    btn.disabled=true;status.textContent='Casting…';
+    fetch('/api/hinge-vote',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({slug:slug,token:token(),dials:values})})
+      .then(function(r){return r.json();})
+      .then(function(data){
+        btn.disabled=false;
+        if(data&&data.ok){
+          try{localStorage.setItem('hinge-vote:'+slug,JSON.stringify(values));}catch(e){}
+          reveal(data);
+          status.textContent='Your Δ'+data.yourDelta+' is in. Drag and re-cast any time to change it.';
+        }else{
+          status.textContent='That did not go through — try again in a moment.';
+        }
+      })
+      .catch(function(){btn.disabled=false;status.textContent='That did not go through — try again in a moment.';});
+  });
+  // Return visit: restore your dots, then (and only then) load results.
+  var stored=null;
+  try{stored=JSON.parse(localStorage.getItem('hinge-vote:'+slug)||'null');}catch(e){}
+  if(Array.isArray(stored)&&stored.length===values.length){
+    values=stored.map(function(v){return Math.max(0,Math.min(100,Math.round(v)));});
+    renderAll();
+    fetchStats();
+  }else{
+    renderAll();
+  }
+})();
+</script>
 <script type="module" src="/scripts/floater-nav.mjs"></script>
 </body>
 </html>

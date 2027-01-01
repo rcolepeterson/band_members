@@ -103,6 +103,23 @@
     .dial-span{position:absolute;top:50%;height:3px;transform:translateY(-50%);background:linear-gradient(90deg,var(--hinge-original),var(--hinge-changed))}
     .dial-dot{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;border:0;box-shadow:0 0 0 2px var(--bg);transform:translate(-50%,-50%)}
     .dial-dot.o{background:var(--hinge-original)} .dial-dot.c{background:var(--hinge-changed)}
+    /* YOUR Δ (Aaron, 2026-12-31): blue dot drags, tick marks our
+       editorial call, white dot is the community average — hidden
+       until you vote, like a Facebook poll. */
+    .dial-track{touch-action:none}
+    .dial-dot.c{width:18px;height:18px;cursor:grab;touch-action:none;z-index:2}
+    .dial-dot.c:active{cursor:grabbing}
+    .dial-dot.c:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+    .dial-dot.w{background:#fff;box-shadow:0 0 0 2px #17130a;z-index:1}
+    .dial-dot.w[hidden]{display:none}
+    .dial-tick{position:absolute;top:50%;width:2px;height:16px;background:var(--ink-dim);transform:translate(-50%,-50%);border-radius:1px}
+    .vote-box{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+    .vote-readout{font-size:13px;color:var(--ink-dim);line-height:1.55;margin:0 0 10px}
+    .vote-readout strong{color:var(--ink)}
+    .vote-btn{width:100%;min-height:46px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
+    .vote-btn:disabled{opacity:.6;cursor:default}
+    .vote-status{font-size:12px;color:var(--ink-faint);min-height:1.2em;margin:8px 0 0}
+    .community-readout{font-weight:700;color:var(--ink)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
     .beat-rail{display:flex;flex-direction:column;align-items:center}
@@ -201,26 +218,31 @@
   <div class="fault">
     <svg class="fault-svg" viewBox="0 0 60 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points="30,0 42,250 18,500 42,750 30,1000" /></svg>
     <div class="fault-row"><div class="fault-card left"><div class="when">Original · Lights…Camera…Revolution! · 1990</div><h2>Suicidal Tendencies era</h2><p class="tags">Venice funk-thrash · Punk roots, slap bass · Street-level and loose</p><p>Groove that breathes. A bassist from the Venice punk/funk world.</p></div><div class="fault-node delta">Δ44</div><div class="fault-card right"><div class="when">Changed · 2008</div><h2>Metallica — Death Magnetic</h2><p class="tags">Thrash revival · Producer Rick Rubin · His first studio album with the band</p><p>The same hands, bolted into the biggest metal machine on earth.</p></div></div>
-    <div class="fault-note">Δ 44 — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below.</div>
+    <div class="fault-note">Δ 44 — how far the vibe traveled. Δ is our editorial score — the average movement across the dials below. <span class="community-readout" id="community-readout" hidden></span></div>
     <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">Venice — Suicidal Tendencies &amp; Infectious Grooves</h3><p>Funk-thrash from the Venice scene. The groove is the point; the pocket is loose on purpose.</p></div><div class="fault-node"></div><div class="fault-card right"><h3 class="beat-title">The Ozzy years</h3><p>He becomes Ozzy Osbourne’s bassist — the bridge between the street scene and the arena circuit. (This link is missing from our graph; it is on the sweep list.)</p></div></div>
 <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">2003 — The audition <span class="turning-tag">TURNING POINT</span></h3><p>Metallica, post-Newsted and mid-therapy era, hold months of auditions. The night before his key tryout, Lars Ulrich takes him drinking until 5 a.m. He plays “Battery” the next day with the worst hangover of his life — and wins the room.</p></div><div class="fault-node o"></div><div class="fault-card right"><h3 class="beat-title">The $1 million moment <span class="turning-tag">TURNING POINT</span></h3><p>Offered the job and a $1 million advance on camera in Some Kind of Monster. His reaction, retold for 20 years: surreal — and after taxes, a little different. No celebration: he moves to San Francisco and barely goes home for six months.</p></div></div>
 <div class="fault-row"><div class="fault-card left"><h3 class="beat-title">The mountain of catalog</h3><p>Twenty years of Metallica songs to learn, plus all of St. Anger — an album the band itself had never played live yet. (Bob Rock played bass on that record; Trujillo’s first studio album with them is Death Magnetic.)</p></div><div class="fault-node"></div><div class="fault-card right"><h3 class="beat-title">Aftermath — the loop closes</h3><p>Jason Newsted, the man he replaced, steps in on bass for Ozzy at Ozzfest 2003. The two bassists trade bands — and Trujillo becomes Metallica’s longest-serving bassist.</p></div></div>
-    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials"><div>
-      <div class="dial-head"><span>Funk / looseness</span><span>Δ 56</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:38%;width:56%"></div><div class="dial-dot o" style="left:94%"></div><div class="dial-dot c" style="left:38%"></div></div>
+    <div class="fault-row dials-payoff"><div class="fault-card left"><div class="dials"><div class="dial" data-dial="0" data-original="94" data-editorial="38">
+      <div class="dial-head"><span>Funk / looseness</span><span class="dial-span-label">Δ 56</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:38%;width:56%"></div><div class="dial-tick" style="left:38%" title="Our call"></div><div class="dial-dot o" style="left:94%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:38%" role="slider" tabindex="0" aria-label="Funk / looseness — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Scale: club → stadium</span><span>Δ 70</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:28%;width:70%"></div><div class="dial-dot o" style="left:28%"></div><div class="dial-dot c" style="left:98%"></div></div>
+<div class="dial" data-dial="1" data-original="28" data-editorial="98">
+      <div class="dial-head"><span>Scale: club → stadium</span><span class="dial-span-label">Δ 70</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:28%;width:70%"></div><div class="dial-tick" style="left:98%" title="Our call"></div><div class="dial-dot o" style="left:28%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:98%" role="slider" tabindex="0" aria-label="Scale: club → stadium — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="98"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Precision</span><span>Δ 38</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:52%;width:38%"></div><div class="dial-dot o" style="left:52%"></div><div class="dial-dot c" style="left:90%"></div></div>
+<div class="dial" data-dial="2" data-original="52" data-editorial="90">
+      <div class="dial-head"><span>Precision</span><span class="dial-span-label">Δ 38</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:52%;width:38%"></div><div class="dial-tick" style="left:90%" title="Our call"></div><div class="dial-dot o" style="left:52%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:90%" role="slider" tabindex="0" aria-label="Precision — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="90"></div></div>
     </div>
-<div>
-      <div class="dial-head"><span>Aggression</span><span>Δ 12</span></div>
-      <div class="dial-track"><div class="dial-span" style="left:72%;width:12%"></div><div class="dial-dot o" style="left:72%"></div><div class="dial-dot c" style="left:84%"></div></div>
-    </div></div></div><div class="fault-node o"></div><div class="payoff">
+<div class="dial" data-dial="3" data-original="72" data-editorial="84">
+      <div class="dial-head"><span>Aggression</span><span class="dial-span-label">Δ 12</span></div>
+      <div class="dial-track"><div class="dial-span" style="left:72%;width:12%"></div><div class="dial-tick" style="left:84%" title="Our call"></div><div class="dial-dot o" style="left:72%"></div><div class="dial-dot w" hidden></div><div class="dial-dot c" style="left:84%" role="slider" tabindex="0" aria-label="Aggression — drag to your call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="84"></div></div>
+    </div></div>
+      <div class="vote-box">
+        <p class="vote-readout">Drag the blue dots to where <strong>you</strong> think the sound landed. Your Δ: <strong id="your-delta">Δ44</strong>. <span id="vote-hidden-note">The community Δ is hidden until you vote.</span></p>
+        <button class="vote-btn" id="cast-delta" type="button">Cast my Δ</button>
+        <p class="vote-status" id="vote-status" role="status"></p>
+      </div></div><div class="fault-node o"></div><div class="payoff">
         <h3>Why this isn’t just a connection</h3>
         <p><strong>What the graph alone says:</strong> Suicidal Tendencies → Infectious Grooves → Metallica. A clean thread.</p>
         <p><strong>What the story adds:</strong> The thread is a loop, and the player barely changes. The machine around him flips from Venice clubs to stadiums.</p>
@@ -245,6 +267,109 @@
   <p class="sources">Sources: <a href="https://metalinjection.net/news/robert-trujillo-recalls-surreal-1-million-offer-moment-when-joining-metallica-my-life-changed-forever">Trujillo recalls the $1 million offer</a> · <a href="http://irock935.com/metallica-didnt-want-to-show-rob-trujillos-1-million-deal-in-some-kind-of-monster/">Metallica didn’t want the $1M scene in the film</a>. Story text is our original summary of the widely retold version — never a transcript. <a href="/hinge/#suggest">Suggest the next hinge</a>.</p>
   <footer>Six Degrees of Rock — Global to local, connected. <a href="/hinge/">All hinges</a> · <a href="/graph/">Bands Connections</a> · <a href="/daily/">Daily Chain</a></footer>
 </div>
+<script>
+(function(){
+  var slug="robert-trujillo";
+  var editorialDelta=44;
+  var dials=[].slice.call(document.querySelectorAll('.dial'));
+  var values=dials.map(function(d){return Number(d.getAttribute('data-editorial'));});
+  var originals=dials.map(function(d){return Number(d.getAttribute('data-original'));});
+  var yourDeltaEl=document.getElementById('your-delta');
+  var hiddenNote=document.getElementById('vote-hidden-note');
+  var btn=document.getElementById('cast-delta');
+  var status=document.getElementById('vote-status');
+  var communityEl=document.getElementById('community-readout');
+  function yourDelta(){return Math.round(values.reduce(function(s,v,i){return s+Math.abs(originals[i]-v);},0)/values.length);}
+  function render(i){
+    var d=dials[i],track=d.querySelector('.dial-track'),span=d.querySelector('.dial-span'),
+        blue=d.querySelector('.dial-dot.c'),label=d.querySelector('.dial-span-label');
+    blue.style.left=values[i]+'%';
+    blue.setAttribute('aria-valuenow',values[i]);
+    var lo=Math.min(originals[i],values[i]),w=Math.abs(originals[i]-values[i]);
+    span.style.left=lo+'%';span.style.width=w+'%';
+    label.textContent='Δ '+w;
+    yourDeltaEl.textContent='Δ'+yourDelta();
+  }
+  function renderAll(){values.forEach(function(_,i){render(i);});}
+  function setFromEvent(i,e){
+    var rect=dials[i].querySelector('.dial-track').getBoundingClientRect();
+    var pct=(e.clientX-rect.left)/rect.width*100;
+    values[i]=Math.max(0,Math.min(100,Math.round(pct)));
+    render(i);
+  }
+  dials.forEach(function(d,i){
+    var track=d.querySelector('.dial-track'),blue=d.querySelector('.dial-dot.c'),dragging=false;
+    track.addEventListener('pointerdown',function(e){
+      dragging=true;track.setPointerCapture(e.pointerId);setFromEvent(i,e);e.preventDefault();
+    });
+    track.addEventListener('pointermove',function(e){if(dragging)setFromEvent(i,e);});
+    track.addEventListener('pointerup',function(){dragging=false;});
+    track.addEventListener('pointercancel',function(){dragging=false;});
+    blue.addEventListener('keydown',function(e){
+      var step=e.shiftKey?10:1;
+      if(e.key==='ArrowLeft'||e.key==='ArrowDown'){values[i]=Math.max(0,values[i]-step);}
+      else if(e.key==='ArrowRight'||e.key==='ArrowUp'){values[i]=Math.min(100,values[i]+step);}
+      else return;
+      e.preventDefault();render(i);
+    });
+  });
+  function token(){
+    var t=null;
+    try{t=localStorage.getItem('hinge-voter-token');}catch(e){}
+    if(!t){
+      var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
+      t=[].map.call(bytes,function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+      try{localStorage.setItem('hinge-voter-token',t);}catch(e){}
+    }
+    return t;
+  }
+  function reveal(stats){
+    if(!stats||!stats.votes)return;
+    dials.forEach(function(d,i){
+      var white=d.querySelector('.dial-dot.w');
+      white.style.left=stats.averages[i]+'%';
+      white.hidden=false;
+    });
+    communityEl.textContent='Editorial Δ'+editorialDelta+' · Community Δ'+stats.communityDelta+' ('+stats.votes+(stats.votes===1?' vote':' votes')+')';
+    communityEl.hidden=false;
+    hiddenNote.hidden=true;
+    btn.textContent='Update my Δ';
+  }
+  function fetchStats(){
+    return fetch('/api/hinge-vote?slug='+encodeURIComponent(slug))
+      .then(function(r){return r.json();})
+      .then(function(data){if(data&&data.ok)reveal(data);})
+      .catch(function(){});
+  }
+  btn.addEventListener('click',function(){
+    btn.disabled=true;status.textContent='Casting…';
+    fetch('/api/hinge-vote',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({slug:slug,token:token(),dials:values})})
+      .then(function(r){return r.json();})
+      .then(function(data){
+        btn.disabled=false;
+        if(data&&data.ok){
+          try{localStorage.setItem('hinge-vote:'+slug,JSON.stringify(values));}catch(e){}
+          reveal(data);
+          status.textContent='Your Δ'+data.yourDelta+' is in. Drag and re-cast any time to change it.';
+        }else{
+          status.textContent='That did not go through — try again in a moment.';
+        }
+      })
+      .catch(function(){btn.disabled=false;status.textContent='That did not go through — try again in a moment.';});
+  });
+  // Return visit: restore your dots, then (and only then) load results.
+  var stored=null;
+  try{stored=JSON.parse(localStorage.getItem('hinge-vote:'+slug)||'null');}catch(e){}
+  if(Array.isArray(stored)&&stored.length===values.length){
+    values=stored.map(function(v){return Math.max(0,Math.min(100,Math.round(v)));});
+    renderAll();
+    fetchStats();
+  }else{
+    renderAll();
+  }
+})();
+</script>
 <script type="module" src="/scripts/floater-nav.mjs"></script>
 </body>
 </html>
