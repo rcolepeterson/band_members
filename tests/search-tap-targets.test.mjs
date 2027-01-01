@@ -23,7 +23,7 @@ test('search submit and field meet the 44px tap target', () => {
 });
 
 test('drawer is opaque with no ghost scrollbar or horizontal overflow', () => {
-  assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*background:#0b1118/);
+  assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*background:rgba\(11,15,22,0\.96\)/);
   assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*overflow-x:hidden/);
   assert.match(sigma, /\.sigma-mobile-drawer::\-webkit-scrollbar/);
   assert.match(sigma, /scrollbar-width:none/);
