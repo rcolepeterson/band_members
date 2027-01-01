@@ -11,7 +11,7 @@ import {
   isWin, capTotal, movePick, removePick, canFillSlot, validateDraft,
   canSubmit, sortLeaderboard, normalizeLeaderboard, playsLine, displayBands, leadBand,
   miniBandLine, tierFor,
-  winsToNextTier, SLOTS, initials, sortPool, sinkTaken,
+  winsToNextTier, SLOTS, initials, sortPool, sinkTaken, surname,
 } from '../fantasy/fantasy-game.mjs';
 
 const pool = JSON.parse(readFileSync(new URL('../fantasy/pool.json', import.meta.url), 'utf8'));
@@ -473,4 +473,13 @@ test('sinkTaken: available first, your picks next, already-picked last', () => {
   const list = [mk('taken1'), mk('free1'), mk('mine'), mk('free2'), mk('taken2')];
   const out = sinkTaken(list, new Set(['mine']), new Set(['taken1', 'taken2']));
   assert.deepEqual(out.map((p) => p.member_id), ['free1', 'free2', 'mine', 'taken1', 'taken2']);
+});
+
+test('surname: chip-short last name, particles and parentheticals handled', () => {
+  assert.equal(surname('Lindsey Buckingham'), 'Buckingham');
+  assert.equal(surname('Edward Van Halen'), 'Van Halen');
+  assert.equal(surname('Roger Taylor (Duran Duran)'), 'Taylor');
+  assert.equal(surname('Roger Taylor (Queen)'), 'Taylor');
+  assert.equal(surname('Tom DeLonge'), 'DeLonge');
+  assert.equal(surname(''), '');
 });
