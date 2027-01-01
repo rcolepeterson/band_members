@@ -78,7 +78,7 @@ test('Cards keep card edges and gold Share / blue Deal; stats tabular right', ()
 });
 
 test('Fantasy overhaul: Submitted rows, Gold line, mini-card pool grid', () => {
-  assert.ok(games.fantasy.includes('border-top:1px solid rgba(227,188,103,.65)'));
+  assert.ok(games.fantasy.includes('border-top:1px solid rgba(255,180,84,.65)'));
   assert.ok(games.fantasyJs.includes("sc.textContent = 'Submitted'"));
   assert.ok(games.fantasyJs.includes('export const GOLD_LINE = 69;'));
   assert.ok(games.fantasyJs.includes("let goldLinePlaced = scope !== 'daily';"));
