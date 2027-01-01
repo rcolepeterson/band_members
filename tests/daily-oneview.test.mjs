@@ -55,7 +55,7 @@ test('Rawkle tile fit subtracts row gaps and refits after first message', () => 
 test('Cards short portrait: stage cards capped by height, one-row hand label', () => {
   const block = cards.slice(cards.indexOf('daily-oneview-v1 (Aaron'));
   assert.ok(block.includes('@media (any-pointer: coarse) and (orientation: portrait) and (max-height: 700px)'), 'short portrait only');
-  assert.ok(block.includes('max-width: min(148px, 19svh)'), 'stage cards height-capped');
+  assert.ok(block.includes('max-width: min(118px, 15.5svh)'), 'stage cards height-capped');
   assert.ok(block.includes('.hand-label { flex-wrap: nowrap;'), 'hand label one row');
 });
 
