@@ -25,7 +25,7 @@ test('no toast/status popup; On gold, Off plain, both surfaces', () => {
   assert.doesNotMatch(sigma, /Sound on\.|Sound off\./);
   assert.doesNotMatch(floater, /Sound on\.|Sound off\./);
   assert.match(sigma, /\[data-sound-state\]\.is-on\{color:#ffc978/);
-  assert.match(floater, /\.sdr-floater-sound-state\.is-on \{ color:#ffc978/);
+  assert.match(floater, /\.sdr-floater-sound-state\.is-on \{ color:#ffb454/);
   assert.match(sigma, /classList\.toggle\('is-on', on\)/);
   assert.match(floater, /classList\.toggle\('is-on', on\)/);
 });
