@@ -40,7 +40,7 @@ test('pills peek-scroll; desktop arrows only on overflow', () => {
 });
 
 test('Brand Proof colorway on panel, nav, and game floater', () => {
-  assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*background:#0b1118;color:#e8eef6/);
+  assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*background:rgba\(11,15,22,0\.96\);color:var\(--color-text,#e6ecf3\)/s);
   assert.match(sigma, /\.sigma-mobile-nav\{[^}]*background:rgba\(11,17,24,0\.92\)/s);
   assert.doesNotMatch(sigma, /#202022|rgba\(28,28,30/);
   assert.match(floater, /background: rgba\(11,17,24,\.92\)/);
@@ -51,4 +51,24 @@ test('Brand Proof colorway on panel, nav, and game floater', () => {
 test('saucer out of search bar at every width, nav keeps it', () => {
   assert.match(graph, /#sigma-stage \.sigma-prompt button\.wander-pill \{ display: none; \}/);
   assert.match(sigma, /data-mobile-act="wander"/);
+});
+
+test('v2: no Search heading; chevron has its own clear row', () => {
+  assert.doesNotMatch(sigma, /sigma-drawer-head"><span>Search<\/span>/);
+  assert.match(sigma, /sigma-drawer-head sigma-search-head/);
+  assert.match(sigma, /\.sigma-search-head\{justify-content:flex-end;padding:0 0 4px;min-height:28px\}/);
+});
+
+test('v2: search panel and band card share exact surface tokens', () => {
+  assert.match(sigma, /\.sigma-mobile-drawer\{[\s\S]*?background:rgba\(11,15,22,0\.96\);color:var\(--color-text,#e6ecf3\);[\s\S]*?border:0;border-radius:var\(--radius-card,12px\);corner-shape:squircle;[\s\S]*?box-shadow:0 18px 44px rgba\(0,0,0,0\.55\),0 2px 6px rgba\(0,0,0,0\.35\);backdrop-filter:blur\(8px\)/);
+  assert.match(graph, /\.node-card \{[\s\S]*?background: rgba\(11, 15, 22, 0\.96\);[\s\S]*?border: 0;\s+border-radius: var\(--radius-card\); corner-shape: squircle;\s+box-shadow: 0 18px 44px rgba\(0, 0, 0, 0\.55\), 0 2px 6px rgba\(0, 0, 0, 0\.35\);\s+backdrop-filter: blur\(8px\);/);
+});
+
+test('v2: desktop arrow lanes reserved, pills cannot slide under arrows', () => {
+  assert.match(sigma, /@media \(min-width:721px\)\{[\s\S]*?\.sigma-jump-row\{gap:6px\}[\s\S]*?#sigma-search-card \.sigma-jump-chips\{flex:1;min-width:0;margin-right:0;padding-right:2px\}/);
+});
+
+test('v2: taller card, Expand unclipped with keyboard open', () => {
+  assert.match(sigma, /#sigma-search-card\{padding:8px 14px 18px/);
+  assert.match(sigma, /#sigma-search-card\.sigma-can-scroll\{-webkit-mask-image:none;mask-image:none\}/);
 });
