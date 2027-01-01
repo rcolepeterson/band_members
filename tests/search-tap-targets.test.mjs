@@ -23,16 +23,17 @@ test('search submit and field meet the 44px tap target', () => {
 });
 
 test('drawer is opaque with no ghost scrollbar or horizontal overflow', () => {
-  assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*background:#202022/);
+  assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*background:#0b1118/);
   assert.match(sigma, /\.sigma-mobile-drawer\{[^}]*overflow-x:hidden/);
   assert.match(sigma, /\.sigma-mobile-drawer::\-webkit-scrollbar/);
   assert.match(sigma, /scrollbar-width:none/);
 });
 
-test('close, chips, shuffle and expand are 44px targets', () => {
+test('close, chips, arrows and expand are 44px targets; no shuffle', () => {
   assert.match(sigma, /\.sigma-drawer-close\{width:44px !important;height:44px;min-height:44px/);
-  assert.match(sigma, /\.sigma-jump-chips button\{width:auto;min-height:44px/);
-  assert.match(sigma, /\.sigma-jump-shuffle\{width:auto !important;min-height:44px/);
+  assert.match(sigma, /\.sigma-jump-chips button\{width:auto;flex:none;white-space:nowrap;min-height:44px/);
+  assert.match(sigma, /\.sigma-jump-arrow\{display:none;width:36px;height:44px;min-height:44px/);
+  assert.doesNotMatch(sigma, /sigma-jump-shuffle/);
   assert.match(sigma, /\.sigma-mobile-expand button\{[^}]*min-height:44px/);
 });
 
