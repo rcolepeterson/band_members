@@ -110,11 +110,13 @@ const CSS = `
     .dial-dot.w[hidden]{display:none}
     .dial-tick{position:absolute;top:50%;width:2px;height:16px;background:var(--ink-dim);transform:translate(-50%,-50%);border-radius:1px}
     .vote-box{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-    .vote-readout{font-size:13px;color:var(--ink-dim);line-height:1.55;margin:0 0 10px}
+    .vote-readout{font-size:14px;color:var(--ink-dim);line-height:1.55;margin:0 0 12px}
     .vote-readout strong{color:var(--ink)}
-    .vote-btn{width:100%;min-height:46px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
+    .vote-btn{display:inline-block;padding:9px 24px;border-radius:999px;border:0;background:var(--hinge-original);color:#17130a;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit}
     .vote-btn:disabled{opacity:.6;cursor:default}
-    .vote-status{font-size:12px;color:var(--ink-faint);min-height:1.2em;margin:8px 0 0}
+    .vote-status{font-size:12px;color:var(--ink-faint);margin:8px 0 0}
+    .vote-status:empty{display:none}
+    .dials-payoff>*{align-self:start}
     .community-readout{font-weight:700;color:var(--ink)}
     .beats{margin-top:10px}
     .beat{display:flex;gap:12px}
