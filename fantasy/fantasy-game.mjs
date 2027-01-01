@@ -78,6 +78,17 @@ export function isWin(final) {
   return final > GOLD_LINE;
 }
 
+// Last name for the drafter chips, where a full name cannot fit a
+// phone-width chip. Keeps particles (Van Halen, DeLonge is one word).
+export function surname(name) {
+  const clean = String(name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const parts = clean.split(/\s+/);
+  if (parts.length >= 3 && /^(van|von|de|di|le)$/i.test(parts[parts.length - 2])) {
+    return parts.slice(-2).join(' ');
+  }
+  return parts[parts.length - 1] || clean;
+}
+
 export function capTotal(picks) {
   return picks.reduce((sum, p) => sum + (p.price0 || 0), 0);
 }
@@ -600,14 +611,17 @@ async function initFantasyPage() {
         cell.className = `drafter${row.id === 'player' ? ' is-you' : ''}`;
         const name = document.createElement('div');
         name.className = 'drafter-name';
-        name.textContent = row.name.replace('CPU · ', '');
+        // Chip text stays short enough to fit a phone chip whole —
+        // no truncated labels (Aaron, 2026-12-31).
+        name.textContent = row.name.replace('CPU · ', '').replace('Connection', 'Connect');
         const meta = document.createElement('div');
         meta.className = 'drafter-meta';
-        meta.textContent = `${row.picks.length}/5 picks · $${row.spent} spent`;
+        meta.textContent = `${row.picks.length}/5 · $${row.spent}`;
         const last = document.createElement('div');
         last.className = 'drafter-last';
         const lastPick = row.picks[row.picks.length - 1];
-        last.textContent = lastPick ? `Last: ${lastPick.name}` : 'No picks yet';
+        last.textContent = lastPick ? surname(lastPick.name) : 'No pick yet';
+        last.title = lastPick ? `Last pick: ${lastPick.name}` : '';
         cell.append(name, meta, last);
         els.drafters.appendChild(cell);
       }
