@@ -75,20 +75,20 @@ export const FLOATER_CSS = `
   .sdr-floater { position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 9990;
     width: min(372px, calc(100vw - 24px)); display: flex; justify-content: space-around;
-    background: rgba(28,28,30,.92); backdrop-filter: blur(14px);
-    border: 1px solid rgba(255,255,255,.09); border-radius: 999px;
+    background: rgba(11,17,24,.92); backdrop-filter: blur(14px);
+    border: 1px solid rgba(143,232,246,.18); border-radius: 999px;
     padding: 5px 6px; box-shadow: 0 10px 34px rgba(0,0,0,.5);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   .sdr-floater a, .sdr-floater button { flex: 1; min-height: 40px; display: flex;
     flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    color: #d8d8dc; background: none; border: 0; cursor: pointer;
+    color: #e8eef6; background: none; border: 0; cursor: pointer;
     font-size: 10.5px; font-weight: 600; text-decoration: none; border-radius: 999px; }
   .sdr-floater a:hover, .sdr-floater button:hover,
-  .sdr-floater button[aria-expanded="true"] { color: #ffc978; }
+  .sdr-floater button[aria-expanded="true"] { color: #ffb454; }
   .sdr-floater-sheet { position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 9989;
     width: min(372px, calc(100vw - 24px)); max-height: min(70dvh, 520px); overflow-y: auto;
-    background: #232326; color: #eee; border: 1px solid rgba(255,255,255,.09);
+    background: #0b1118; color: #e8eef6; border: 1px solid rgba(143,232,246,.18);
     border-radius: 22px; padding: 14px 10px 10px; box-shadow: 0 16px 44px rgba(0,0,0,.55);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; scrollbar-width: none; }
   .sdr-floater-sheet::-webkit-scrollbar { display: none; }
@@ -97,10 +97,10 @@ export const FLOATER_CSS = `
   .sdr-floater-row { display: flex; flex-direction: column; gap: 1px; padding: 9px 12px;
     border-radius: 14px; text-decoration: none; }
   .sdr-floater-row:hover { background: rgba(255,255,255,.05); }
-  .sdr-floater-row-name { font-size: 15px; font-weight: 650; color: #f2f2f4; }
-  .sdr-floater-row:hover .sdr-floater-row-name { color: #ffc978; text-shadow: 0 0 12px rgba(255,201,120,.55); }
-  .sdr-floater-row.is-here .sdr-floater-row-name { color: #ffc978; }
-  .sdr-floater-row-desc { font-size: 12.5px; color: #a7a7ad; }
+  .sdr-floater-row-name { font-size: 15px; font-weight: 650; color: #e8eef6; }
+  .sdr-floater-row:hover .sdr-floater-row-name { color: #ffb454; text-shadow: 0 0 12px rgba(255,201,120,.55); }
+  .sdr-floater-row.is-here .sdr-floater-row-name { color: #ffb454; }
+  .sdr-floater-row-desc { font-size: 12.5px; color: #9fb0c3; }
   /* Make room: dialogs/modals clear the floater instead of sliding under it,
      and their primary action sticks to the modal's bottom edge so Play is
      never clipped mid-scroll on short phones (Aaron, Cards, 2026-12-22). */
@@ -193,7 +193,7 @@ export const FLOATER_CSS = `
       margin-top: 4px !important; }
     .overlay .sheet .ex-note { font-size: 11px !important; } }
   .sdr-floater-legal { font-size: 11.5px; color: #8b8b91; padding: 10px 12px 4px; }
-  .sdr-floater-legal a { color: #a7a7ad; text-decoration: none; }
+  .sdr-floater-legal a { color: #9fb0c3; text-decoration: none; }
   /* Profile parity sheet: 9 rows + legal fit one phone view above the
      floater; on short screens it scrolls inside itself, never under
      the pill (max-height leaves the reserve + breathing room). */
@@ -204,9 +204,9 @@ export const FLOATER_CSS = `
     font: inherit; text-align: left; }
   .sdr-floater-sound { flex-direction: row; align-items: center;
     justify-content: space-between; }
-  .sdr-floater-sound-state { font-size: 12.5px; color: #a7a7ad; margin-left:auto; }
-  .sdr-floater-sound-state.is-on { color:#ffc978; text-shadow:0 0 12px rgba(255,201,120,.55); }
-  .sdr-floater-status { font-size: 12.5px; color: #ffc978; margin: 0;
+  .sdr-floater-sound-state { font-size: 12.5px; color: #9fb0c3; margin-left:auto; }
+  .sdr-floater-sound-state.is-on { color:#ffb454; text-shadow:0 0 12px rgba(255,201,120,.55); }
+  .sdr-floater-status { font-size: 12.5px; color: #ffb454; margin: 0;
     padding: 6px 12px 0; }
 `;
 /* Never inject inside the ad-landing iframe — the parent page carries it. */

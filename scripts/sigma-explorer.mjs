@@ -1302,30 +1302,30 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-menu-toggle{display:none !important}
 #${STAGE_ID} .sigma-mobile-nav{position:absolute;left:50%;transform:translateX(-50%);
   bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:15;width:min(372px,94vw);
-  display:block;padding:4px;border-radius:999px;background:rgba(28,28,30,0.92);
-  border:1px solid rgba(255,255,255,0.09);box-shadow:0 14px 36px rgba(0,0,0,0.5);
+  display:block;padding:4px;border-radius:999px;background:rgba(11,17,24,0.92);
+  border:1px solid rgba(143,232,246,0.18);box-shadow:0 14px 36px rgba(0,0,0,0.5);
   backdrop-filter:blur(10px);transition:transform 200ms ease}
 #${STAGE_ID}.sigma-kb-open .sigma-mobile-nav{transform:translate(-50%,140%)}
 #${STAGE_ID} .sigma-mobile-pill{display:none}
 #${STAGE_ID} .sigma-mobile-actions{display:flex;gap:2px}
 #${STAGE_ID} .sigma-mobile-act{flex:1;height:40px;box-sizing:border-box;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:1px;margin:0;padding:5px 2px;position:relative;
-  background:none;border:1px solid transparent;border-radius:999px;color:#d8d8d8;
+  background:none;border:1px solid transparent;border-radius:999px;color:#e8eef6;
   font:inherit;font-size:12px;cursor:pointer}
 #${STAGE_ID} .sigma-mobile-act svg{stroke-width:1.5;height:19px;width:21px;flex:none}
-#${STAGE_ID} .sigma-mobile-act:active,#${STAGE_ID} .sigma-mobile-act[aria-expanded="true"]{color:#ffc978;border-color:rgba(255,201,120,0.35)}
-#${STAGE_ID} .sigma-mobile-act[data-mobile-act="home"]{color:#ffc978}
+#${STAGE_ID} .sigma-mobile-act:active,#${STAGE_ID} .sigma-mobile-act[aria-expanded="true"]{color:#ffb454;border-color:rgba(255,180,84,0.35)}
+#${STAGE_ID} .sigma-mobile-act[data-mobile-act="home"]{color:#ffb454}
 #${STAGE_ID} .sigma-mobile-badge{position:absolute;top:2px;right:calc(50% - 24px);min-width:20px;
-  box-sizing:border-box;text-align:center;background:#f0a13c;color:#1a1206;font-size:12px;font-weight:700;
+  box-sizing:border-box;text-align:center;background:#ffb454;color:#1a1206;font-size:12px;font-weight:700;
   line-height:1.35;border-radius:999px;padding:0 5px}
 #${STAGE_ID} .sigma-mobile-badge[hidden]{display:none}
 #${STAGE_ID} .sigma-mobile-drawer{position:absolute;left:50%;transform:translateX(-50%);
   width:min(420px,94vw);z-index:16;bottom:calc(var(--mobile-bottom-nav-h,76px) + 10px);
-  display:flex;flex-direction:column;background:#202022;
-  border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:10px;box-sizing:border-box;
+  display:flex;flex-direction:column;background:#0b1118;color:#e8eef6;
+  border:1px solid rgba(143,232,246,0.18);border-radius:18px;padding:10px;box-sizing:border-box;
   box-shadow:0 18px 44px rgba(0,0,0,0.55);max-height:min(72dvh,640px);overflow-y:auto;overflow-x:hidden;
   overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
-#${STAGE_ID} .sigma-mobile-drawer::-webkit-scrollbar,#${STAGE_ID} .sigma-suggest::-webkit-scrollbar{display:none;width:0;height:0}
+#${STAGE_ID} .sigma-mobile-drawer::-webkit-scrollbar,#${STAGE_ID} .sigma-suggest::-webkit-scrollbar,#${STAGE_ID} .sigma-jump-chips::-webkit-scrollbar{display:none;width:0;height:0}
 /* No visible scrollbars anywhere (Aaron, 2026-12-21 DT screenshots):
    cards still scroll by wheel/touch, the bar itself never shows, and
    nothing inside a card may widen it into a horizontal scroll. */
@@ -1369,18 +1369,25 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-rawkle-tiles{display:flex;gap:2px}
 #${STAGE_ID} .sigma-rawkle-tiles span{width:15px;height:18px;display:flex;align-items:center;justify-content:center;
   background:#262628;border:1px solid rgba(255,255,255,0.14);color:#e8e8e8;font-size:12px;font-weight:600}
-#${STAGE_ID} .sigma-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:2px 12px 8px;color:#e8e8e8;font-size:15px}
+#${STAGE_ID} .sigma-drawer-head{position:relative;display:flex;align-items:center;justify-content:center;padding:2px 12px 8px;color:#e8eef6;font-size:15px;text-align:center}
+#${STAGE_ID} .sigma-drawer-head .sigma-drawer-close{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 #${STAGE_ID} .sigma-drawer-close{width:44px !important;height:44px;min-height:44px;padding:0 !important;border:0 !important;background:none;font-size:18px !important;color:#9c9c9c !important;display:flex;align-items:center;justify-content:center;cursor:pointer}
-#${STAGE_ID} .sigma-search-counts{padding:10px 12px 2px;font-size:12px;color:#9c9c9c;text-align:center}
-#${STAGE_ID} .sigma-jump{padding:8px 12px}
-#${STAGE_ID} .sigma-jump-label{font-size:12px;color:#9c9c9c;display:flex;justify-content:space-between;align-items:center}
-#${STAGE_ID} .sigma-jump-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-#${STAGE_ID} .sigma-jump-chips button{width:auto;min-height:44px;padding:7px 14px;background:none;color:#e8e8e8;font:inherit;cursor:pointer;border:1px solid rgba(255,255,255,0.12) !important;border-radius:999px;font-size:13px}
-#${STAGE_ID} .sigma-jump-shuffle{width:auto !important;min-height:44px;padding:2px 10px !important;border:0 !important;background:none;font:inherit;font-size:13px !important;color:#9c9c9c !important;cursor:pointer}
-#${STAGE_ID} .sigma-search-expand{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;color:#9c9c9c}
-#${STAGE_ID} .sigma-mobile-expand{display:flex;gap:2px;background:rgba(255,255,255,0.05);border-radius:999px;padding:3px}
-#${STAGE_ID} .sigma-mobile-expand button{width:auto;min-width:44px;border:0 !important;background:none;color:#9c9c9c;font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:44px}
-#${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#f0a13c;color:#1a1206;font-weight:600}
+#${STAGE_ID} .sigma-search-counts{padding:10px 12px 2px;font-size:13px;color:#9fb0c3;text-align:center;margin:0}
+#${STAGE_ID} .sigma-search-credit{padding:2px 12px 10px;font-size:12px;color:#9fb0c3;text-align:center;margin:0}
+#${STAGE_ID} .sigma-search-credit a{display:inline;width:auto;padding:0;border:0;font-size:12px;color:#e8eef6;text-decoration:underline;text-underline-offset:2px}
+#${STAGE_ID} .sigma-jump{padding:10px 12px 4px;border-top:1px solid rgba(143,232,246,0.14)}
+#${STAGE_ID} .sigma-jump-label{font-size:13px;color:#9fb0c3;display:flex;justify-content:center;align-items:center;text-align:center}
+#${STAGE_ID} .sigma-jump-label a{display:inline;width:auto;padding:0;border:0;font-size:13px;color:#e8eef6;text-decoration:underline;text-underline-offset:2px}
+#${STAGE_ID} .sigma-jump-row{display:flex;align-items:center;gap:2px}
+#${STAGE_ID} .sigma-jump-arrow{display:none;width:36px;height:44px;min-height:44px;flex:none;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:none;color:#8fe8f6;font:inherit;font-size:22px;line-height:1;cursor:pointer}
+#${STAGE_ID} .sigma-jump-arrow:disabled{opacity:.3;cursor:default}
+@media (min-width:721px){#${STAGE_ID} .sigma-jump-row.has-overflow .sigma-jump-arrow{display:inline-flex}}
+#${STAGE_ID} .sigma-jump-chips{display:flex;flex-wrap:nowrap;gap:6px;margin-top:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 22px 6px 2px;margin-right:-22px}
+#${STAGE_ID} .sigma-jump-chips button{width:auto;flex:none;white-space:nowrap;min-height:44px;padding:7px 14px;background:none;color:#e8eef6;font:inherit;cursor:pointer;border:1px solid rgba(143,232,246,0.22) !important;border-radius:999px;font-size:13px}
+#${STAGE_ID} .sigma-search-expand{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;font-size:13px;color:#9fb0c3;text-align:center}
+#${STAGE_ID} .sigma-mobile-expand{display:flex;gap:2px;background:rgba(39,184,255,0.08);border-radius:999px;padding:3px}
+#${STAGE_ID} .sigma-mobile-expand button{width:auto;min-width:44px;border:0 !important;background:none;color:#9fb0c3;font:inherit;font-size:13px;padding:6px 10px;margin:0;border-radius:999px;cursor:pointer;min-height:44px}
+#${STAGE_ID} .sigma-mobile-expand button[aria-pressed="true"]{background:#ffb454;color:#1a1206;font-weight:600}
 /* Degree pending (2026-12-26, SYL): aria-pressed always names the degree
    actually rendered; the segment a fetch is heading for pulses instead of
    claiming the view early. On failure the pulse clears and the pressed
@@ -1395,14 +1402,13 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
    mobile + DT. Tap targets stay 40px+ on pills/shuffle/expand, 44px
    close. Keyboard-open keeps its scroll fallback for the shrunken
    visible strip (rule below re-caps height only while typing). */
-#${STAGE_ID} #sigma-search-card{padding:6px 10px 4px;max-height:none;overflow-y:visible}
+#${STAGE_ID} #sigma-search-card{padding:6px 10px 8px;max-height:none;overflow-y:visible}
 #${STAGE_ID} #sigma-search-card .sigma-drawer-head{padding:0 12px 2px}
 #${STAGE_ID} #sigma-search-card .sigma-search-counts{padding:5px 12px 0;line-height:1.35}
-#${STAGE_ID} #sigma-search-card .sigma-jump{padding:3px 12px 1px}
-#${STAGE_ID} #sigma-search-card .sigma-jump-shuffle{min-height:40px;padding:2px 8px !important}
-#${STAGE_ID} #sigma-search-card .sigma-jump-chips{gap:5px;margin-top:3px}
+#${STAGE_ID} #sigma-search-card .sigma-jump{padding:8px 12px 2px}
+#${STAGE_ID} #sigma-search-card .sigma-jump-chips{gap:5px;margin-top:6px}
 #${STAGE_ID} #sigma-search-card .sigma-jump-chips button{min-height:40px;padding:5px 11px;font-size:12.5px}
-#${STAGE_ID} #sigma-search-card .sigma-search-expand{padding:4px 12px 1px}
+#${STAGE_ID} #sigma-search-card .sigma-search-expand{padding:6px 12px 8px}
 #${STAGE_ID} #sigma-search-card .sigma-mobile-expand button{min-height:40px;min-width:42px;padding:5px 9px}
 #${STAGE_ID}.sigma-kb-open #sigma-search-card{max-height:calc(100dvh - var(--sigma-kb-inset,0px) - 64px);overflow-y:auto}
 #${STAGE_ID} .sigma-mobile-toast{position:absolute;left:50%;transform:translateX(-50%);z-index:17;
@@ -1679,9 +1685,14 @@ function buildStage(doc, mount) {
       <div class="sigma-drawer-head"><span>Search</span><button type="button" class="sigma-drawer-close" data-drawer-close aria-label="Close search">&#8964;</button></div>
       <div class="sigma-search-slot"></div>
       <p class="sigma-search-counts" data-search-counts></p>
+      <p class="sigma-search-credit">Today&rsquo;s constellation via <a data-mobile-more="blabbermouth" href="https://blabbermouth.net/" target="_blank" rel="noopener noreferrer">Blabbermouth</a></p>
       <div class="sigma-jump">
-        <div class="sigma-jump-label"><span>Jump to a band &middot; Loudwire picks</span><button type="button" class="sigma-jump-shuffle" data-jump-shuffle aria-label="Shuffle jump-to bands">Shuffle</button></div>
-        <div class="sigma-jump-chips" data-jump-chips></div>
+        <div class="sigma-jump-label"><span>Jump to a band &middot; <a href="https://www.loudwire.com/" target="_blank" rel="noopener noreferrer">Loudwire</a> picks</span></div>
+        <div class="sigma-jump-row" data-jump-row>
+          <button type="button" class="sigma-jump-arrow" data-jump-prev aria-label="Previous Loudwire picks">&#8249;</button>
+          <div class="sigma-jump-chips" data-jump-chips></div>
+          <button type="button" class="sigma-jump-arrow" data-jump-next aria-label="More Loudwire picks">&#8250;</button>
+        </div>
       </div>
       <div class="sigma-search-expand"><span>Expand</span>
         <div class="sigma-mobile-expand" role="group" aria-label="Expand degree">
@@ -1691,7 +1702,6 @@ function buildStage(doc, mount) {
           <button type="button" data-degree="4" aria-pressed="false">4&deg;</button>
         </div>
       </div>
-      <p class="sigma-search-counts">Today&rsquo;s constellation via <a data-mobile-more="blabbermouth" href="https://blabbermouth.net/" target="_blank" rel="noopener noreferrer" style="display:inline;width:auto;padding:0;border:0;font-size:12px;color:#c9c9c9">Blabbermouth</a></p>
     </div>
     <div class="sigma-mobile-drawer" id="sigma-mobile-games" role="menu" aria-label="Games" hidden>
       <div class="sigma-drawer-head"><span>Games</span><button type="button" class="sigma-drawer-close" data-drawer-close aria-label="Close games">&#8964;</button></div>
@@ -5888,14 +5898,14 @@ export function initSigmaExplorer({
     applySound();
     armSavedSound();
   }
-  // Loudwire Jump-to (v1 search-link based): shuffled well-known bands;
-  // tap jumps the graph, shuffle re-rolls. Real headline matching is the
-  // follow-up (duplicate-name disambiguation).
+  // Loudwire Jump-to: well-known bands in one peek-scroll row (Aaron,
+  // 2027-01-01: no Shuffle -- mobile swipes the peeking pill, desktop
+  // gets arrows when the row overflows). Tap jumps the graph.
   const JUMP_POOL = ['Metallica','Pearl Jam','Alice in Chains','Black Sabbath','Led Zeppelin','Foo Fighters','Soundgarden','Pantera','Tool','Deftones','Queens of the Stone Age','Mastodon','Gojira','Ghost','Slipknot','Iron Maiden','Judas Priest','Motorhead','Rush','The Cure','Nirvana','Smashing Pumpkins','Nine Inch Nails','Faith No More'];
   function renderJumpChips() {
     const wrap = stage.querySelector('[data-jump-chips]');
     if (!wrap) return;
-    const picks = [...JUMP_POOL].sort(() => Math.random() - 0.5).slice(0, 4);
+    const picks = [...JUMP_POOL].sort(() => Math.random() - 0.5);
     wrap.innerHTML = '';
     picks.forEach(name => {
       const chip = doc.createElement('button');
@@ -5908,9 +5918,30 @@ export function initSigmaExplorer({
       });
       wrap.appendChild(chip);
     });
+    wrap.scrollLeft = 0;
+    syncJumpArrows();
   }
-  const shuffleBtn = stage.querySelector('[data-jump-shuffle]');
-  if (shuffleBtn) shuffleBtn.addEventListener('click', renderJumpChips);
+  const jumpRow = stage.querySelector('[data-jump-row]');
+  const jumpPrev = stage.querySelector('[data-jump-prev]');
+  const jumpNext = stage.querySelector('[data-jump-next]');
+  function syncJumpArrows() {
+    const wrap = stage.querySelector('[data-jump-chips]');
+    if (!wrap || !jumpRow) return;
+    const overflow = wrap.scrollWidth > wrap.clientWidth + 4;
+    jumpRow.classList.toggle('has-overflow', overflow);
+    if (jumpPrev) jumpPrev.disabled = wrap.scrollLeft <= 4;
+    if (jumpNext) jumpNext.disabled =
+      wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 4;
+  }
+  const jumpWrap = stage.querySelector('[data-jump-chips]');
+  if (jumpWrap) jumpWrap.addEventListener('scroll', syncJumpArrows, { passive: true });
+  if (jumpPrev) jumpPrev.addEventListener('click', () => {
+    if (jumpWrap) jumpWrap.scrollBy({ left: -240, behavior: 'smooth' });
+  });
+  if (jumpNext) jumpNext.addEventListener('click', () => {
+    if (jumpWrap) jumpWrap.scrollBy({ left: 240, behavior: 'smooth' });
+  });
+  if (win) win.addEventListener('resize', syncJumpArrows);
   let dailyPairLoaded = false;
   function loadDailyPair() {
     if (dailyPairLoaded || !win || !win.fetch) return;
