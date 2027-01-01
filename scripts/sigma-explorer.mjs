@@ -1321,9 +1321,9 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-mobile-badge[hidden]{display:none}
 #${STAGE_ID} .sigma-mobile-drawer{position:absolute;left:50%;transform:translateX(-50%);
   width:min(420px,94vw);z-index:16;bottom:calc(var(--mobile-bottom-nav-h,76px) + 10px);
-  display:flex;flex-direction:column;background:#0b1118;color:#e8eef6;
-  border:1px solid rgba(143,232,246,0.18);border-radius:18px;padding:10px;box-sizing:border-box;
-  box-shadow:0 18px 44px rgba(0,0,0,0.55);max-height:min(72dvh,640px);overflow-y:auto;overflow-x:hidden;
+  display:flex;flex-direction:column;background:rgba(11,15,22,0.96);color:var(--color-text,#e6ecf3);
+  border:0;border-radius:var(--radius-card,12px);corner-shape:squircle;padding:10px;box-sizing:border-box;
+  box-shadow:0 18px 44px rgba(0,0,0,0.55),0 2px 6px rgba(0,0,0,0.35);backdrop-filter:blur(8px);max-height:min(72dvh,640px);overflow-y:auto;overflow-x:hidden;
   overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
 #${STAGE_ID} .sigma-mobile-drawer::-webkit-scrollbar,#${STAGE_ID} .sigma-suggest::-webkit-scrollbar,#${STAGE_ID} .sigma-jump-chips::-webkit-scrollbar{display:none;width:0;height:0}
 /* No visible scrollbars anywhere (Aaron, 2026-12-21 DT screenshots):
@@ -1381,7 +1381,7 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
 #${STAGE_ID} .sigma-jump-row{display:flex;align-items:center;gap:2px}
 #${STAGE_ID} .sigma-jump-arrow{display:none;width:36px;height:44px;min-height:44px;flex:none;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:none;color:#8fe8f6;font:inherit;font-size:22px;line-height:1;cursor:pointer}
 #${STAGE_ID} .sigma-jump-arrow:disabled{opacity:.3;cursor:default}
-@media (min-width:721px){#${STAGE_ID} .sigma-jump-row.has-overflow .sigma-jump-arrow{display:inline-flex}}
+@media (min-width:721px){#${STAGE_ID} .sigma-jump-row.has-overflow .sigma-jump-arrow{display:inline-flex}#${STAGE_ID} .sigma-jump-row{gap:6px}#${STAGE_ID} #sigma-search-card .sigma-jump-chips{flex:1;min-width:0;margin-right:0;padding-right:2px}}
 #${STAGE_ID} .sigma-jump-chips{display:flex;flex-wrap:nowrap;gap:6px;margin-top:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 22px 6px 2px;margin-right:-22px}
 #${STAGE_ID} .sigma-jump-chips button{width:auto;flex:none;white-space:nowrap;min-height:44px;padding:7px 14px;background:none;color:#e8eef6;font:inherit;cursor:pointer;border:1px solid rgba(143,232,246,0.22) !important;border-radius:999px;font-size:13px}
 #${STAGE_ID} .sigma-search-expand{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;font-size:13px;color:#9fb0c3;text-align:center}
@@ -1402,15 +1402,17 @@ body.${BODY_ACTIVE_CLASS} .graph-panel{min-height:100dvh}
    mobile + DT. Tap targets stay 40px+ on pills/shuffle/expand, 44px
    close. Keyboard-open keeps its scroll fallback for the shrunken
    visible strip (rule below re-caps height only while typing). */
-#${STAGE_ID} #sigma-search-card{padding:6px 10px 8px;max-height:none;overflow-y:visible}
-#${STAGE_ID} #sigma-search-card .sigma-drawer-head{padding:0 12px 2px}
-#${STAGE_ID} #sigma-search-card .sigma-search-counts{padding:5px 12px 0;line-height:1.35}
-#${STAGE_ID} #sigma-search-card .sigma-jump{padding:8px 12px 2px}
+#${STAGE_ID} #sigma-search-card{padding:8px 14px 18px;max-height:none;overflow-y:visible;scroll-padding-bottom:18px}
+#${STAGE_ID} #sigma-search-card .sigma-search-head{justify-content:flex-end;padding:0 0 4px;min-height:28px}
+#${STAGE_ID} #sigma-search-card .sigma-search-head .sigma-drawer-close{position:static;transform:none;width:44px;height:28px;min-height:28px}
+#${STAGE_ID} #sigma-search-card .sigma-search-counts{padding:12px 12px 0;line-height:1.45}
+#${STAGE_ID} #sigma-search-card .sigma-jump{padding:12px 12px 4px}
 #${STAGE_ID} #sigma-search-card .sigma-jump-chips{gap:5px;margin-top:6px}
 #${STAGE_ID} #sigma-search-card .sigma-jump-chips button{min-height:40px;padding:5px 11px;font-size:12.5px}
-#${STAGE_ID} #sigma-search-card .sigma-search-expand{padding:6px 12px 8px}
+#${STAGE_ID} #sigma-search-card .sigma-search-expand{padding:12px 12px 6px;gap:8px}
 #${STAGE_ID} #sigma-search-card .sigma-mobile-expand button{min-height:40px;min-width:42px;padding:5px 9px}
-#${STAGE_ID}.sigma-kb-open #sigma-search-card{max-height:calc(100dvh - var(--sigma-kb-inset,0px) - 64px);overflow-y:auto}
+#${STAGE_ID}.sigma-kb-open #sigma-search-card{max-height:calc(100dvh - var(--sigma-kb-inset,0px) - 24px);overflow-y:auto}
+#${STAGE_ID} #sigma-search-card.sigma-can-scroll{-webkit-mask-image:none;mask-image:none}
 #${STAGE_ID} .sigma-mobile-toast{position:absolute;left:50%;transform:translateX(-50%);z-index:17;
   bottom:calc(var(--mobile-bottom-nav-h,76px) + 10px);display:block;max-width:86%;width:max-content;
   background:rgba(32,32,34,0.97);border:1px solid rgba(255,201,120,0.4);border-radius:12px;padding:10px 16px;
@@ -1682,7 +1684,7 @@ function buildStage(doc, mount) {
       </div>
     </nav>
     <div class="sigma-mobile-drawer" id="sigma-search-card" role="dialog" aria-label="Search" hidden>
-      <div class="sigma-drawer-head"><span>Search</span><button type="button" class="sigma-drawer-close" data-drawer-close aria-label="Close search">&#8964;</button></div>
+      <div class="sigma-drawer-head sigma-search-head"><button type="button" class="sigma-drawer-close" data-drawer-close aria-label="Close search">&#8964;</button></div>
       <div class="sigma-search-slot"></div>
       <p class="sigma-search-counts" data-search-counts></p>
       <p class="sigma-search-credit">Today&rsquo;s constellation via <a data-mobile-more="blabbermouth" href="https://blabbermouth.net/" target="_blank" rel="noopener noreferrer">Blabbermouth</a></p>
