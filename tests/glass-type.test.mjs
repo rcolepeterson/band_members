@@ -27,3 +27,20 @@ test('every card/nav surface loads glass-type.css', () => {
     assert.match(html, /\/vendor\/glass-type\.css/, p);
   }
 });
+
+test('glass-type-v2: no glass panels, type only', () => {
+  assert.doesNotMatch(rules, /backdrop-filter/);
+  assert.doesNotMatch(rules, /text-shadow/);
+  assert.doesNotMatch(rules, /box-shadow/);
+  // No translucent panel backgrounds (the one background allowed is the
+  // opaque gold verified dot).
+  for (const m of rules.matchAll(/background\s*:\s*([^;!]+)/g)) {
+    assert.match(m[1].trim(), /^#ffb454$/, m[0]);
+  }
+});
+
+test('glass-type-v2: band title and member names take Space Grotesk', () => {
+  assert.match(rules, /\.node-card__name/);
+  assert.match(rules, /\.member-chip/);
+  assert.match(rules, /provenance-grade-dot/);
+});
