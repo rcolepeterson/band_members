@@ -190,7 +190,12 @@ export function mountTwinkleStars(canvas, win = typeof window !== 'undefined' ? 
   if (!canvas || !win) return { start() {}, stop() {} };
   const ctx = canvas.getContext('2d');
   if (!ctx) return { start() {}, stop() {} };
-  const stars = twinkleStars();
+  // Density normalize (Aaron, 2027-01-01): a fixed 175 stars is ~4x
+  // denser (brighter) on a phone than on desktop. Scale count by area
+  // against a 1600x900 desktop reference; desktop sky unchanged.
+  const rect0 = canvas.getBoundingClientRect();
+  const areaScale = Math.min(1, (rect0.width * rect0.height) / (1600 * 900));
+  const stars = twinkleStars(Math.max(40, Math.round(TWINKLE_STAR_COUNT * areaScale)));
   let frame = null;
   let running = false;
 
