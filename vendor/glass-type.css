@@ -1,0 +1,57 @@
+/* glass-type-v1 (Aaron, 2027-01-01): Space Grotesk headlines (squared g,
+   straight-cut y) + JetBrains Mono caps labels, almost-transparent
+   floating glass with faint hairline top/bottom bars over the starfield.
+   Brand Proof 01 palette only.
+   HARD CONSTRAINT: surface/type only. This file contains NO geometry
+   properties (no width/height/padding/margin/font-size/line-height/
+   position) -- card and nav sizes and breathing room are untouched.
+   Hairlines are inset shadows, not borders, so box size cannot change.
+   Fonts: Space Grotesk + JetBrains Mono, SIL OFL 1.1, self-hosted. */
+@font-face{font-family:'Space Grotesk';src:url('/vendor/fonts/space-grotesk.woff2') format('woff2');font-weight:300 700;font-style:normal;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url('/vendor/fonts/jetbrains-mono.woff2') format('woff2');font-weight:100 800;font-style:normal;font-display:swap}
+:root{--font-display:'Space Grotesk','Satoshi',system-ui,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace}
+
+/* Floating glass panes: whisper of panel tint, stars show through,
+   faint hairline bar top and bottom, bright edge, deep soft shadow. */
+.node-card,.mobile-sheet,.graph-howto-card,.sigma-mobile-nav,.sigma-mobile-drawer,.sigma-suggest,
+.sdr-floater,.sdr-floater-sheet,
+.fantasy-card,.draft-panel,.fantasy-board,.cpu-results,
+.band-card,.hand-card,.inspect-card,.gameover-card,
+.feedback-card,.sheet,.hinge-card,.fault-card{
+  background:rgba(11,17,24,.10)!important;
+  -webkit-backdrop-filter:blur(3px) saturate(1.15)!important;
+  backdrop-filter:blur(3px) saturate(1.15)!important;
+  box-shadow:inset 0 1px 0 rgba(232,238,246,.28),inset 0 -1px 0 rgba(232,238,246,.16),inset 1px 0 0 rgba(232,238,246,.08),0 18px 44px rgba(0,0,0,.45)!important;
+  color:#e8eef6;
+  text-shadow:0 1px 8px rgba(5,7,11,.65);
+}
+/* Nav pill reads slightly stronger so controls stay findable. */
+.sdr-floater,.sigma-mobile-nav{background:rgba(11,17,24,.22)!important}
+
+/* Headlines/names inside those surfaces: Space Grotesk. */
+.node-card h1,.node-card h2,.node-card h3,
+.mobile-sheet-title,.graph-howto-card h2,
+.sdr-floater-row-name,
+.fantasy-card-name,.fantasy-card-band,.drafter-name,.cpu-result-name,
+.band-name,.inspect-card h2,.gameover-title,.feedback-title,
+.hinge-card h1,.hinge-card h2,.fault-card h2{
+  font-family:'Space Grotesk','Satoshi',system-ui,sans-serif!important;
+}
+
+/* Labels/stats: JetBrains Mono, caps, letterspaced. */
+.card-mono,.card-tag,.card-pts,.sdr-floater-sheet-head,
+[class*="eyebrow"],[class*="kicker"],.graph-howto-group-label,
+.drafter-meta,.board-rank,.fantasy-card-price{
+  font-family:'JetBrains Mono',ui-monospace,monospace!important;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+}
+
+/* Star brightness normalize (Aaron, 2027-01-01): fixed-px CSS gradient
+   stars render crisp/full-alpha at phone DPR 2-3 but antialias dimmer
+   at desktop DPR 1, so mobile sky reads brighter. Desktop is the
+   reference; pull mobile starfield opacity down to match. */
+@media (max-width:720px){
+  .sigma-starfield{opacity:.58}
+  @keyframes twinkle{from{opacity:.30}to{opacity:.46}}
+}
